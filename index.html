@@ -137,12 +137,13 @@ h2 span{font-weight:400}
   <p class="note">Model: 2.2 motor, up to 410% assist, capped at 565 W, ~72% battery-to-wheel efficiency. Support % is Mission Control's per-mode setting (Eco 35 / Trail 60 / Turbo 100 by default); match it to your app.</p>
 
   <h2>Routing</h2>
+  <label>Difficulty / poziom planowania</label>
   <select id="rtype">
-    <option value="bike_mountain">MTB (bike_mountain)</option>
-    <option value="bike_road">Road bike</option>
-    <option value="foot_hiking">Hiking trails (hike-a-bike)</option>
-    <option value="foot_fast">Walking, shortest</option>
+    <option value="bike_road">🚴 Gravel – drogi i szlaki rowerowe, spokojne drogi</option>
+    <option value="bike_mountain" selected>🚵 MTB – leśne drogi i ścieżki</option>
+    <option value="foot_hiking">🥾 Hardcore – jak trasy piesze, po szlakach turystycznych</option>
   </select>
+  <p class="note">Mapy.com has no gravel profile, so Gravel uses its bike routing. Any single leg can use a different level: tap the point at its end → “Ten odcinek”.</p>
   <label class="chk"><input type="checkbox" id="snap" checked> Snap to trails (off = straight line for next points)</label>
   <div class="row">
     <button id="undo" title="Ctrl+Z">↶ Undo</button>
@@ -346,6 +347,7 @@ const fmtLL = p => `${p.lng.toFixed(6)},${p.lat.toFixed(6)}`;
 
 async function routeChunk(chunk, rt){
   const params = new URLSearchParams({start:fmtLL(chunk[0]),end:fmtLL(chunk[chunk.length-1]),routeType:rt,format:'geojson',lang:'en',apikey:key});
+  if(rt==='bike_road') params.set('avoidHighways','true');
   if(chunk.length>2) params.set('waypoints', chunk.slice(1,-1).map(fmtLL).join(';'));
   const r = await fetch('https://api.mapy.com/v1/routing/route?'+params);
   if(!r.ok){ let t=''; try{t=(await r.json()).detail}catch(e){} throw new Error('Routing failed ('+r.status+') '+(typeof t==='string'?t:'')); }
@@ -360,8 +362,8 @@ async function recompute(){
   const my = ++reqId;
   if(pts.length<2){ legs=[]; elev=null; render(); return; }
   if(!key && pts.slice(1).some(p=>p.snap)){ msg('Add a Mapy.com API key to snap to trails. Drawing straight lines for now.',true); }
-  const rt = $('rtype').value;
-  // group consecutive snapped points into chunks of max 17 points (start + 15 waypoints + end)
+  const rtOf = p => p.rt || $('rtype').value;
+  // group consecutive snapped points with the same level into chunks of max 17 points (start + 15 waypoints + end)
   const out = [];
   let i = 0;
   try{
@@ -369,9 +371,9 @@ async function recompute(){
       if(pts[i+1].track){ out.push(pts[i+1].track); i++; continue; }
       if(!pts[i+1].snap || !key){ out.push([[pts[i].lat,pts[i].lng],[pts[i+1].lat,pts[i+1].lng]]); i++; continue; }
       let j = i+1;
-      while(j+1 < pts.length && pts[j+1].snap && !pts[j+1].track && j-i < 16) j++;
+      while(j+1 < pts.length && pts[j+1].snap && !pts[j+1].track && rtOf(pts[j+1])===rtOf(pts[i+1]) && j-i < 16) j++;
       msg('Routing…');
-      const coords = await routeChunk(pts.slice(i,j+1), rt);
+      const coords = await routeChunk(pts.slice(i,j+1), rtOf(pts[i+1]));
       if(my!==reqId) return;
       out.push(coords);
       i = j;
@@ -398,10 +400,11 @@ function render(){
     $('sUp').textContent = Math.round(up);
     findSteep();
     const pushKm = steep.filter(x=>x.kind==='push').reduce((a,x)=>a+x.len,0)/1000;
-    const hrs = km/14 + up/600 + pushKm*(1/2.5-1/14); // ~14 km/h on trail, +1 h per 600 m climbing, pushing ~2.5 km/h
+    const V = LEVEL[$('rtype').value]?.v || 14;
+    const hrs = km/V + up/600 + pushKm*(1/2.5-1/V); // flat speed per level, +1 h per 600 m climbing, pushing ~2.5 km/h
     window.__baseHrs=hrs;
     $('sTime').textContent = Math.floor(hrs)+':'+String(Math.round(hrs%1*60)).padStart(2,'0');
-  } else { window.__baseHrs=null; steep=[]; $('sUp').textContent='–'; $('sTime').textContent = km? (km/14).toFixed(1)+' h':'–'; }
+  } else { window.__baseHrs=null; steep=[]; $('sUp').textContent='–'; $('sTime').textContent = km? (km/(LEVEL[$('rtype').value]?.v||14)).toFixed(1)+' h':'–'; }
   if(cs.length>1){ const ri=routeIndex(); ptKm=pts.map(p=>nearestOnRoute(ri,p.lat,p.lng).km); ptKm[0]=0; ptKm[pts.length-1]=km; } else ptKm=[];
   renderList();
   drawGrade();
@@ -412,6 +415,12 @@ function render(){
   if(typeof syncTb==='function') syncTb();
   LS.set('pts',pts);
 }
+
+// ---------- planning levels ----------
+const LEVEL = { // v = typical moving speed on an eBike (km/h), crr = rolling resistance for the battery model
+  bike_road:    {n:'Gravel',   i:'🚴', v:18, crr:'0.015'},
+  bike_mountain:{n:'MTB',      i:'🚵', v:14, crr:'0.025'},
+  foot_hiking:  {n:'Hardcore', i:'🥾', v:9,  crr:'0.035'}};
 
 // ---------- eBike battery model ----------
 const num = (id,d) => { const v = parseFloat(String($(id).value).replace(',','.')); return isFinite(v)?v:d; };
@@ -674,7 +683,7 @@ function renderList(){
   L_.innerHTML = pts.map((p,i)=>{
     const last=i===pts.length-1, cls=p.charge?'c':i===0?'s':last?'e':'';
     const lab=p.charge?'⚡':i===0?'S':last?'F':i;
-    const how = i===0?'start':p.track?'GPX track':p.snap?'routed':'straight line';
+    const how = i===0?'start':p.track?'GPX track':p.snap?(p.rt&&LEVEL[p.rt]?`${LEVEL[p.rt].i} ${LEVEL[p.rt].n}`:'routed'):'straight line';
     const km = ptKm[i]!=null?`km ${ptKm[i].toFixed(1)} · `:'';
     return `<div class="wpr" data-i="${i}"><div class="n ${cls}">${lab}</div>
       <div class="t" data-a="go">${esc(p.name||`${p.lat.toFixed(4)}, ${p.lng.toFixed(4)}`)}<small>${km}${how}</small></div>
@@ -697,7 +706,9 @@ function pointMenu(i){
   const p=pts[i]; if(!p) return;
   const d=document.createElement('div'); d.className='pop';
   d.innerHTML=`<b>Point ${i===0?'S':i===pts.length-1?'F':i}</b><input id="pmName" value="${esc(p.name||'')}" placeholder="Name">
-    ${i>0?`<select id="pmHow"><option value="snap">Route along trails</option><option value="line">Straight line to here</option>${p.track?'<option value="track">GPX track</option>':''}</select>`:''}
+    ${i>0?`<select id="pmHow"><option value="snap">Route along trails</option><option value="line">Straight line to here</option>${p.track?'<option value="track">GPX track</option>':''}</select>
+    <label style="font-size:12px;margin-top:6px;display:block">Ten odcinek (do tego punktu):</label>
+    <select id="pmLvl"><option value="">jak cała trasa (${LEVEL[$('rtype').value]?.n||''})</option>${Object.entries(LEVEL).map(([k,v])=>`<option value="${k}">${v.i} ${v.n}</option>`).join('')}</select>`:''}
     <button data-a="chg">${p.charge?'Remove charging stop':'⚡ Charging stop here'}</button>
     <button data-a="dup">Ride back here later (add as last point)</button>
     <button data-a="del">✕ Delete point</button>`;
@@ -705,6 +716,7 @@ function pointMenu(i){
   const pop=L.popup({autoPan:true}).setLatLng([p.lat,p.lng]).setContent(d).openOn(map);
   d.querySelector('#pmName').onchange=e=>{ commit(); p.name=e.target.value.trim(); delete p.auto; render(); };
   if(how) how.onchange=()=>{ commit(); if(how.value!=='track') delete p.track; p.snap=how.value==='snap'; recompute(); };
+  const lvl=d.querySelector('#pmLvl'); if(lvl){ lvl.value=p.rt||''; lvl.onchange=()=>{ commit(); if(lvl.value) p.rt=lvl.value; else delete p.rt; p.snap=true; delete p.track; recompute(); }; }
   d.querySelector('[data-a=chg]').onclick=()=>{ commit(); p.charge=!p.charge; map.closePopup(pop); recompute(); };
   d.querySelector('[data-a=dup]').onclick=()=>{ commit(); pts.push({lat:p.lat,lng:p.lng,snap:$('snap').checked,name:p.name}); map.closePopup(pop); recompute(); };
   d.querySelector('[data-a=del]').onclick=()=>{ commit(); pts.splice(i,1); if(pts[i]) delete pts[i].track; map.closePopup(pop); recompute(); };
@@ -754,7 +766,7 @@ $('rtList').addEventListener('click',e=>{
 });
 // share link: #route-<base64 of compact points>; GPX tracks are not included (too long for a link)
 function encodeRoute(){
-  return pts.map(p=>[p.lat.toFixed(5),p.lng.toFixed(5),(p.snap?1:0)+(p.charge?2:0),(p.name||'').replace(/[|~]/g,' ')].join('~')).join('|');
+  return pts.map(p=>[p.lat.toFixed(5),p.lng.toFixed(5),(p.snap?1:0)+(p.charge?2:0)+({bike_road:4,bike_mountain:8,foot_hiking:16}[p.rt]||0),(p.name||'').replace(/[|~]/g,' ')].join('~')).join('|');
 }
 $('rtShare').onclick=async()=>{
   if(pts.length<2){ msg('Draw a route first.',true); return; }
@@ -767,7 +779,7 @@ function loadFromHash(){
   const h=location.hash; if(!h.startsWith('#route-')) return false;
   try{
     const s=decodeURIComponent(escape(atob(h.slice(7).replace(/-/g,'+').replace(/_/g,'/'))));
-    const np=s.split('|').map(x=>{ const [la,ln,f,n]=x.split('~'); return {lat:+la,lng:+ln,snap:!!(+f&1),charge:!!(+f&2),...(n?{name:n}:{})}; }).filter(p=>isFinite(p.lat)&&isFinite(p.lng));
+    const np=s.split('|').map(x=>{ const [la,ln,f,n]=x.split('~'); const rt=(+f&4)?'bike_road':(+f&8)?'bike_mountain':(+f&16)?'foot_hiking':null; return {lat:+la,lng:+ln,snap:!!(+f&1),charge:!!(+f&2),...(rt?{rt}:{}),...(n?{name:n}:{})}; }).filter(p=>isFinite(p.lat)&&isFinite(p.lng));
     if(np.length<2) return false;
     if(pts.length) commit();
     pts=np; history.replaceState(null,'',location.pathname);
@@ -1116,7 +1128,9 @@ $('rev').onclick = ()=>{ if(pts.length<2) return; commit();
   for(let i=1;i<tr.length;i++) if(tr[i]) pts[i-1].track=[...tr[i]].reverse();
   pts.reverse(); if(pts[0].track) delete pts[0].track; recompute(); };
 $('loop').onclick = ()=>{ if(pts.length>1){ commit(); pts.push({lat:pts[0].lat,lng:pts[0].lng,snap:$('snap').checked}); recompute(); } };
-$('rtype').onchange = ()=>{ LS.set('rtype',$('rtype').value); recompute(); };
+if(!LEVEL[$('rtype').value]) $('rtype').value='bike_mountain';
+$('rtype').onchange = ()=>{ const L_=LEVEL[$('rtype').value]; if(L_){ $('ebCrr').value=L_.crr; LS.set('ebCrr',L_.crr); }
+  LS.set('rtype',$('rtype').value); msg(`Poziom: ${L_?L_.n:''}. Trasa przeliczona.`); recompute(); };
 $('base').onchange = ()=>{ LS.set('base',$('base').value); setBase(); };
 $('key').onchange = ()=>{ key=$('key').value.trim(); LS.set('key',key); setBase(); recompute(); };
 ['stOn','stAct','stCol','stSrc','stUrl'].forEach(id=>$(id).onchange=()=>{ LS.set(id,$(id).type==='checkbox'?$(id).checked:$(id).value); setStrava(); });
@@ -1141,7 +1155,7 @@ const TB = L.Control.extend({options:{position:'topleft'},onAdd(){
 const TR = L.Control.extend({options:{position:'topright'},onAdd(){
   const d=L.DomUtil.create('div','tr');
   d.innerHTML=`<div class="seg" id="tbType">
-      <button data-v="bike_mountain" title="MTB">🚵<span>MTB</span></button><button data-v="bike_road" title="Rower szosowy">🚴<span>Szosa</span></button><button data-v="foot_hiking" title="Pieszo po szlakach">🥾<span>Pieszo</span></button></div>
+      <button data-v="bike_road" title="Gravel – drogi i szlaki rowerowe">🚴<span>Gravel</span></button><button data-v="bike_mountain" title="MTB – leśne drogi i ścieżki">🚵<span>MTB</span></button><button data-v="foot_hiking" title="Hardcore – jak trasy piesze">🥾<span>Hardcore</span></button></div>
     <div class="sum" id="tbSum" hidden></div>
     <button class="gpxb" id="tbGpx" title="Eksport GPX">⤓ GPX</button>`;
   L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d);
