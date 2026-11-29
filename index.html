@@ -84,6 +84,10 @@ h2 span{font-weight:400}
 .segend{width:14px;height:14px;display:flex;align-items:center;justify-content:center}
 .segend::before{content:'';border-left:9px solid #fc4c02;border-top:6px solid transparent;border-bottom:6px solid transparent;filter:drop-shadow(0 0 1px #fff)}
 @media(max-width:760px){#lyrBtn span{display:none}}
+.mid{width:22px;height:22px;border-radius:50%;background:#fff;border:2px solid #495057;color:#212529;font:700 15px/17px system-ui;text-align:center;box-shadow:0 1px 3px #0005;opacity:.9}
+.wp.mv{outline:3px solid #228be6;outline-offset:3px;animation:pulse 1s infinite alternate}
+@keyframes pulse{to{outline-color:#74c0fc}}
+@media(prefers-reduced-motion:reduce){.wp.mv{animation:none}}
 .legend{font-size:12px;color:var(--mut);display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;margin:2px 0 4px 26px}
 .legend i{display:inline-block;width:14px;height:4px;border-radius:2px;margin-right:-6px}
 .wp.c{width:20px;height:20px;background:#fab005;color:#000;font-size:12px;line-height:16px;text-align:center}
@@ -176,7 +180,7 @@ h2 span{font-weight:400}
     <button id="imp">Import GPX</button>
     <input type="file" id="impf" accept=".gpx" hidden>
   </div>
-  <p class="note"><b>Tap</b> the map: info about the place. <b>Press and hold</b>: add a point (on the route: insert it there). Right-click does the same on a computer. Drag points to move them; tap a point for options.</p>
+  <p class="note"><b>Tap</b> the map: info about the place. <b>Press and hold</b>: add a point (on the route: insert it there). Drag the white <b>+</b> in the middle of a leg to add a point in between. Right-click does the same on a computer. Drag points to move them; tap a point for options.</p>
   <h2>Saved routes</h2>
   <div class="row" style="flex-wrap:nowrap"><input type="text" id="rtName" placeholder="Route name"><button id="rtSave">Save</button></div>
   <div class="row"><button id="rtShare">Copy share link</button></div>
@@ -353,13 +357,13 @@ map.on('moveend',updLinks);
 
 // ---------- route drawing ----------
 const routeLine = L.polyline([], {color:'#e8590c',weight:6,opacity:.95,bubblingMouseEvents:false}).addTo(map);
-routeLine.on('click',e=>{ if(Date.now()-lpFired<900) return; if(addMode){ spotForm(e.latlng); return; } showInfo(e.latlng,true); });
+routeLine.on('click',e=>{ if(Date.now()-lpFired<900) return; if(moveIdx!==null){ finishMove(e.latlng); return; } if(addMode){ spotForm(e.latlng); return; } showInfo(e.latlng,true); });
 const markers = L.layerGroup().addTo(map);
 
 function drawMarkers(){
   markers.clearLayers();
   pts.forEach((p,i)=>{
-    const cls = p.charge?'wp c':i===0?'wp s':(i===pts.length-1?'wp e':'wp'), sz=p.charge?20:14;
+    const cls = (p.charge?'wp c':i===0?'wp s':(i===pts.length-1?'wp e':'wp'))+(i===moveIdx?' mv':''), sz=p.charge?20:14;
     const m = L.marker([p.lat,p.lng],{draggable:true,zIndexOffset:p.charge?500:0,title:p.name||'',icon:L.divIcon({className:'',html:`<div class="${cls}">${p.charge?'⚡':''}</div>`,iconSize:[sz,sz],iconAnchor:[sz/2,sz/2]})});
     m.on('dragstart',()=>commit());
     m.on('dragend',e=>{ const ll=e.target.getLatLng(); pts[i].lat=ll.lat; pts[i].lng=ll.lng; delete pts[i].track; if(pts[i].auto) delete pts[i].name; recompute(); nameLater(pts[i]); });
@@ -367,6 +371,52 @@ function drawMarkers(){
     markers.addLayer(m);
   });
 }
+
+// ---------- move a point / insert between points ----------
+let moveIdx=null;
+function startMove(i){
+  moveIdx=i; document.body.classList.add('adding');
+  msg(`✋ Stuknij na mapie nowe miejsce dla punktu ${i===0?'S':i===pts.length-1?'F':i}. (Esc / ✕ w komunikacie = anuluj)`);
+  $('msg').insertAdjacentHTML('beforeend',' <button id="mvCancel" style="min-height:28px;padding:2px 8px">✕</button>');
+  $('mvCancel').onclick=cancelMove; drawMarkers();
+}
+function cancelMove(){ moveIdx=null; document.body.classList.remove('adding'); msg(''); drawMarkers(); }
+function finishMove(ll){
+  const i=moveIdx; cancelMove(); if(!pts[i]) return;
+  commit(); pts[i].lat=ll.lat; pts[i].lng=ll.lng; delete pts[i].track; if(pts[i+1]) delete pts[i+1].track; if(pts[i].auto) delete pts[i].name;
+  recompute(); nameLater(pts[i]);
+}
+document.addEventListener('keydown',e=>{ if(e.key==='Escape' && moveIdx!==null) cancelMove(); });
+// point at the middle (along the route) of the leg that ends at pts[k]
+function legMid(k){
+  if(k<1 || k>=pts.length) return null;
+  const cs=routeLine.getLatLngs();
+  if(cs.length<2 || ptKm[k]==null || ptKm[k-1]==null) return L.latLng((pts[k-1].lat+pts[k].lat)/2,(pts[k-1].lng+pts[k].lng)/2);
+  const target=(ptKm[k-1]+ptKm[k])/2; let acc=0;
+  for(let i=1;i<cs.length;i++){ const d=map.distance(cs[i-1],cs[i])/1000; if(acc+d>=target){ const f=d?(target-acc)/d:0; const a=L.latLng(cs[i-1]), b=L.latLng(cs[i]); return L.latLng(a.lat+(b.lat-a.lat)*f, a.lng+(b.lng-a.lng)*f); } acc+=d; }
+  return L.latLng(cs[cs.length-1]);
+}
+function insertMid(k){ // new point in the middle of leg k, then let the user place it
+  const m=legMid(k); if(!m) return;
+  commit();
+  pts.splice(k,0,{lat:m.lat,lng:m.lng,snap:pts[k].snap!==false}); if(pts[k+1]) delete pts[k+1].track;
+  recompute().then(()=>startMove(k));
+}
+const midLayer=L.layerGroup().addTo(map);
+function drawMidHandles(){
+  midLayer.clearLayers();
+  if(pts.length<2 || moveIdx!==null) return;
+  for(let k=1;k<pts.length;k++){
+    const m=legMid(k); if(!m) continue;
+    // skip tiny legs: handle would sit on top of the points
+    const a=map.latLngToLayerPoint([pts[k-1].lat,pts[k-1].lng]), b=map.latLngToLayerPoint([pts[k].lat,pts[k].lng]); if(a.distanceTo(b)<50) continue;
+    const h=L.marker(m,{draggable:true,zIndexOffset:200,title:'Przeciągnij albo stuknij, żeby dodać punkt',icon:L.divIcon({className:'',html:'<div class="mid">+</div>',iconSize:[22,22],iconAnchor:[11,11]})});
+    h.on('click',()=>{ commit(); pts.splice(k,0,{lat:m.lat,lng:m.lng,snap:pts[k].snap!==false}); if(pts[k+1]) delete pts[k+1].track; recompute(); msg('Dodano punkt pośredni – przeciągnij go albo stuknij i wybierz „Przesuń”.'); });
+    h.on('dragend',e=>{ const ll=e.target.getLatLng(); commit(); pts.splice(k,0,{lat:ll.lat,lng:ll.lng,snap:pts[k].snap!==false}); if(pts[k+1]) delete pts[k+1].track; recompute(); nameLater(pts[k]); });
+    midLayer.addLayer(h);
+  }
+}
+map.on('zoomend',drawMidHandles);
 
 // short tap = info about the place, long press = add to the route (on the route itself: insert)
 function appendPoint(ll){
@@ -376,6 +426,7 @@ function appendPoint(ll){
 }
 function onMapClick(e){
   if(Date.now()-lpFired<900) return;          // the click that ends a long press
+  if(moveIdx!==null){ finishMove(e.latlng); return; }
   if(addMode){ spotForm(e.latlng); return; }
   showInfo(e.latlng,false);
 }
@@ -388,6 +439,7 @@ function nearRoute(ll, px=18){
 }
 function longPress(ll){
   map.closePopup();
+  if(moveIdx!==null){ finishMove(ll); return; }
   if(addMode){ spotForm(ll); return; }
   if(pts.length>=2 && nearRoute(ll)) insertPoint(ll); else appendPoint(ll);
   if(navigator.vibrate) try{ navigator.vibrate(25); }catch(e){}
@@ -508,6 +560,7 @@ function render(){
   renderList();
   drawGrade();
   drawArrows();
+  drawMidHandles();
   drawSteep();
   updBattery();
   drawProfile();
@@ -808,6 +861,8 @@ function pointMenu(i){
     ${i>0?`<select id="pmHow"><option value="snap">Route along trails</option><option value="line">Straight line to here</option>${p.track?'<option value="track">GPX track</option>':''}</select>
     <label style="font-size:12px;margin-top:6px;display:block">Ten odcinek (do tego punktu):</label>
     <select id="pmLvl"><option value="">jak cała trasa (${LEVEL[$('rtype').value]?.n||''})</option>${Object.entries(LEVEL).map(([k,v])=>`<option value="${k}">${v.i} ${v.n}</option>`).join('')}</select>`:''}
+    <button data-a="mv">✋ Przesuń – stuknij nowe miejsce</button>
+    ${i>0?'<button data-a="before">➕ Dodaj punkt przed</button>':''}${i<pts.length-1?'<button data-a="after">➕ Dodaj punkt za</button>':''}
     <button data-a="chg">${p.charge?'Remove charging stop':'⚡ Charging stop here'}</button>
     <button data-a="dup">Ride back here later (add as last point)</button>
     <button data-a="del">✕ Delete point</button>`;
@@ -817,6 +872,9 @@ function pointMenu(i){
   if(how) how.onchange=()=>{ commit(); if(how.value!=='track') delete p.track; p.snap=how.value==='snap'; recompute(); };
   const lvl=d.querySelector('#pmLvl'); if(lvl){ lvl.value=p.rt||''; lvl.onchange=()=>{ commit(); if(lvl.value) p.rt=lvl.value; else delete p.rt; p.snap=true; delete p.track; recompute(); }; }
   d.querySelector('[data-a=chg]').onclick=()=>{ commit(); p.charge=!p.charge; map.closePopup(pop); recompute(); };
+  d.querySelector('[data-a=mv]').onclick=()=>{ map.closePopup(pop); startMove(i); };
+  const bf=d.querySelector('[data-a=before]'); if(bf) bf.onclick=()=>{ map.closePopup(pop); insertMid(i); };
+  const af=d.querySelector('[data-a=after]'); if(af) af.onclick=()=>{ map.closePopup(pop); insertMid(i+1); };
   d.querySelector('[data-a=dup]').onclick=()=>{ commit(); pts.push({lat:p.lat,lng:p.lng,snap:$('snap').checked,name:p.name}); map.closePopup(pop); recompute(); };
   d.querySelector('[data-a=del]').onclick=()=>{ commit(); pts.splice(i,1); if(pts[i]) delete pts[i].track; map.closePopup(pop); recompute(); };
 }
