@@ -291,6 +291,13 @@ body:not(.acoustic) .acOnly{display:none!important}
 
   <div class="ebOnly">
   <h2>eBike battery &amp; motor</h2>
+  <label>Mój rower</label>
+  <select id="ebModel">
+    <option value="kenevo2">⚡ Specialized Turbo Kenevo 2 – 700 Wh, 2.2 (565 W)</option>
+    <option value="levosl2">🪶 Specialized Turbo Levo SL 2 – 320 Wh, SL 1.2 (320 W)</option>
+    <option value="custom">✏️ Inny rower (własne dane)</option>
+  </select>
+  <label class="chk" id="ebExtRow" hidden><input type="checkbox" id="ebExt"> 🔋 Range Extender +160 Wh (w koszyku na bidon, +0,9 kg)</label>
   <label class="chk"><input type="checkbox" id="ebOn" checked> Show battery estimate</label>
   <div class="grid2">
     <div><label>Mode</label><select id="ebMode"><option value="35">Eco</option><option value="60" selected>Trail</option><option value="100">Turbo</option><option value="c">Custom</option></select></div>
@@ -303,7 +310,7 @@ body:not(.acoustic) .acOnly{display:none!important}
   </div>
   <label>Calibration: <span id="ebCalV">1.00</span>× (raise it if your real rides use more battery)</label>
   <input type="range" id="ebCal" min="0.7" max="1.5" step="0.05" value="1">
-  <p class="note">Works for any e-bike: set battery Wh, the motor's max assist (how many times it multiplies your power) and peak watts from its spec sheet. Defaults = Specialized Turbo 2.2 (410 %, 565 W). Support % = share of max assist used by your mode; ~72 % battery-to-wheel efficiency assumed.</p>
+  <p class="note">Works for any e-bike: set battery Wh, the motor's max assist (how many times it multiplies your power) and peak watts from its spec sheet. Presets: Kenevo 2 = Turbo 2.2 (410 %, 565 W, 700 Wh); Levo SL 2 = SL 1.2 (≈200 % “2× You”, 320 W, 320 Wh + optional 160 Wh Range Extender). Support % = share of max assist used by your mode; ~72 % battery-to-wheel efficiency assumed.</p>
   </div>
 
   <h2>Routing</h2>
@@ -1009,6 +1016,26 @@ function updBattery(){
 });
 { const v=LS.get('ebCal',null); if(v!==null) $('ebCal').value=v; $('ebCalV').textContent=(+$('ebCal').value).toFixed(2); }
 $('ebMode').value = ['35','60','100'].includes($('ebSup').value)?$('ebSup').value:'c';
+// ---- bike presets (spec: specialized.com) ----
+const BIKES={
+  kenevo2:{cap:700,kg:24.5,maxA:410,peak:565,ext:0},
+  levosl2:{cap:320,kg:18,maxA:200,peak:320,ext:160,extKg:0.9},
+};
+function applyBike(save=true){
+  const id=$('ebModel').value, b=BIKES[id];
+  $('ebExtRow').hidden=!(b&&b.ext);
+  if(b){ const ext=b.ext && $('ebExt').checked;
+    $('ebCap').value=b.cap+(ext?b.ext:0); $('ebBike').value=+(b.kg+(ext?b.extKg:0)).toFixed(1); $('ebMaxA').value=b.maxA; $('ebPeak').value=b.peak;
+    ['ebCap','ebBike','ebMaxA','ebPeak'].forEach(k=>LS.set(k,$(k).value)); }
+  if(save){ LS.set('ebModel',id); LS.set('ebExt',$('ebExt').checked); render(); }
+}
+{ const saved=LS.get('ebModel',null), cap=LS.get('ebCap',null);
+  $('ebModel').value = saved ?? (cap!==null && +cap!==700 ? 'custom' : 'kenevo2'); } $('ebExt').checked=!!LS.get('ebExt',false);
+if(!$('ebModel').value) $('ebModel').value='kenevo2';
+applyBike(false);
+$('ebModel').onchange=()=>applyBike(); $('ebExt').onchange=()=>applyBike();
+// editing the specs by hand = own bike
+['ebCap','ebBike','ebMaxA','ebPeak'].forEach(k=>$(k).addEventListener('input',()=>{ if($('ebModel').value!=='custom'){ $('ebModel').value='custom'; LS.set('ebModel','custom'); $('ebExtRow').hidden=true; } }));
 $('ebMode').onchange=()=>{ if($('ebMode').value!=='c'){ $('ebSup').value=$('ebMode').value; LS.set('ebSup',$('ebSup').value); } render(); };
 $('ebCal').oninput=()=>{ $('ebCalV').textContent=(+$('ebCal').value).toFixed(2); LS.set('ebCal',$('ebCal').value); render(); };
 
