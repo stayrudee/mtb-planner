@@ -42,6 +42,14 @@ details summary{cursor:pointer;font-size:13px;color:var(--mut);margin-top:6px}
 .bmodes{font-size:12px;color:var(--mut)}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 8px}
 .warn b{color:#c92a2a}
+.legend{font-size:12px;color:var(--mut);display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;margin:2px 0 4px 26px}
+.legend i{display:inline-block;width:14px;height:4px;border-radius:2px;margin-right:-6px}
+.wp.c{width:20px;height:20px;background:#fab005;color:#000;font-size:12px;line-height:16px;text-align:center}
+.chg{width:22px;height:22px;border-radius:6px;background:#fab005;border:2px solid #fff;box-shadow:0 0 0 1px #0007;font-size:13px;line-height:18px;text-align:center}
+.chg.hut{background:#f08c00}.chg.mine{background:#20c997}
+.pop b{display:block;font-size:14px}.pop .k{color:#666;font-size:12px}.pop button,.pop input,.pop select{margin-top:6px;width:100%;font-size:15px;min-height:34px}
+.pop textarea{width:100%;font-size:15px;margin-top:6px}
+.adding #map{cursor:crosshair}
 .opt{margin-top:8px;padding-top:8px;border-top:1px solid var(--line);font-size:13px;display:flex;align-items:center;justify-content:space-between;gap:8px}
 .opt b{color:var(--acc2)}
 .opt button{min-height:32px;padding:4px 10px}
@@ -111,6 +119,19 @@ details summary{cursor:pointer;font-size:13px;color:var(--mut);margin-top:6px}
   </div>
   <p class="note">Click the map to add points. Drag points to move them, click a point to delete it.</p>
 
+  <h2>Charging spots</h2>
+  <label class="chk"><input type="checkbox" id="chOn" checked> Show huts &amp; chargers</label>
+  <div class="row">
+    <button id="chAdd">+ Add charging spot</button>
+    <button id="chPlan">Plan charging stop</button>
+  </div>
+  <div class="grid2">
+    <div><label>Charger speed (Wh/h)</label><input type="text" inputmode="numeric" id="ebRate" value="160"></div>
+    <div><label>Max detour (km)</label><input type="text" inputmode="numeric" id="chDet" value="2"></div>
+  </div>
+  <p class="note">Mountain huts (schroniska) and e-bike chargers load from OpenStreetMap at zoom 10+. Spots added by riders are shared through GitHub. Carry your charger!</p>
+  <div id="chInfo" class="note"></div>
+
   <h2>Base map (Mapy.com)</h2>
   <select id="base">
     <option value="outdoor">Outdoor / tourist</option>
@@ -134,8 +155,11 @@ details summary{cursor:pointer;font-size:13px;color:var(--mut);margin-top:6px}
   <input type="text" id="stUrl" placeholder="https://…/{z}/{x}/{y}.png" hidden>
   <label>Opacity</label><input type="range" id="stOp" min="0" max="1" step="0.05" value="0.7">
 
-  <h2>Trailforks</h2>
-  <label class="chk"><input type="checkbox" id="tfOn"> Show Trailforks heat lines</label>
+  <h2>Trails</h2>
+  <label class="chk"><input type="checkbox" id="osmTr" checked> MTB singletracks by difficulty (OpenStreetMap, zoom 13+)</label>
+  <div class="legend"><i style="background:#2f9e44"></i>S0 <i style="background:#1c7ed6"></i>S1 <i style="background:#e03131"></i>S2 <i style="background:#212529"></i>S3 <i style="background:#9c36b5"></i>S4+ <i style="background:#868e96"></i>path</div>
+  <label class="chk"><input type="checkbox" id="wmOn"> Signed MTB routes (Waymarked Trails)</label>
+  <label class="chk"><input type="checkbox" id="tfOn"> Trailforks heat lines (unofficial, may not load)</label>
   <details><summary>Use a different Trailforks tile URL</summary>
     <input type="text" id="tfUrl" placeholder="https://…/{z}/{x}/{y}.png">
     <p class="note">Trailforks has no official tile overlay; paste any {z}/{x}/{y} template you have.</p>
@@ -219,7 +243,9 @@ function setStrava(){
   const o = stravaUrl(); if(!o.u) return;
   stLayer = L.tileLayer(o.u,{maxNativeZoom:o.mz,maxZoom:19,opacity:+$('stOp').value,subdomains:o.s||'abc',zIndex:5,
     attribution:'Heatmap &copy; <a href="https://www.strava.com/maps/global-heatmap" target="_blank">Strava</a>'}).addTo(map);
-  let fails=0; stLayer.on('tileerror',()=>{ if(++fails===6) msg('Strava tiles are not loading. Log in at strava.com/maps/global-heatmap in this browser, or switch the source to Public.',true); });
+  let fails=0; stLayer.on('tileerror',()=>{ if(++fails===6) msg(/iPad|iPhone|Macintosh/.test(navigator.userAgent)&&'ontouchend' in document
+    ? 'Strava heatmap is blocked: Safari does not send your Strava login to other sites. Try Settings → Apps → Safari → turn off "Prevent Cross-Site Tracking", log in at strava.com/maps/global-heatmap, then reload. Use "Open this view in → Strava heatmap" as a fallback.'
+    : 'Strava tiles are not loading. Log in at strava.com/maps/global-heatmap in this browser and reload, or switch the source to Public.',true); });
 }
 function setTf(){
   if(tfLayer){ map.removeLayer(tfLayer); tfLayer=null; }
@@ -245,8 +271,8 @@ const markers = L.layerGroup().addTo(map);
 function drawMarkers(){
   markers.clearLayers();
   pts.forEach((p,i)=>{
-    const cls = i===0?'wp s':(i===pts.length-1?'wp e':'wp');
-    const m = L.marker([p.lat,p.lng],{draggable:true,icon:L.divIcon({className:'',html:`<div class="${cls}"></div>`,iconSize:[14,14],iconAnchor:[7,7]})});
+    const cls = p.charge?'wp c':i===0?'wp s':(i===pts.length-1?'wp e':'wp'), sz=p.charge?20:14;
+    const m = L.marker([p.lat,p.lng],{draggable:true,zIndexOffset:p.charge?500:0,title:p.name||'',icon:L.divIcon({className:'',html:`<div class="${cls}">${p.charge?'⚡':''}</div>`,iconSize:[sz,sz],iconAnchor:[sz/2,sz/2]})});
     m.on('dragend',e=>{ const ll=e.target.getLatLng(); pts[i].lat=ll.lat; pts[i].lng=ll.lng; recompute(); });
     m.on('click',()=>{ pts.splice(i,1); recompute(); });
     markers.addLayer(m);
@@ -254,6 +280,7 @@ function drawMarkers(){
 }
 
 function onMapClick(e){
+  if(addMode){ spotForm(e.latlng); return; }
   pts.push({lat:e.latlng.lat,lng:e.latlng.lng,snap:$('snap').checked});
   recompute();
 }
@@ -322,50 +349,71 @@ function render(){
 
 // ---------- eBike battery model ----------
 const num = (id,d) => { const v = parseFloat(String($(id).value).replace(',','.')); return isFinite(v)?v:d; };
-function battEst(supPct){
+// stops: [{km, name}] sorted by km; battery is topped up there just enough to reach the next stop / finish with the reserve
+function battEst(supPct, stops=[]){
   const m = num('ebRider',85)+num('ebBike',24.5), g=9.81, P=Math.max(30,num('ebPow',150)), crr=+$('ebCrr').value;
   const capWh = num('ebCap',700), have = capWh*num('ebStart',100)/100, cal=+$('ebCal').value;
+  const resWh = capWh*num('ebRes',10)/100, rate = Math.max(20,num('ebRate',160));
   const A = supPct/100*4.1, Pm = Math.min(A*P,565), f = Pm/(Pm+P);
-  let wh=0, empty=null; const rem=[have];
-  for(let i=1;i<elev.d.length;i++){
+  const n = elev.d.length, cw = new Float64Array(n);
+  for(let i=1;i<n;i++){
     const d=(elev.d[i]-elev.d[i-1])*1000, dh=elev.h[i]-elev.h[i-1];
     let w=0;
     if(d>0){
       const F = m*g*(dh/d + crr);
       if(F>0){ const v=Math.min(25/3.6,(P+Pm)/F); const E=(F+0.5*1.2*0.6*v*v)*d; w=f*E/0.72/3600*cal; }
     }
-    wh+=w; rem.push(have-wh);
-    if(empty===null && have-wh<=0) empty=elev.d[i];
+    cw[i]=cw[i-1]+w;
   }
-  return {wh, pct:wh/capWh*100, left:(have-wh)/capWh*100, rem, have, capWh, empty};
+  let level=have, empty=null, si=0; const rem=[have], done=[];
+  for(let i=1;i<n;i++){
+    level -= cw[i]-cw[i-1];
+    if(empty===null && level<=0) empty=elev.d[i];
+    while(si<stops.length && elev.d[i]>=stops[si].km){
+      const nextKm = si+1<stops.length ? stops[si+1].km : Infinity;
+      let j=i; while(j+1<n && elev.d[j+1]<nextKm) j++;
+      const target = Math.min(capWh, cw[j]-cw[i] + resWh);
+      const add = Math.max(0, target-level);
+      done.push({...stops[si], arrive:level, add, min:add/rate*60});
+      level += add; si++;
+    }
+    rem.push(level);
+  }
+  const wh = cw[n-1];
+  return {wh, pct:wh/capWh*100, left:level/capWh*100, rem, have, capWh, empty, stops:done, resWh};
 }
 let batt=null;
 function updBattery(){
   const on=$('ebOn').checked; $('battBox').hidden=!on; batt=null;
   if(!on) return;
   if(!elev){ $('bPct').textContent='–'; $('bLbl').textContent=pts.length<2?'battery used':'battery: waiting for elevation'; $('bFill').style.width='0'; $('bModes').textContent=''; return; }
-  batt = battEst(num('ebSup',60));
+  const stops = chargeStops();
+  const est = s => battEst(s, stops);
+  batt = est(num('ebSup',60));
   const left=batt.left, box=$('battBox');
   $('bPct').textContent = Math.round(batt.pct)+'%';
   $('bLbl').textContent = `used · ${Math.round(batt.wh)} Wh · ${Math.max(0,Math.round(left))}% left at finish`;
   $('bFill').style.width = Math.min(100,batt.pct)+'%';
-  $('bFill').style.background = left<0?'#c92a2a':left<15?'#f08c00':'#2f9e44';
-  box.classList.toggle('warn',left<0);
-  const modes=[['Eco',35],['Trail',60],['Turbo',100]].map(([n,s])=>`${n} ${Math.round(battEst(s).pct)}%`).join(' · ');
-  $('bModes').textContent = (batt.empty!==null?`Battery runs out at km ${batt.empty.toFixed(1)}. `:'') + 'Same route: '+modes;
+  $('bFill').style.background = batt.empty!==null?'#c92a2a':left<15?'#f08c00':'#2f9e44';
+  box.classList.toggle('warn',batt.empty!==null);
+  const modes=[['Eco',35],['Trail',60],['Turbo',100]].map(([n,s])=>`${n} ${Math.round(est(s).pct)}%`).join(' · ');
+  const stopTxt = batt.stops.map(s=>`⚡ ${s.name||'Charging stop'} (km ${s.km.toFixed(1)}): arrive ${Math.max(0,Math.round(s.arrive/batt.capWh*100))}%, `+
+    (s.add>1?`charge ~${Math.ceil(s.min/5)*5} min (+${Math.round(s.add)} Wh)`:'no charge needed')).join('. ');
+  $('bModes').textContent = (batt.empty!==null?`Battery runs out at km ${batt.empty.toFixed(1)}. `:'') + (stopTxt?stopTxt+'. ':'') + 'Same route: '+modes;
   // optimal support: highest support % (10% MicroTune steps) that still finishes with the reserve
-  const res = num('ebRes',10), leftAt = s => battEst(s).left;
+  const res = num('ebRes',10), ok = s => { const b=est(s); return b.empty===null && b.left>=res-0.5; }, leftAt = s => est(s).left;
   let best = null;
-  for(let s=100;s>=10;s-=10){ if(leftAt(s)>=res){ best=s; break; } }
+  for(let s=100;s>=10;s-=10){ if(ok(s)){ best=s; break; } }
   $('bOpt').hidden=false;
+  $('chPlan').classList.toggle('pri', best===null || best<30);
   if(best===100){ $('bOptTxt').innerHTML = `Full <b>Turbo (100%)</b> fits: ${Math.round(leftAt(100))}% left at finish`; }
-  else if(best===null){ $('bOptTxt').innerHTML = `<b>Not enough battery</b> even at 10% support. Shorten the route or bring a charger.`; }
+  else if(best===null){ $('bOptTxt').innerHTML = `<b>Not enough battery</b> even at 10% support. Tap <b>Plan charging stop</b>.`; }
   else { const name = best<=40?'Eco':best<=70?'Trail':'Turbo';
     $('bOptTxt').innerHTML = `Best support: <b>${best}%</b> (set ${name} to ${best}% via MicroTune), ${Math.round(leftAt(best))}% left at finish`; }
   $('bOptApply').hidden = best===null || String(best)===$('ebSup').value;
   $('bOptApply').onclick = ()=>{ $('ebSup').value=best; LS.set('ebSup',String(best)); $('ebMode').value=['35','60','100'].includes(String(best))?String(best):'c'; render(); };
 }
-['ebOn','ebRider','ebBike','ebCap','ebStart','ebRes','ebPow','ebCrr','ebSup'].forEach(id=>{
+['ebOn','ebRider','ebBike','ebCap','ebStart','ebRes','ebPow','ebCrr','ebSup','ebRate','chDet'].forEach(id=>{
   const v=LS.get(id,null); if(v!==null){ if($(id).type==='checkbox') $(id).checked=v; else $(id).value=v; }
   $(id).addEventListener('change',()=>{ LS.set(id,$(id).type==='checkbox'?$(id).checked:$(id).value); if(id==='ebSup') $('ebMode').value=['35','60','100'].includes($('ebSup').value)?$('ebSup').value:'c'; render(); });
 });
@@ -412,9 +460,210 @@ function drawProfile(){
     const bl=d.map((v,i)=>`${X(v).toFixed(1)},${BY(batt.rem[i]).toFixed(1)}`).join(' ');
     s.innerHTML+=`<polyline points="${bl}" fill="none" stroke="#2f9e44" stroke-width="1.5" stroke-dasharray="4 3"/>
      <text x="${W-3}" y="11" font-size="11" text-anchor="end" fill="#2f9e44">battery</text>`;
+    batt.stops.forEach(st=>{ s.innerHTML+=`<line x1="${X(st.km)}" x2="${X(st.km)}" y1="0" y2="${H-16}" stroke="#fab005" stroke-width="2"/><text x="${X(st.km)+3}" y="22" font-size="11" fill="#e67700">⚡</text>`; });
     if(batt.empty!==null) s.innerHTML+=`<line x1="${X(batt.empty)}" x2="${X(batt.empty)}" y1="0" y2="${H-16}" stroke="#c92a2a" stroke-width="2"/>`;
   }
 }
+
+// ---------- along-route helpers ----------
+function routeIndex(){ // cumulative km for the current route coords
+  const cs = allCoords(), cum=[0];
+  for(let i=1;i<cs.length;i++) cum.push(cum[i-1]+map.distance(cs[i-1],cs[i])/1000);
+  return {cs,cum};
+}
+function nearestOnRoute(ri, lat, lng){ // {km, dist(m)}
+  let best=Infinity, bi=0; const p=L.latLng(lat,lng), step=Math.max(1,Math.floor(ri.cs.length/3000));
+  for(let i=0;i<ri.cs.length;i+=step){ const d=map.distance(ri.cs[i],p); if(d<best){best=d;bi=i;} }
+  for(let i=Math.max(0,bi-step);i<Math.min(ri.cs.length,bi+step);i++){ const d=map.distance(ri.cs[i],p); if(d<best){best=d;bi=i;} }
+  return {km:ri.cum[bi]||0, dist:best};
+}
+function chargeStops(){
+  if(!pts.some(p=>p.charge) || !legs.length) return [];
+  const ri=routeIndex();
+  return pts.filter(p=>p.charge).map(p=>({km:nearestOnRoute(ri,p.lat,p.lng).km, name:p.name||''})).sort((a,b)=>a.km-b.km);
+}
+
+// ---------- Overpass (OpenStreetMap) ----------
+const OVERPASS = ['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter','https://maps.mail.ru/osm/tools/overpass/api/interpreter'];
+async function overpass(q){
+  let last;
+  for(const u of OVERPASS){
+    try{ const r = await fetch(u,{method:'POST',body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'}});
+      if(r.ok) return (await r.json()).elements||[]; last=new Error('HTTP '+r.status); }catch(e){ last=e; }
+  }
+  throw last||new Error('Overpass unavailable');
+}
+const bboxStr = b => `${b.getSouth().toFixed(4)},${b.getWest().toFixed(4)},${b.getNorth().toFixed(4)},${b.getEast().toFixed(4)}`;
+
+// ---------- charging spots ----------
+const REPO = 'stayrudee/mtb-planner';
+const spots = new Map(); // id -> {id,lat,lng,name,kind,src,note,url}
+const spotLayer = L.layerGroup().addTo(map);
+const loadedSpotBounds = [];
+let addMode = false;
+const KIND_ICON = {hut:'🏠',charger:'⚡',food:'🍴',other:'🔌'};
+
+function addSpot(s){ if(isFinite(s.lat)&&isFinite(s.lng)) spots.set(s.id,s); }
+function drawSpots(){
+  spotLayer.clearLayers();
+  if(!$('chOn').checked) return;
+  for(const s of spots.values()){
+    const cls = s.src==='mine'?'chg mine':s.kind==='hut'?'chg hut':'chg';
+    const m = L.marker([s.lat,s.lng],{zIndexOffset:300,icon:L.divIcon({className:'',html:`<div class="${cls}">${KIND_ICON[s.kind]||'🔌'}</div>`,iconSize:[22,22],iconAnchor:[11,11]})});
+    const srcTxt = s.src==='osm'?'OpenStreetMap':s.src==='community'?'Community':'Your spot (only on this device)';
+    m.bindPopup(()=>{
+      const d=document.createElement('div'); d.className='pop';
+      d.innerHTML=`<b>${esc(s.name||'Unnamed')}</b><div class="k">${esc(srcTxt)}${s.kind==='hut'?' · mountain hut':''}</div>`+
+        (s.note?`<div>${esc(s.note)}</div>`:'')+(s.url?`<div><a href="${esc(s.url)}" target="_blank" rel="noopener">Details</a></div>`:'')+
+        `<button data-a="stop">⚡ Add as charging stop</button>`+(s.src==='mine'?`<a href="${esc(shareUrl(s))}" target="_blank" rel="noopener"><button>Share with community</button></a><button data-a="del">Delete</button>`:'');
+      d.querySelector('[data-a=stop]').onclick=()=>{ map.closePopup(); insertChargeStop(s); };
+      const del=d.querySelector('[data-a=del]'); if(del) del.onclick=()=>{ spots.delete(s.id); saveMine(); drawSpots(); map.closePopup(); };
+      return d;
+    });
+    spotLayer.addLayer(m);
+  }
+}
+function saveMine(){ LS.set('mySpots',[...spots.values()].filter(s=>s.src==='mine')); }
+LS.get('mySpots',[]).forEach(addSpot);
+
+async function loadOsmSpots(bounds){
+  if(loadedSpotBounds.some(b=>b.contains(bounds))) return;
+  const bb=bboxStr(bounds);
+  const q=`[out:json][timeout:25];(nwr["tourism"="alpine_hut"](${bb});nwr["amenity"="charging_station"]["bicycle"="yes"](${bb});nwr["amenity"="charging_station"]["socket:schuko"](${bb}););out center tags 500;`;
+  const els = await overpass(q);
+  els.forEach(e=>{ const t=e.tags||{}, lat=e.lat??e.center?.lat, lng=e.lon??e.center?.lon;
+    addSpot({id:'osm'+e.type+e.id, lat, lng, name:t.name||t['name:pl']||(t.tourism==='alpine_hut'?'Mountain hut':'Charging station'),
+      kind:t.tourism==='alpine_hut'?'hut':'charger', src:'osm', note:[t.opening_hours?'Open: '+t.opening_hours:'', t.website||''].filter(Boolean).join(' · '),
+      url:`https://www.openstreetmap.org/${e.type}/${e.id}`}); });
+  loadedSpotBounds.push(bounds);
+}
+async function loadCommunity(){
+  let items = LS.get('commCache',null);
+  if(!items || Date.now()-items.t > 10*60*1000){
+    try{ const r = await fetch(`https://api.github.com/repos/${REPO}/issues?labels=charger&state=open&per_page=100`,{headers:{Accept:'application/vnd.github+json'}});
+      if(!r.ok) throw 0; const js = await r.json();
+      items = {t:Date.now(), list: js.map(parseIssue).filter(Boolean)}; LS.set('commCache',items);
+    }catch(e){ if(!items) return; }
+  }
+  items.list.forEach(addSpot);
+}
+function parseIssue(is){
+  const body = String(is.body||''), f={};
+  body.split(/^###\s+/m).forEach(sec=>{ const nl=sec.indexOf('\n'); if(nl<0) return; const k=sec.slice(0,nl).trim().toLowerCase(); let v=sec.slice(nl+1).trim(); if(v==='_No response_') v=''; f[k]=v; });
+  const lat=parseFloat((f.latitude||'').replace(',','.')), lng=parseFloat((f.longitude||'').replace(',','.'));
+  if(!isFinite(lat)||!isFinite(lng)) return null;
+  const k=(f.type||'').toLowerCase(), kind = /hut|schron/.test(k)?'hut':/charg|ładow/.test(k)?'charger':/food|rest|bar|kawiar/.test(k)?'food':'other';
+  return {id:'gh'+is.number, lat, lng, name:f.name||is.title.replace(/^\[charger\]\s*/i,''), kind, src:'community', note:f.notes||'', url:is.html_url};
+}
+function shareUrl(s){
+  const p = new URLSearchParams({template:'charger.yml', title:'[charger] '+(s.name||'Charging spot'), name:s.name||'', latitude:s.lat.toFixed(6), longitude:s.lng.toFixed(6),
+    type:({hut:'Mountain hut / schronisko',charger:'E-bike charging station',food:'Restaurant / bar',other:'Other socket'})[s.kind]||'', notes:s.note||''});
+  return `https://github.com/${REPO}/issues/new?`+p;
+}
+function spotForm(ll){
+  const d=document.createElement('div'); d.className='pop';
+  d.innerHTML=`<b>New charging spot</b><input id="nsName" placeholder="Name, e.g. Schronisko na Turbaczu">
+    <select id="nsKind"><option value="hut">Mountain hut / schronisko</option><option value="food">Restaurant / bar</option><option value="charger">E-bike charging station</option><option value="other">Other socket</option></select>
+    <textarea id="nsNote" rows="2" placeholder="Notes: where's the socket, ask staff, fee…"></textarea><button id="nsSave">Save</button>`;
+  const pop = L.popup().setLatLng(ll).setContent(d).openOn(map);
+  d.querySelector('#nsSave').onclick=()=>{
+    const s={id:'mine'+Date.now(), lat:ll.lat, lng:ll.lng, name:d.querySelector('#nsName').value.trim()||'Charging spot', kind:d.querySelector('#nsKind').value, src:'mine', note:d.querySelector('#nsNote').value.trim()};
+    addSpot(s); saveMine(); setAddMode(false); drawSpots();
+    const c=document.createElement('div'); c.className='pop';
+    c.innerHTML=`<b>Saved on this device</b><div>Share it so other riders see it (needs a free GitHub account):</div><a href="${esc(shareUrl(s))}" target="_blank" rel="noopener"><button>Share with community</button></a>`;
+    pop.setContent(c);
+  };
+}
+function setAddMode(on){ addMode=on; document.body.classList.toggle('adding',on); $('chAdd').classList.toggle('on',on); $('chAdd').textContent=on?'Tap the map… (cancel)':'+ Add charging spot'; if(on) msg('Tap the map where riders can charge.'); else msg(''); }
+$('chAdd').onclick=()=>setAddMode(!addMode);
+
+let spotTimer=null;
+function refreshSpots(){
+  clearTimeout(spotTimer);
+  spotTimer=setTimeout(async()=>{
+    if(!$('chOn').checked || map.getZoom()<10) { drawSpots(); return; }
+    try{ await loadOsmSpots(map.getBounds().pad(0.3)); $('chInfo').textContent=''; }catch(e){ $('chInfo').textContent='OpenStreetMap huts could not load right now; community spots still show.'; }
+    drawSpots();
+  },600);
+}
+map.on('moveend',refreshSpots);
+$('chOn').onchange=()=>{ LS.set('chOn',$('chOn').checked); refreshSpots(); };
+{ const v=LS.get('chOn',null); if(v!==null) $('chOn').checked=v; }
+loadCommunity().then(drawSpots);
+
+function insertChargeStop(s){
+  if(pts.length<2){ msg('Draw a route first.',true); return; }
+  const ri=routeIndex(), at=nearestOnRoute(ri,s.lat,s.lng).km;
+  let idx=pts.length-1;
+  for(let i=1;i<pts.length;i++){ if(nearestOnRoute(ri,pts[i].lat,pts[i].lng).km > at){ idx=i; break; } }
+  pts.splice(idx,0,{lat:s.lat,lng:s.lng,snap:!!key,charge:true,name:s.name});
+  msg(`Charging stop added: ${s.name} (km ${at.toFixed(1)}).`);
+  recompute();
+}
+async function planCharge(){
+  if(!elev || pts.length<2){ msg('Draw a route and wait for the elevation profile first.',true); return; }
+  const ri=routeIndex(), det=num('chDet',2)*1000;
+  msg('Looking for huts and chargers along the route…');
+  try{ await loadOsmSpots(routeLine.getBounds().pad(0.15)); }catch(e){}
+  await loadCommunity(); drawSpots();
+  const sup=num('ebSup',60), cur=battEst(sup, chargeStops()), reserve=cur.resWh;
+  const levelAt = km => { let i=elev.d.findIndex(d=>d>=km); if(i<0) i=elev.d.length-1; return cur.rem[i]; };
+  const taken = new Set(pts.filter(p=>p.charge).map(p=>p.lat.toFixed(5)+','+p.lng.toFixed(5)));
+  const lastStopKm = Math.max(-1,...cur.stops.map(s=>s.km));
+  const cands=[];
+  for(const s of spots.values()){
+    if(taken.has(s.lat.toFixed(5)+','+s.lng.toFixed(5))) continue;
+    const n=nearestOnRoute(ri,s.lat,s.lng);
+    if(n.dist>det || n.km<=lastStopKm+1) continue;
+    // must still arrive with the reserve, allowing ~3 Wh per km of detour
+    if(levelAt(n.km) - n.dist/1000*2*3 < reserve) continue;
+    cands.push({s,km:n.km,dist:n.dist});
+  }
+  if(!cands.length){ msg(`No hut or charger within ${num('chDet',2)} km of the route that you can reach with the reserve. Zoom in along the route to load huts, raise the max detour, or add a spot.`,true); return; }
+  cands.sort((a,b)=>b.km-a.km || a.dist-b.dist); // latest reachable stop = least charging time
+  insertChargeStop(cands[0].s);
+}
+$('chPlan').onclick=planCharge;
+
+// ---------- trail overlays ----------
+const MTB_COL = ['#2f9e44','#1c7ed6','#e03131','#212529','#9c36b5','#9c36b5','#9c36b5'];
+const trailLayer = L.layerGroup().addTo(map);
+const trailWays = new Map(); const loadedTrailBounds=[];
+let wmLayer=null, trailTimer=null;
+function drawTrails(){
+  trailLayer.clearLayers();
+  if(!$('osmTr').checked || map.getZoom()<13) return;
+  const vb=map.getBounds().pad(0.2);
+  for(const w of trailWays.values()){
+    if(!vb.intersects(w.b)) continue;
+    const sc=parseInt(w.t['mtb:scale']), has=isFinite(sc);
+    // non-interactive so a tap on a trail adds a route point instead of opening a popup
+    trailLayer.addLayer(L.polyline(w.c,{interactive:false,color:has?MTB_COL[Math.min(6,Math.max(0,sc))]:'#868e96',weight:has?4:2.5,opacity:has?.85:.7,dashArray:has?null:'4 5'}));
+  }
+}
+function refreshTrails(){
+  clearTimeout(trailTimer);
+  trailTimer=setTimeout(async()=>{
+    if(!$('osmTr').checked || map.getZoom()<13){ drawTrails(); return; }
+    const b=map.getBounds().pad(0.2);
+    if(!loadedTrailBounds.some(x=>x.contains(b))){
+      const bb=bboxStr(b);
+      try{
+        const els=await overpass(`[out:json][timeout:25];(way["mtb:scale"](${bb});way["highway"="path"]["bicycle"~"yes|designated|permissive"](${bb});way["highway"="path"]["mtb"~"yes|designated"](${bb}););out geom tags;`);
+        els.forEach(e=>{ if(!e.geometry) return; const c=e.geometry.map(g=>[g.lat,g.lon]); trailWays.set(e.id,{id:e.id,t:e.tags||{},c,b:L.latLngBounds(c)}); });
+        loadedTrailBounds.push(b);
+      }catch(e){ msg('MTB trails from OpenStreetMap could not load right now.',true); }
+    }
+    drawTrails();
+  },700);
+}
+map.on('moveend',refreshTrails);
+function setWm(){
+  if(wmLayer){ map.removeLayer(wmLayer); wmLayer=null; }
+  if($('wmOn').checked) wmLayer=L.tileLayer('https://tile.waymarkedtrails.org/mtb/{z}/{x}/{y}.png',{maxZoom:19,maxNativeZoom:18,opacity:.8,zIndex:7,
+    attribution:'Routes &copy; <a href="https://mtb.waymarkedtrails.org" target="_blank">Waymarked Trails</a>'}).addTo(map);
+}
+['osmTr','wmOn'].forEach(id=>{ const v=LS.get(id,null); if(v!==null) $(id).checked=v; $(id).onchange=()=>{ LS.set(id,$(id).checked); id==='osmTr'?refreshTrails():setWm(); }; });
 
 // ---------- GPX ----------
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));}
@@ -455,7 +704,7 @@ $('toggle').onclick = ()=>{ $('panel').classList.toggle('min'); $('toggle').text
 new ResizeObserver(()=>{ map.invalidateSize(); drawProfile(); }).observe($('map'));
 
 // ---------- init ----------
-setBase(); setStrava(); setTf(); updLinks();
+setBase(); setStrava(); setTf(); setWm(); updLinks(); refreshSpots(); refreshTrails();
 pts = LS.get('pts',[]); recompute();
 if(!key) msg('Paste a Mapy.com API key (bottom of the panel) to get Mapy maps, trail routing and elevation.');
 }

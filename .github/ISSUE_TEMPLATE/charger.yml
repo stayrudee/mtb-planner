@@ -1,0 +1,39 @@
+name: "⚡ Charging spot / Miejsce ładowania"
+description: "Add a place where e-bike riders can charge (hut, restaurant, charging station). Dodaj miejsce, gdzie można naładować e-bike'a."
+title: "[charger] "
+labels: ["charger"]
+body:
+  - type: markdown
+    attributes:
+      value: "Fields are pre-filled when you come from the planner. Pola są wypełnione automatycznie, jeśli przychodzisz z planera."
+  - type: input
+    id: name
+    attributes:
+      label: Name
+      placeholder: "Schronisko PTTK na Turbaczu"
+    validations:
+      required: true
+  - type: input
+    id: latitude
+    attributes:
+      label: Latitude
+      placeholder: "49.5432"
+    validations:
+      required: true
+  - type: input
+    id: longitude
+    attributes:
+      label: Longitude
+      placeholder: "20.1113"
+    validations:
+      required: true
+  - type: input
+    id: type
+    attributes:
+      label: Type
+      description: "Mountain hut / schronisko, Restaurant / bar, E-bike charging station, Other socket"
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes
+      description: "Where is the socket, do you need to ask staff, is there a fee, opening hours… / Gdzie jest gniazdko, czy trzeba pytać obsługę, opłata, godziny…"
