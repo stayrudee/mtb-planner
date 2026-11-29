@@ -164,6 +164,7 @@ body:not(.acoustic) .acOnly{display:none!important}
 .effg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;text-align:center}
 .effg b{display:block;font-size:17px;letter-spacing:-.02em}.effg span{font-size:11px;color:var(--mut)}
 #foodList{margin:0 0 4px;padding-left:18px;font-size:14px}#foodList li{margin:2px 0}
+.fxrow{display:grid;grid-template-columns:1fr 1fr;gap:0 8px}
 .legend{font-size:12px;color:var(--mut);display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;margin:2px 0 4px 26px}
 .legend i{display:inline-block;width:14px;height:4px;border-radius:2px;margin-right:-6px}
 .wp.c{width:20px;height:20px;background:#fab005;color:#000;font-size:12px;line-height:16px;text-align:center}
@@ -329,6 +330,13 @@ body:not(.acoustic) .acOnly{display:none!important}
     <option value="aerial">Aerial</option>
     <option value="winter">Winter</option>
   </select>
+  <label>Map look / wygląd mapy</label>
+  <select id="baseFx">
+    <option value="">Normal</option>
+    <option value="dim">Dimmed 50% / przygaszona</option>
+    <option value="bw">Black &amp; white / czarno-biała</option>
+    <option value="bwdim">B&amp;W dimmed / cz-b przygaszona</option>
+  </select>
 
   <h2>Strava heatmap</h2>
   <label class="chk"><input type="checkbox" id="stOn"> Show heatmap</label>
@@ -407,7 +415,7 @@ let elev = null; // {d:[], h:[]}
 let reqId = 0;
 
 $('key').value = key;
-['rtype','base','stAct','stCol','stSrc','stUrl'].forEach(id => { const v = LS.get(id,null); if(v!==null) $(id).value = v; });
+['rtype','base','baseFx','stAct','stCol','stSrc','stUrl'].forEach(id => { const v = LS.get(id,null); if(v!==null) $(id).value = v; });
 if(!['custom','auth'].includes($('stSrc').value)) $('stSrc').value='custom';   // old 'proxy'/'pub' settings
 if(!$('stAct').value) $('stAct').value='sport_MountainBikeRide';
 ['stOn'].forEach(id => { const v = LS.get(id,null); if(v!==null) $(id).checked = v; });
@@ -425,6 +433,12 @@ const LogoControl = L.Control.extend({options:{position:'bottomleft'},onAdd(){
   return a; }});
 new LogoControl().addTo(map);
 
+// map look: dimmed (50 % opacity over the page background) and/or greyscale; overlays keep full colour
+const BASE_FX={'':'',dim:'',bw:'grayscale(1)',bwdim:'grayscale(1)'};
+function applyBaseFx(){
+  const fx=$('baseFx').value, el=baseLayer && baseLayer.getContainer && baseLayer.getContainer(); if(!el) return;
+  el.style.filter = BASE_FX[fx]||''; el.style.opacity = (fx==='dim'||fx==='bwdim') ? '0.5' : '';
+}
 function setBase(){
   if(baseLayer) map.removeLayer(baseLayer);
   const ms = $('base').value;
@@ -437,11 +451,12 @@ function setBase(){
     baseLayer.on('tileload',()=>good++);
     baseLayer.on('tileerror',()=>{ if(++bad===4 && !good){
       map.removeLayer(baseLayer);
-      baseLayer=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap'}).addTo(map).bringToBack();
+      baseLayer=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap'}).addTo(map).bringToBack(); applyBaseFx();
       msg('Mapy.com tiles were refused (check the API key or its allowed domains). Showing OpenStreetMap instead.',true);
     }});
   }
   baseLayer.bringToBack();
+  applyBaseFx();
 }
 
 function stravaUrl(){
@@ -1608,6 +1623,7 @@ if(!LEVEL[$('rtype').value]) $('rtype').value='bike_mountain';
 $('rtype').onchange = ()=>{ const L_=LEVEL[$('rtype').value]; if(L_){ $('ebCrr').value=L_.crr; LS.set('ebCrr',L_.crr); }
   LS.set('rtype',$('rtype').value); msg(`Poziom: ${L_?L_.n:''}. Trasa przeliczona.`+($('rtype').value==='foot_hiking'?' Uwaga: profil pieszy może prowadzić szlakami zamkniętymi dla rowerów.':'')); recompute(); };
 $('base').onchange = ()=>{ LS.set('base',$('base').value); setBase(); };
+$('baseFx').onchange = ()=>{ LS.set('baseFx',$('baseFx').value); applyBaseFx(); };
 $('key').onchange = ()=>{ key=$('key').value.trim(); LS.set('key',key); setBase(); recompute(); };
 ['stOn','stAct','stCol','stSrc','stUrl'].forEach(id=>$(id).onchange=()=>{ LS.set(id,$(id).type==='checkbox'?$(id).checked:$(id).value); setStrava(); });
 $('stOp').oninput = ()=>{ LS.set('stOp',$('stOp').value); stLayer&&stLayer.setOpacity(+$('stOp').value); };
@@ -1800,12 +1816,14 @@ const LayerCtl=L.Control.extend({options:{position:'topright'},onAdd(){
   const d=L.DomUtil.create('div','lyr');
   d.innerHTML=`<button id="lyrBtn" title="Warstwy mapy">🗂️<span>Warstwy</span></button><div id="lyrPanel" hidden>
     <div class="lh">Mapa</div>${LAYERS_BASE.map(([v,t])=>`<label><input type="radio" name="lyrBase" value="${v}"> ${t}</label>`).join('')}
+    <div class="lh">Wygląd mapy</div><div class="fxrow">${[['','Normalna'],['dim','50%'],['bw','Cz-b'],['bwdim','Cz-b 50%']].map(([v,t])=>`<label><input type="radio" name="lyrFx" value="${v}"> ${t}</label>`).join('')}</div>
     <div class="lh">Nakładki</div>${LAYERS_OVR.map(([id,t])=>`<label><input type="checkbox" data-src="${id}"> ${t}</label>`).join('')}
     <div class="lh">Heatmapa Strava – sport</div><select id="lyrSport">${$('stAct').innerHTML}</select>
     <button id="lyrSeg">⭐ Pobierz moje segmenty Strava</button><a id="lyrStrava" target="_blank" rel="noopener" class="lyrlink">🔥 Otwórz ten widok w heatmapie Stravy</a></div>`;
   L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d); return d; }});
 function syncLyr(){
   document.querySelectorAll('[name=lyrBase]').forEach(r=>r.checked=r.value===$('base').value);
+  document.querySelectorAll('[name=lyrFx]').forEach(r=>r.checked=r.value===$('baseFx').value);
   document.querySelectorAll('[data-src]').forEach(c=>c.checked=$(c.dataset.src).checked);
   $('lyrSport').value=$('stAct').value;
 }
@@ -1832,6 +1850,7 @@ $('lyrBtn').onclick=()=>{ $('lyrPanel').hidden=!$('lyrPanel').hidden; $('lyrStra
 $('lyrPanel').addEventListener('change',e=>{
   const t=e.target;
   if(t.name==='lyrBase'){ $('base').value=t.value; $('base').dispatchEvent(new Event('change')); }
+  else if(t.name==='lyrFx'){ $('baseFx').value=t.value; $('baseFx').dispatchEvent(new Event('change')); }
   else if(t.dataset.src){ const src=$(t.dataset.src); src.checked=t.checked; src.dispatchEvent(new Event('change')); }
   else if(t.id==='lyrSport'){ $('stAct').value=t.value; $('stAct').dispatchEvent(new Event('change')); if(!$('stOn').checked){ $('stOn').checked=true; $('stOn').dispatchEvent(new Event('change')); } }
   syncLyr();
