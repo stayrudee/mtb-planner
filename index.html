@@ -89,7 +89,10 @@ details summary{cursor:pointer;font-size:13px;color:var(--mut);margin-top:6px}
 #split:hover::after,#split.drag::after{opacity:1;background:var(--acc2,#e8590c)}
 #app.max{grid-template-columns:1fr}
 #app.max #mapCol{grid-column:1/-1;grid-row:1/-1}
-#app.max #panel,#app.max #panelForest,#app.max #split{display:none}
+#app.max #panel,#app.max #panelForest{display:none}
+/* maximised map: the handle stays as a visible tab on the edge – tap or drag it to bring the panel back */
+#app.max #split{left:0;width:26px;top:auto;bottom:18vh;height:64px;padding:0}
+#app.max #split::after{content:'▸';width:26px;height:64px;border-radius:0 10px 10px 0;background:var(--card);color:var(--ink);opacity:.95;display:flex;align-items:center;justify-content:center;font-size:16px;box-shadow:0 1px 6px #0005}
 #toggle{display:none}
 .batt{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:8px;margin-top:6px}
 .bhead{display:flex;align-items:baseline;gap:8px}.bhead b{font-size:20px}.bhead span{font-size:13px;color:var(--mut)}
@@ -207,6 +210,8 @@ body:not(.acoustic) .acOnly{display:none!important}
   #split{left:0;right:0;width:auto;top:auto;bottom:calc(var(--ph,46vh) - 11px);height:22px;padding:0;align-items:center;cursor:row-resize}
   #split::after{width:64px;height:6px}
   #app:has(#panel.min) #split{display:none}
+  #app.max #split{left:calc(50% - 55px);right:auto;width:110px;top:auto;bottom:0;height:30px;padding:0;align-items:flex-end}
+  #app.max #split::after{content:'▴ Panel';width:110px;height:26px;border-radius:12px 12px 0 0;font-size:14px;font-weight:600}
   #toggle{display:inline-block;float:right}
   #prof{height:130px}
   #mapCol{grid-row:1}
@@ -2085,13 +2090,15 @@ addEventListener('keydown',e=>{ if((e.key==='m'||e.key==='M') && !e.ctrlKey && !
     if(ph) app.style.setProperty('--ph',ph+'px'); else app.style.removeProperty('--ph'); };
   apply();
   let drag=null;
-  sp.addEventListener('pointerdown',e=>{ e.preventDefault(); sp.setPointerCapture(e.pointerId); const r=app.getBoundingClientRect(); drag={r,n:narrow()}; sp.classList.add('drag'); });
+  sp.addEventListener('pointerdown',e=>{ e.preventDefault(); sp.setPointerCapture(e.pointerId); const r=app.getBoundingClientRect(); drag={r,n:narrow(),x0:e.clientX,y0:e.clientY,wasMax:app.classList.contains('max')}; sp.classList.add('drag'); });
   sp.addEventListener('pointermove',e=>{ if(!drag) return; const {r,n}=drag;
+    if(Math.hypot(e.clientX-drag.x0,e.clientY-drag.y0)<6) return;
+    if(app.classList.contains('max')){ app.classList.remove('max'); $('tbMax').classList.remove('on'); $('tbMax').textContent='⛶'; LS.set('mapMax',false); }
     if(n){ const ph=Math.round(r.bottom-e.clientY); app.style.setProperty('--ph',Math.max(60,Math.min(r.height-80,ph))+'px'); drag.v=ph; drag.lim=r.height; }
     else { const pw=Math.round(e.clientX-r.left); app.style.setProperty('--pw',Math.max(120,Math.min(r.width-160,pw))+'px'); drag.v=pw; drag.lim=r.width; }
     map.invalidateSize({pan:false}); });
-  const end=()=>{ if(!drag) return; const {n,v,lim}=drag; drag=null; sp.classList.remove('drag');
-    if(v===undefined) return;
+  const end=()=>{ if(!drag) return; const {n,v,lim,wasMax}=drag; drag=null; sp.classList.remove('drag');
+    if(v===undefined){ if(wasMax) setMax(false); return; }   // a tap on the tab restores the panel
     if(v<90){ LS.set(n?'ph':'pw',0); apply(); setMax(true); return; }   // dragged (almost) off the edge → full map
     const val=Math.max(n?60:220,Math.min(lim-(n?80:160),v)); LS.set(n?'ph':'pw',val); apply(); setTimeout(()=>{ map.invalidateSize(); placePanelBg(); },30); };
   sp.addEventListener('pointerup',end); sp.addEventListener('pointercancel',end);
