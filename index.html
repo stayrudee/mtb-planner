@@ -174,6 +174,8 @@ body:not(.acoustic) .acOnly{display:none!important}
 .fxrow{display:grid;grid-template-columns:1fr 1fr;gap:0 8px}
 .exrow{display:flex;gap:6px}
 .gpl{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;font:700 11px/1 'DM Sans',system-ui,sans-serif;padding:3px 5px;border-radius:9px;border:1.5px solid #fff;box-shadow:0 1px 3px #0006;pointer-events:none}
+.wiz .wbtn{display:flex;gap:10px;align-items:center;padding:9px 10px;margin:6px 0;border:1px solid var(--line);border-radius:var(--r);background:var(--bg);color:var(--ink);text-decoration:none;font-size:14px;line-height:1.3}
+.wiz .wbtn>b:first-child{flex:none;width:22px;height:22px;border-radius:50%;background:var(--acc);color:var(--acc-fg);display:flex;align-items:center;justify-content:center;font-size:13px}
 .legend{font-size:12px;color:var(--mut);display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;margin:2px 0 4px 26px}
 .legend i{display:inline-block;width:14px;height:4px;border-radius:2px;margin-right:-6px}
 .wp.c{width:20px;height:20px;background:#fab005;color:#000;font-size:12px;line-height:16px;text-align:center}
@@ -376,6 +378,14 @@ body:not(.acoustic) .acOnly{display:none!important}
       <option value="all">All sports</option><option value="run">Foot</option><option value="winter">Winter</option></select><select id="stCol2"><option value="hot">Hot</option><option value="blue">Blue</option><option value="bluered">Blue-red</option><option value="purple">Purple</option><option value="gray">Gray</option></select></div>
   <label>Opacity (layer 2)</label><input type="range" id="stOp2" min="0" max="1" step="0.05" value="0.6">
   <div id="brInfo" class="note"></div>
+  <div class="card2 wiz" id="brWiz">
+    <div class="ch">🧩 Heatmapa z Twoim kontem Strava – 3 kroki</div>
+    <a class="wbtn" href="https://apps.apple.com/app/id1463298887" target="_blank" rel="noopener"><b>1</b> Pobierz <b>Userscripts</b> (App Store, za darmo) i otwórz ją raz</a>
+    <div class="note" style="margin:2px 0 6px 30px">Potem: Ustawienia → Aplikacje → Safari → Rozszerzenia → Userscripts → włącz, „Zezwalaj” dla wszystkich witryn.</div>
+    <a class="wbtn" id="brInstall" href="tools/outrider-strava.user.js" target="_blank" rel="noopener"><b>2</b> Zainstaluj mostek Outrider → w Safari stuknij ikonę Userscripts → <b>Install</b></a>
+    <a class="wbtn" href="https://www.strava.com/maps/global-heatmap" target="_blank" rel="noopener"><b>3</b> Zaloguj się w Stravie (otwiera heatmapę), wróć tu i odśwież stronę</a>
+    <div class="note" id="brState"></div>
+  </div>
   <p class="note">🧩 <b>Userscript</b> = the same way the Strava Heatmap extension works: it loads tiles with your own Strava login. iPad: install the free <b>Userscripts</b> app, enable it in Settings → Safari → Extensions, add <a href="https://github.com/stayrudee/mtb-planner/blob/main/tools/outrider-strava.user.js" target="_blank" rel="noopener">outrider-strava.user.js</a>, log in at strava.com in Safari. Computer: Tampermonkey.</p>
   <p class="note">🧲 <b>Strava Slide</b>: draw a rough straight line (〰 off), then tap its end point → “Dopasuj do heatmapy”, or 🧲 in the toolbar for all straight legs. The line is pulled onto the brightest heatmap trail nearby. Uses the original Slide engine of the Strava Heatmap extension (MIT, Julien Etienne). Works with the userscript or your own proxy. Proxy alternative: <a href="https://github.com/stayrudee/mtb-planner/blob/main/tools/STRAVA-PROXY.md" target="_blank" rel="noopener">setup guide</a>.</p>
 
@@ -490,7 +500,8 @@ function setBase(){
 const bridge={ready:false, seq:0, wait:new Map()};
 window.addEventListener('message',e=>{
   const d=e.data; if(e.source!==window || !d || typeof d!=='object') return;
-  if(d.type==='outrider-heat-ready'){ const was=bridge.ready; bridge.ready=!!d.ok; updBridgeInfo(); if(!was && bridge.ready && $('stSrc').value==='bridge') setStrava(); }
+  if(d.type==='outrider-heat-ready'){ const was=bridge.ready; bridge.ready=!!d.ok; updBridgeInfo();
+    if(!was && bridge.ready){ if(!LS.get('brSeen',false)){ LS.set('brSeen',true); $('stSrc').value='bridge'; LS.set('stSrc','bridge'); $('stOn').checked=true; LS.set('stOn',true); toast('🧩 Heatmapa Stravy połączona'); } if($('stSrc').value==='bridge') setStrava(); } }
   if(d.type==='outrider-heat-res' && bridge.wait.has(d.id)){ const f=bridge.wait.get(d.id); bridge.wait.delete(d.id); f(d); }
 });
 window.postMessage({type:'outrider-heat-ping'},'*');
@@ -501,6 +512,8 @@ function bridgeFetch(url){
     window.postMessage({type:'outrider-heat-req',id,url},'*'); });
 }
 function updBridgeInfo(){ const el=$('brInfo'); if(!el) return;
+  if($('brWiz')){ $('brWiz').hidden = bridge.ready || $('stSrc').value!=='bridge';
+    $('brState').textContent = bridge.ready ? '' : 'Status: mostek jeszcze nie odpowiada na tej stronie. Po krokach 1–3 odśwież Outridera.'; }
   el.innerHTML = bridge.ready ? '🧩 <b>Userscript połączony</b> – heatmapa i Slide korzystają z Twojego logowania do Stravy.' : ($('stSrc').value==='bridge'?'🧩 Userscript nie jest jeszcze aktywny na tej stronie (instrukcja niżej).':''); }
 const legacyUrl=(a,c,z,x,y)=>`https://content-a.strava.com/identified/globalheat/${a}/${c}/${z}/${x}/${y}.png?v=19`;
 const grayUrl=(a,z,x,y)=>`https://content-a.strava.com/identified/globalheat/${a}/grayscale/${z}/${x}/${y}.png?v=20&missing=empty`;
