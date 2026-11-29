@@ -64,6 +64,9 @@ h2 span{font-weight:400}
 .legend i{display:inline-block;width:14px;height:4px;border-radius:2px;margin-right:-6px}
 .wp.c{width:20px;height:20px;background:#fab005;color:#000;font-size:12px;line-height:16px;text-align:center}
 .chg{width:22px;height:22px;border-radius:6px;background:#fab005;border:2px solid #fff;box-shadow:0 0 0 1px #0007;font-size:13px;line-height:18px;text-align:center}
+.arr{width:12px;height:12px;display:flex;align-items:center;justify-content:center}
+.arr::before{content:'';border-left:7px solid #fff;border-top:4px solid transparent;border-bottom:4px solid transparent;filter:drop-shadow(0 0 1px #000) drop-shadow(0 0 1px #000)}
+.chg.plan{width:30px;height:24px;background:#fab005;font-weight:700;font-size:12px;line-height:20px;border-radius:12px}
 .chg.hut{background:#f08c00}.chg.mine{background:#20c997}
 .pop b{display:block;font-size:14px}.pop .k{color:#666;font-size:12px}.pop button,.pop input,.pop select{margin-top:6px;width:100%;font-size:15px;min-height:34px}
 .pop textarea{width:100%;font-size:15px;margin-top:6px}
@@ -94,6 +97,7 @@ h2 span{font-weight:400}
     <div class="bhead"><b id="bPct">–</b><span id="bLbl">battery used</span></div>
     <div class="bbar"><i id="bFill"></i></div>
     <div class="bmodes" id="bModes"></div>
+    <div id="chargePlan" class="wplist"></div>
     <div class="opt" id="bOpt" hidden><span id="bOptTxt"></span> <button id="bOptApply">Use it</button></div>
   </div>
   <svg id="prof" preserveAspectRatio="none"></svg>
@@ -155,15 +159,15 @@ h2 span{font-weight:400}
 
   <h2>Charging spots</h2>
   <label class="chk"><input type="checkbox" id="chOn" checked> Show huts &amp; chargers</label>
+  <label class="chk"><input type="checkbox" id="chAuto" checked> ⚡ Plan charging stops automatically (like Tesla)</label>
   <div class="row">
     <button id="chAdd">+ Add charging spot</button>
-    <button id="chPlan">Plan charging stop</button>
   </div>
   <div class="grid2">
     <div><label>Charger speed (Wh/h)</label><input type="text" inputmode="numeric" id="ebRate" value="160"></div>
     <div><label>Max detour (km)</label><input type="text" inputmode="numeric" id="chDet" value="2"></div>
   </div>
-  <p class="note">Mountain huts (schroniska) and e-bike chargers load from OpenStreetMap at zoom 10+. Spots added by riders are shared through GitHub. Carry your charger!</p>
+  <p class="note">When the battery won't last, the planner searches a corridor along the route for huts (schroniska), e-bike chargers, restaurants, cafés and guesthouses, picks the stops and works out charging time. Spots added by riders are included. Carry your charger!</p>
   <div id="chInfo" class="note"></div>
 
   <h2>Base map (Mapy.com)</h2>
@@ -192,6 +196,7 @@ h2 span{font-weight:400}
   <h2>Trails</h2>
   <label class="chk"><input type="checkbox" id="osmTr" checked> MTB singletracks by difficulty (OpenStreetMap, zoom 13+)</label>
   <div class="legend"><i style="background:#2f9e44"></i>easy <i style="background:#1c7ed6"></i>medium <i style="background:#e03131"></i>difficult <i style="background:#212529"></i>very difficult <i style="background:#9c36b5"></i>extreme <i style="background:#868e96"></i>no grade</div>
+  <div id="trInfo" class="note" style="margin-left:26px"></div>
   <p class="note" style="margin-left:26px">Names show at zoom 14+. Grades from OSM mtb:scale (S0–S4+) or IMBA trail-centre colours.</p>
   <label class="chk"><input type="checkbox" id="wmOn"> Signed MTB routes (Waymarked Trails)</label>
   <label class="chk"><input type="checkbox" id="tfOn"> Trailforks heat lines (unofficial, may not load)</label>
@@ -381,11 +386,13 @@ function render(){
     findSteep();
     const pushKm = steep.filter(x=>x.kind==='push').reduce((a,x)=>a+x.len,0)/1000;
     const hrs = km/14 + up/600 + pushKm*(1/2.5-1/14); // ~14 km/h on trail, +1 h per 600 m climbing, pushing ~2.5 km/h
+    window.__baseHrs=hrs;
     $('sTime').textContent = Math.floor(hrs)+':'+String(Math.round(hrs%1*60)).padStart(2,'0');
-  } else { steep=[]; $('sUp').textContent='–'; $('sTime').textContent = km? (km/14).toFixed(1)+' h':'–'; }
+  } else { window.__baseHrs=null; steep=[]; $('sUp').textContent='–'; $('sTime').textContent = km? (km/14).toFixed(1)+' h':'–'; }
   if(cs.length>1){ const ri=routeIndex(); ptKm=pts.map(p=>nearestOnRoute(ri,p.lat,p.lng).km); ptKm[0]=0; ptKm[pts.length-1]=km; } else ptKm=[];
   renderList();
   drawGrade();
+  drawArrows();
   drawSteep();
   updBattery();
   drawProfile();
@@ -433,9 +440,12 @@ function updBattery(){
   const on=$('ebOn').checked; $('battBox').hidden=!on; batt=null;
   if(!on) return;
   if(!elev){ $('bPct').textContent='–'; $('bLbl').textContent=pts.length<2?'battery used':'battery: waiting for elevation'; $('bFill').style.width='0'; $('bModes').textContent=''; return; }
-  const stops = chargeStops();
+  const manual = chargeStops(), sup=num('ebSup',60);
+  const noStop = battEst(sup, manual);
+  if(noStop.empty!==null || noStop.left<num('ebRes',10)-0.5){ if($('chAuto').checked) loadCorridor(); }
+  const plan = autoPlan(sup, manual), stops = plan.stops;
   const est = s => battEst(s, stops);
-  batt = est(num('ebSup',60));
+  batt = est(sup);
   const left=batt.left, box=$('battBox');
   $('bPct').textContent = Math.round(batt.pct)+'%';
   $('bLbl').textContent = `used · ${Math.round(batt.wh)} Wh · ${Math.max(0,Math.round(left))}% left at finish`;
@@ -445,17 +455,25 @@ function updBattery(){
   const modes=[['Eco',35],['Trail',60],['Turbo',100]].map(([n,s])=>`${n} ${Math.round(est(s).pct)}%`).join(' · ');
   const stopTxt = batt.stops.map(s=>`⚡ ${s.name||'Charging stop'} (km ${s.km.toFixed(1)}): arrive ${Math.max(0,Math.round(s.arrive/batt.capWh*100))}%, `+
     (s.add>1?`charge ~${Math.ceil(s.min/5)*5} min (+${Math.round(s.add)} Wh)`:'no charge needed')).join('. ');
-  $('bModes').textContent = (batt.empty!==null?`Battery runs out at km ${batt.empty.toFixed(1)}. `:'') + (stopTxt?stopTxt+'. ':'') + 'Same route: '+modes;
+  const failTxt = plan.fail ? (plan.fail.waiting ? 'Szukam miejsc ładowania… ' : `Brak miejsca ładowania w zasięgu przed km ${plan.fail.km.toFixed(1)} – zwiększ max detour albo dodaj miejsce. `) : '';
+  $('bModes').textContent = failTxt + (batt.empty!==null?`Battery runs out at km ${batt.empty.toFixed(1)}. `:'') + 'Same route: '+modes;
+  drawPlan();
+  // total time incl. charging
+  const chMin=batt.stops.reduce((a,x)=>a+(x.add>1?Math.ceil(x.min/5)*5:0),0);
+  if(chMin && window.__baseHrs!=null){ const t=window.__baseHrs+chMin/60; $('sTime').textContent=Math.floor(t)+':'+String(Math.round(t%1*60)).padStart(2,'0'); }
   // optimal support: highest support % (10% MicroTune steps) that still finishes with the reserve
   const res = num('ebRes',10), ok = s => { const b=est(s); return b.empty===null && b.left>=res-0.5; }, leftAt = s => est(s).left;
   let best = null;
   for(let s=100;s>=10;s-=10){ if(ok(s)){ best=s; break; } }
   $('bOpt').hidden=false;
-  $('chPlan').classList.toggle('pri', best===null || best<30);
   if(best===100){ $('bOptTxt').innerHTML = `Full <b>Turbo (100%)</b> fits: ${Math.round(leftAt(100))}% left at finish`; }
-  else if(best===null){ $('bOptTxt').innerHTML = `<b>Not enough battery</b> even at 10% support. Tap <b>Plan charging stop</b>.`; }
+  else if(best===null){ $('bOptTxt').innerHTML = `<b>Not enough battery</b> even at 10% support. Add a charging spot near the route.`; }
   else { const name = best<=40?'Eco':best<=70?'Trail':'Turbo';
     $('bOptTxt').innerHTML = `Best support: <b>${best}%</b> (set ${name} to ${best}% via MicroTune), ${Math.round(leftAt(best))}% left at finish`; }
+  if(stops.some(x=>x.auto)){
+    let nb=null; for(let s=100;s>=10;s-=10){ const b=battEst(s,manual); if(b.empty===null && b.left>=res-0.5){ nb=s; break; } }
+    $('bOptTxt').innerHTML += nb ? `<br>Bez ładowania: wsparcie <b>${nb}%</b> wystarczy.` : '<br>Bez ładowania nie dojedziesz nawet na 10% wsparcia.';
+  }
   $('bOptApply').hidden = best===null || String(best)===$('ebSup').value;
   $('bOptApply').onclick = ()=>{ $('ebSup').value=best; LS.set('ebSup',String(best)); $('ebMode').value=['35','60','100'].includes(String(best))?String(best):'c'; render(); };
 }
@@ -519,6 +537,28 @@ function drawGrade(){
   if(!on) return;
   runsByClass().forEach(r=>gradLayer.addLayer(L.polyline(elev.ll.slice(r.a,r.b+1),{interactive:false,color:GRADE_CLS[r.c][1],weight:5,opacity:1,lineCap:'round'})));
 }
+
+// ---------- direction arrows ----------
+const arrowLayer = L.layerGroup().addTo(map);
+function drawArrows(){
+  arrowLayer.clearLayers();
+  const cs=routeLine.getLatLngs(); if(cs.length<2) return;
+  const SP=90, vb=map.getBounds().pad(0.1); let acc=SP/2;
+  let prev=map.latLngToLayerPoint(cs[0]);
+  for(let i=1;i<cs.length;i++){
+    const cur=map.latLngToLayerPoint(cs[i]), seg=prev.distanceTo(cur);
+    while(seg>0 && acc<=seg){
+      const f=acc/seg, x=prev.x+(cur.x-prev.x)*f, y=prev.y+(cur.y-prev.y)*f;
+      const ll=map.layerPointToLatLng(L.point(x,y));
+      if(vb.contains(ll)){ const ang=Math.atan2(cur.y-prev.y,cur.x-prev.x)*180/Math.PI;
+        arrowLayer.addLayer(L.marker(ll,{interactive:false,keyboard:false,zIndexOffset:-50,icon:L.divIcon({className:'',iconSize:[12,12],iconAnchor:[6,6],
+          html:`<div class="arr" style="transform:rotate(${ang.toFixed(0)}deg)"></div>`})})); }
+      acc+=SP;
+    }
+    acc-=seg; prev=cur;
+  }
+}
+map.on('zoomend moveend',drawArrows);
 
 // ---------- steep sections (wypych / stromy zjazd) ----------
 let steep=[];
@@ -840,7 +880,7 @@ function refreshSpots(){
   clearTimeout(spotTimer);
   spotTimer=setTimeout(async()=>{
     if(!$('chOn').checked || map.getZoom()<10) { drawSpots(); return; }
-    try{ await loadOsmSpots(map.getBounds().pad(0.3)); $('chInfo').textContent=''; }catch(e){ $('chInfo').textContent='OpenStreetMap huts could not load right now; community spots still show.'; }
+    try{ await loadOsmSpots(map.getBounds().pad(0.3)); }catch(e){ if(!corr.sig) $('chInfo').textContent='Schroniska z OpenStreetMap nie załadowały się teraz; miejsca społeczności są widoczne.'; }
     drawSpots();
   },600);
 }
@@ -859,30 +899,89 @@ function insertChargeStop(s){
   msg(`Charging stop added: ${s.name} (km ${at.toFixed(1)}).`);
   recompute();
 }
-async function planCharge(){
-  if(!elev || pts.length<2){ msg('Draw a route and wait for the elevation profile first.',true); return; }
-  const ri=routeIndex(), det=num('chDet',2)*1000;
-  msg('Looking for huts and chargers along the route…');
-  try{ await loadOsmSpots(routeLine.getBounds().pad(0.15)); }catch(e){}
-  await loadCommunity(); drawSpots();
-  const sup=num('ebSup',60), cur=battEst(sup, chargeStops()), reserve=cur.resWh;
-  const levelAt = km => { let i=elev.d.findIndex(d=>d>=km); if(i<0) i=elev.d.length-1; return cur.rem[i]; };
-  const taken = new Set(pts.filter(p=>p.charge).map(p=>p.lat.toFixed(5)+','+p.lng.toFixed(5)));
-  const lastStopKm = Math.max(-1,...cur.stops.map(s=>s.km));
-  const cands=[];
-  for(const s of spots.values()){
-    if(taken.has(s.lat.toFixed(5)+','+s.lng.toFixed(5))) continue;
-    const n=nearestOnRoute(ri,s.lat,s.lng);
-    if(n.dist>det || n.km<=lastStopKm+1) continue;
-    // must still arrive with the reserve, allowing ~3 Wh per km of detour
-    if(levelAt(n.km) - n.dist/1000*2*3 < reserve) continue;
-    cands.push({s,km:n.km,dist:n.dist});
-  }
-  if(!cands.length){ msg(`No hut or charger within ${num('chDet',2)} km of the route that you can reach with the reserve. Zoom in along the route to load huts, raise the max detour, or add a spot.`,true); return; }
-  cands.sort((a,b)=>b.km-a.km || a.dist-b.dist); // latest reachable stop = least charging time
-  insertChargeStop(cands[0].s);
+
+
+// ---------- automatic charging plan (Tesla-style) ----------
+const KIND_PRI = {charger:0, hut:1, food:2, stay:3, other:4};
+const KIND_PL = {charger:'ładowarka e-bike', hut:'schronisko', food:'jedzenie', stay:'nocleg', other:'gniazdko'};
+let corr = {sig:null, loading:null, list:[], err:false};
+function routeSig(){ const cs=allCoords(); if(cs.length<2) return null; const m=cs[Math.floor(cs.length/2)]; return [cs.length,cs[0],m,cs[cs.length-1],num('chDet',2)].join('|'); }
+function classify(t){
+  const nm=(t.name||'').toLowerCase();
+  if(t.amenity==='charging_station') return (t.bicycle==='yes'||t['socket:schuko'])?'charger':null; // car-only chargers are useless here
+  if(t.tourism==='alpine_hut' || /schronisko|bacówka|chata/.test(nm)) return 'hut';
+  if(/^(restaurant|cafe|pub|bar|fast_food|biergarten)$/.test(t.amenity||'')) return 'food';
+  if(/^(hostel|guest_house|hotel|chalet|motel)$/.test(t.tourism||'')) return 'stay';
+  return null;
 }
-$('chPlan').onclick=planCharge;
+async function loadCorridor(){
+  const sig=routeSig(); if(!sig || corr.sig===sig || corr.loading===sig) return;
+  corr.loading=sig; $('chInfo').textContent='Szukam miejsc ładowania wzdłuż trasy…';
+  const ri=routeIndex(), R=Math.round(num('chDet',2)*1000), step=Math.max(1,Math.ceil(ri.cs.length/180));
+  const line=[]; for(let i=0;i<ri.cs.length;i+=step) line.push(ri.cs[i][0].toFixed(5)+','+ri.cs[i][1].toFixed(5));
+  const last=ri.cs[ri.cs.length-1]; line.push(last[0].toFixed(5)+','+last[1].toFixed(5));
+  const A=`(around:${R},${line.join(',')})`;
+  const q=`[out:json][timeout:40];(nwr${A}["tourism"~"^(alpine_hut|hostel|guest_house|hotel|chalet|motel)$"];nwr${A}["amenity"~"^(restaurant|cafe|pub|bar|fast_food|biergarten|charging_station)$"];nwr${A}["name"~"[Ss]chronisko"];);out center tags 600;`;
+  let found=[];
+  try{
+    const els=await overpass(q);
+    els.forEach(e=>{ const t=e.tags||{}, kind=classify(t), lat=e.lat??e.center?.lat, lng=e.lon??e.center?.lon; if(!kind||!isFinite(lat)) return;
+      found.push({id:'osm'+e.type+e.id, lat, lng, name:t.name||KIND_PL[kind], kind, src:'osm', note:t.opening_hours?'Otwarte: '+t.opening_hours:'', url:`https://www.openstreetmap.org/${e.type}/${e.id}`}); });
+    corr.err=false;
+  }catch(e){ corr.err=true; }
+  if(routeSig()!==sig){ corr.loading=null; return; }
+  // riders' own and community spots count too (their socket is confirmed, so rank them like chargers)
+  for(const s of spots.values()) if(s.src!=='osm') found.push({...s, kind:s.kind==='hut'?'hut':'charger'});
+  const seen=new Set(), list=[];
+  for(const s of found){ if(seen.has(s.id)) continue; seen.add(s.id);
+    const n=nearestOnRoute(ri,s.lat,s.lng); if(n.dist<=R) list.push({s, km:n.km, dist:n.dist}); }
+  corr={sig, loading:null, list, err:corr.err};
+  $('chInfo').textContent = corr.err&&!list.length ? 'Nie udało się pobrać miejsc z OpenStreetMap (spróbuj za chwilę).' : `Znaleziono ${list.length} miejsc w pasie ${R/1000} km od trasy.`;
+  render();
+}
+// greedy plan: ride as far as the battery allows, stop at the best place just before it runs low, repeat
+function autoPlan(sup, manual){
+  const res=num('ebRes',10);
+  let stops=[...manual]; const out={stops, fail:null};
+  if(!$('chAuto').checked) return out;
+  for(let it=0; it<8; it++){
+    const b=battEst(sup, stops);
+    if(b.empty===null && b.left>=res-0.5) break;
+    const lastKm=Math.max(-1,...stops.map(s=>s.km));
+    let fi=elev.d.findIndex((d,i)=>d>lastKm && b.rem[i]<b.resWh); if(fi<0) fi=elev.d.length-1;
+    const failKm=elev.d[fi];
+    if(corr.sig!==routeSig()){ out.fail={km:failKm, waiting:true}; break; }
+    const cands=corr.list.filter(c=>c.km>lastKm+0.3 && c.km<=failKm && !stops.some(s=>s.spot&&s.spot.id===c.s.id));
+    if(!cands.length){ out.fail={km:failKm}; break; }
+    const maxKm=Math.max(...cands.map(c=>c.km));
+    const pool=cands.filter(c=>c.km>=maxKm-3).sort((a,b)=>(KIND_PRI[a.s.kind]-KIND_PRI[b.s.kind]) || (b.km-a.km) || (a.dist-b.dist));
+    const c=pool[0];
+    stops=[...stops,{km:c.km, name:c.s.name, spot:c.s, dist:c.dist, auto:true}].sort((a,b)=>a.km-b.km);
+    out.stops=stops;
+  }
+  return out;
+}
+const planLayer=L.layerGroup().addTo(map);
+function drawPlan(){
+  planLayer.clearLayers(); const box=$('chargePlan');
+  if(!batt || !batt.stops.length){ box.innerHTML=''; return; }
+  box.innerHTML=batt.stops.map((s,i)=>{
+    const sp=s.spot, kind=sp?KIND_PL[sp.kind]||'':'punkt na trasie';
+    const t = s.add>1 ? `ładuj ~${Math.ceil(s.min/5)*5} min → ${Math.round((s.arrive+s.add)/batt.capWh*100)}%` : 'ładowanie niepotrzebne';
+    return `<div class="wpr" data-i="${i}"><div class="n c">${i+1}</div><div class="t" data-a="go">⚡ ${esc(s.name||'Postój')}<small>km ${s.km.toFixed(1)}${s.dist?` · ${Math.round(s.dist)} m od trasy`:''} · ${esc(kind)} · przyjazd ${Math.max(0,Math.round(s.arrive/batt.capWh*100))}% · ${t}</small></div>
+      <div class="b">${s.auto?'<button data-a="pin" title="Add to route as waypoint">📌</button>':''}</div></div>`; }).join('');
+  batt.stops.forEach((s,i)=>{ if(!s.spot) return;
+    planLayer.addLayer(L.marker([s.spot.lat,s.spot.lng],{zIndexOffset:600,icon:L.divIcon({className:'',html:`<div class="chg plan">⚡${i+1}</div>`,iconSize:[30,24],iconAnchor:[15,12]})})
+      .bindPopup(`<div class="pop"><b>⚡ ${i+1}. ${esc(s.name||'')}</b><div class="k">km ${s.km.toFixed(1)} · ${Math.round(s.dist||0)} m od trasy</div>${s.spot.note?`<div>${esc(s.spot.note)}</div>`:''}${s.spot.url?`<a href="${esc(s.spot.url)}" target="_blank" rel="noopener">Szczegóły</a>`:''}</div>`)); });
+}
+$('chargePlan').addEventListener('click',e=>{
+  const row=e.target.closest('.wpr'), a=e.target.closest('[data-a]')?.dataset.a; if(!row||!batt) return;
+  const s=batt.stops[+row.dataset.i]; if(!s) return;
+  if(a==='pin' && s.spot){ insertChargeStop(s.spot); return; }
+  const ll=s.spot?[s.spot.lat,s.spot.lng]:null; if(ll) map.setView(ll,Math.max(map.getZoom(),15));
+});
+{ const v=LS.get('chAuto',null); if(v!==null) $('chAuto').checked=v; }
+$('chAuto').onchange=()=>{ LS.set('chAuto',$('chAuto').checked); render(); };
 
 // ---------- trail overlays ----------
 // difficulty level 0..4: easy, intermediate, difficult, very difficult, extreme
@@ -893,6 +992,13 @@ function trailLevel(t){
   if(isFinite(imba)) return [0,0,1,3,4][Math.min(4,Math.max(0,imba))];
   const sc=parseInt(t['mtb:scale']);        // singletrail scale S0..S6
   if(isFinite(sc)) return Math.min(4,Math.max(0,sc));
+  // trail centres (Singletrack Glacensis, Enduro Trails…) mark difficulty with the route colour;
+  // ordinary PTTK bike routes also have colours that mean nothing, so only trust it on singletrack-like names
+  const col=String(t.colour||t.color||'').toLowerCase(), nm=String(t.__rel||t.name||'');
+  if(/single|singiel|enduro|flow|trail|track|ścieżk|downhill|dh\b/i.test(nm)){
+    const m={green:0,'#008000':0,'#00ff00':0,blue:1,'#0000ff':1,red:2,'#ff0000':2,black:3,'#000000':3}[col];
+    if(m!==undefined) return m;
+  }
   return null;
 }
 const trailLayer = L.layerGroup().addTo(map);
@@ -906,13 +1012,16 @@ function drawTrails(){
     if(!vb.intersects(w.b)) continue;
     const lv=trailLevel(w.t), has=lv!==null;
     // non-interactive so a tap on a trail adds a route point instead of opening a popup
-    trailLayer.addLayer(L.polyline(w.c,{interactive:false,color:has?DIFF_COL[lv]:'#868e96',weight:has?(z>=15?5:4):2.5,opacity:has?.9:.7,dashArray:has?null:'4 5'}));
+    const nmd=!!(w.t.name||w.t['mtb:name']);
+    trailLayer.addLayer(L.polyline(w.c,{interactive:false,color:has?DIFF_COL[lv]:nmd?'#5c5f66':'#868e96',weight:has?(z>=15?5:4):nmd?3:2.5,opacity:has?.9:.75,dashArray:has?null:nmd?'8 4':'4 5'}));
     const nm=w.t.name||w.t['mtb:name']||w.t.ref;
     if(nm && z>=14 && w.c.length>1 && map.getBounds().intersects(w.b)){
       let px=0; for(let i=1;i<w.c.length;i++) px+=map.latLngToLayerPoint(w.c[i]).distanceTo(map.latLngToLayerPoint(w.c[i-1]));
       if(px>60 && (!named.has(nm) || named.get(nm).px<px)) named.set(nm,{w,px,lv});
     }
   }
+  const vis=map.getBounds(); let nVis=0, nGraded=0; for(const w of trailWays.values()) if(vis.intersects(w.b)){ nVis++; if(trailLevel(w.t)!==null) nGraded++; }
+  $('trInfo').textContent = `${nVis} odcinków w widoku, ${nGraded} z oceną trudności, ${named.size} nazw.` + (z<14&&named.size?' Nazwy od zoomu 14.':'');
   // one label per trail name, on its longest visible piece, rotated along the line
   [...named.entries()].sort((a,b)=>b[1].px-a[1].px).slice(0,80).forEach(([nm,{w,lv}])=>{
     const m=Math.floor(w.c.length/2), a=map.latLngToLayerPoint(w.c[Math.max(0,m-1)]), b=map.latLngToLayerPoint(w.c[Math.min(w.c.length-1,m+1)]);
@@ -926,15 +1035,27 @@ function drawTrails(){
 function refreshTrails(){
   clearTimeout(trailTimer);
   trailTimer=setTimeout(async()=>{
-    if(!$('osmTr').checked || map.getZoom()<13){ drawTrails(); return; }
+    if(!$('osmTr').checked){ $('trInfo').textContent=''; drawTrails(); return; }
+    if(map.getZoom()<13){ $('trInfo').textContent='Przybliż mapę (zoom 13+), żeby zobaczyć single.'; drawTrails(); return; }
     const b=map.getBounds().pad(0.2);
     if(!loadedTrailBounds.some(x=>x.contains(b))){
       const bb=bboxStr(b);
       try{
-        const els=await overpass(`[out:json][timeout:25];(way["mtb:scale"](${bb});way["mtb:scale:imba"](${bb});way["highway"="path"]["bicycle"~"yes|designated|permissive"](${bb});way["highway"="path"]["mtb"~"yes|designated"](${bb}););out geom tags;`);
-        els.forEach(e=>{ if(!e.geometry) return; const c=e.geometry.map(g=>[g.lat,g.lon]); trailWays.set(e.id,{id:e.id,t:e.tags||{},c,b:L.latLngBounds(c)}); });
+        $('trInfo').textContent='Ładuję single…';
+        const els=await overpass(`[out:json][timeout:40];(way["mtb:scale"](${bb});way["mtb:scale:imba"](${bb});way["highway"="path"]["bicycle"~"yes|designated|permissive"](${bb});way["highway"="path"]["mtb"~"yes|designated"](${bb});way["mtb:name"](${bb});rel["route"="mtb"](${bb}););out geom(${bb}) tags;`);
+        els.filter(e=>e.type==='way'&&e.geometry).forEach(e=>{ const c=e.geometry.filter(Boolean).map(g=>[g.lat,g.lon]); if(c.length>1) trailWays.set('w'+e.id,{id:e.id,t:e.tags||{},c,b:L.latLngBounds(c)}); });
+        // route relations carry the trail names and grades in Poland; give them to their member ways
+        els.filter(e=>e.type==='relation').forEach(r=>{ const rt=r.tags||{};
+          (r.members||[]).forEach(m=>{ if(m.type!=='way'||!m.geometry) return;
+            const c=m.geometry.filter(Boolean).map(g=>[g.lat,g.lon]); if(c.length<2) return;
+            const old=trailWays.get('w'+m.ref), wt=old?old.t:{};
+            const t={...wt, __rel:rt.name||rt.ref||''};
+            if(!wt.name && !wt['mtb:name']) t.name=rt.name||rt.ref;
+            if(trailLevel(wt)===null){ ['mtb:scale','mtb:scale:imba','colour'].forEach(k=>{ if(rt[k]) t[k]=rt[k]; }); }
+            trailWays.set('w'+m.ref,{id:m.ref,t,c:old?old.c:c,b:old?old.b:L.latLngBounds(c)});
+          }); });
         loadedTrailBounds.push(b);
-      }catch(e){ msg('MTB trails from OpenStreetMap could not load right now.',true); }
+      }catch(e){ $('trInfo').textContent='Nie udało się pobrać singli z OpenStreetMap – przesuń mapę, żeby spróbować ponownie.'; drawTrails(); return; }
     }
     drawTrails();
   },700);
