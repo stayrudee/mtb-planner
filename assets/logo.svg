@@ -1,18 +1,22 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
   <rect width="64" height="64" rx="14" fill="#7c9082"/>
-  <!-- index finger (trunk) + pine crown -->
-  <rect x="16" y="20" width="8" height="20" rx="4" fill="#f8f7f4"/>
-  <path d="M20 3 L27 14 H23.8 L28.6 22 H24.6 L28.8 29 H11.2 L15.4 22 H11.4 L16.2 14 H13 Z" fill="#f8f7f4"/>
-  <!-- pinky (trunk) + smaller pine -->
-  <rect x="40.5" y="26" width="7" height="14" rx="3.5" fill="#f8f7f4"/>
-  <path d="M44 10 L50 19.5 H47.2 L51.2 26.5 H47.8 L51.4 32.5 H36.6 L40.2 26.5 H36.8 L40.8 19.5 H38 Z" fill="#f8f7f4"/>
-  <!-- fist -->
-  <rect x="14" y="34" width="36" height="22" rx="9" fill="#f8f7f4"/>
-  <!-- curled middle + ring fingers -->
-  <circle cx="28.3" cy="35" r="4.3" fill="#f8f7f4"/><circle cx="36.3" cy="35" r="4.3" fill="#f8f7f4"/>
-  <path d="M32.3 32.5 V39.5 M24.2 34.2 V39" fill="none" stroke="#7c9082" stroke-width="1.5" stroke-linecap="round"/>
-  <!-- thumb across -->
-  <path d="M15.5 48.5 C 21 45.5, 30 44.6, 37.5 46.2" fill="none" stroke="#7c9082" stroke-width="2" stroke-linecap="round"/>
-  <!-- singletrack -->
-  <path d="M6 60 C 18 55, 30 61, 42 57 S 58 56, 62 54" fill="none" stroke="#e8590c" stroke-width="2.6" stroke-linecap="round"/>
+  <!-- pine behind the hand -->
+  <path d="M32 3 L45 20 H39.5 L50 34 H43.5 L54 48 H10 L20.5 34 H14 L24.5 20 H19 Z" fill="#3f5045"/>
+  <!-- hand 🤘 : outline pass then fill pass -->
+  <g stroke="#36443a" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" fill="#f8f7f4">
+    <rect x="17.5" y="9" width="8" height="29" rx="4"/>        <!-- index -->
+    <rect x="38.5" y="15" width="7.5" height="23" rx="3.75"/>   <!-- pinky -->
+    <rect x="17.5" y="30" width="28.5" height="24" rx="8"/>     <!-- palm -->
+  </g>
+  <g fill="#f8f7f4"><rect x="18.7" y="28" width="5.6" height="6"/><rect x="39.7" y="28" width="5.1" height="6"/></g>
+  <!-- folded middle + ring fingers -->
+  <g stroke="#36443a" stroke-width="2" fill="#f8f7f4" stroke-linejoin="round">
+    <rect x="25" y="28.5" width="7.5" height="11" rx="3.75"/>
+    <rect x="32" y="28.5" width="7.5" height="11" rx="3.75"/>
+  </g>
+  <!-- thumb across the folded fingers -->
+  <path d="M15.5 45 C 20 40.5, 29 38.8, 35.5 40" fill="none" stroke="#36443a" stroke-width="9.5" stroke-linecap="round"/>
+  <path d="M15.5 45 C 20 40.5, 29 38.8, 35.5 40" fill="none" stroke="#f8f7f4" stroke-width="6.5" stroke-linecap="round"/>
+  <!-- orange cuff -->
+  <rect x="19" y="53" width="25.5" height="8" rx="2.5" fill="#e8590c" stroke="#36443a" stroke-width="2"/>
 </svg>

@@ -57,7 +57,16 @@ button.on{background:var(--acc2);border-color:var(--acc2);color:#fff}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px}
 .stats div{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:6px 8px}
 .stats b{display:block;font-size:18px}.stats span{font-size:12px;color:var(--mut)}
-#prof{width:100%;height:110px;display:block;margin-top:8px}
+#prof{width:100%;height:190px;display:block;touch-action:none;user-select:none;-webkit-user-select:none}
+.profw{padding:8px 6px 6px}
+.pbox{position:relative}
+.pstats{display:grid;grid-template-columns:1fr 1fr;gap:2px 10px;padding:2px 6px 6px;font-size:15px}
+.pstats div{display:flex;align-items:center;gap:6px;white-space:nowrap}.pstats i{font-style:normal;color:var(--mut);width:18px;text-align:center}
+#profTip{position:absolute;top:0;pointer-events:none;background:var(--ink);color:var(--bg);font-size:12px;line-height:1.35;padding:5px 8px;border-radius:var(--r);white-space:nowrap;box-shadow:var(--sh);z-index:2}
+#profReset{position:absolute;right:4px;top:2px;min-height:26px;padding:2px 8px;font-size:12px}
+.hint{position:relative;background:var(--muted);border-radius:var(--r);padding:10px 34px 10px 12px;margin:0 0 8px;font-size:14px}
+.hint b{display:block;margin-bottom:4px}.hint button{position:absolute;right:4px;top:4px;border:0;background:none;min-height:30px;font-size:16px}
+.hoverdot{width:16px;height:16px;border-radius:50%;background:#1c3d8c;border:3px solid #fff;box-shadow:0 0 0 1px #0006}
 .note{font-size:12px;color:var(--mut);margin:4px 0}
 #msg{font-size:13px;margin-top:8px;min-height:18px}
 #msg.err{color:var(--danger)}
@@ -223,7 +232,12 @@ body:not(.acoustic) .acOnly{display:none!important}
     <ul id="foodList"></ul>
     <div class="note">Orientacyjnie, wg ogólnych zaleceń dla wysiłku wytrzymałościowego. Dopasuj do pogody i siebie.</div>
   </div>
-  <svg id="prof" preserveAspectRatio="none"></svg>
+  <div class="card2 profw" id="profW">
+    <div class="hint" id="profHint" hidden><b>Korzystanie z wykresu</b><button id="profHintX" aria-label="Zamknij">✕</button>
+      <span>Przytrzymaj palec na wykresie profilu, żeby zobaczyć dane punktu i jego miejsce na mapie. Rozsuń dwa palce (albo kręć kółkiem myszy), żeby powiększyć wykres.</span></div>
+    <div class="pstats" id="profStats"></div>
+    <div class="pbox"><svg id="prof"></svg><div id="profTip" hidden></div><button id="profReset" hidden title="Pokaż całość">⤢ Całość</button></div>
+  </div>
   <div class="legend grl" id="grLegend" hidden></div>
   <label class="chk"><input type="checkbox" id="grOn" checked> Colour route by gradient (ClimbPro style)</label>
   <div id="msg"></div>
@@ -641,6 +655,7 @@ async function routeChunk(chunk, rt){
 }
 
 async function recompute(){
+  profZoom=null;
   drawMarkers(); updHistBtns(); renderList(); LS.set('pts',pts);
   const my = ++reqId;
   if(pts.length<2){ legs=[]; elev=null; render(); return; }
@@ -999,31 +1014,102 @@ function drawSteep(){
 }
 $('steepList').addEventListener('click',e=>{ const row=e.target.closest('.wpr'); if(!row) return; const x=steep[+row.dataset.i]; if(x) map.fitBounds(L.latLngBounds(x.ll),{padding:[60,60],maxZoom:17}); });
 
+let profZoom=null;               // visible km range [a,b] or null = whole route
+const niceStep=(range,target,steps)=>steps.find(x=>range/x<=target)||steps[steps.length-1];
 function drawProfile(){
-  const s=$('prof'); const W=s.clientWidth||300, H=s.clientHeight||110;
+  const s=$('prof'), W=s.clientWidth||300, H=s.clientHeight||190;
   s.setAttribute('viewBox',`0 0 ${W} ${H}`);
-  if(!elev){ s.innerHTML = `<text x="${W/2}" y="${H/2}" text-anchor="middle" font-size="12" fill="currentColor" opacity=".5">${pts.length<2?'Przytrzymaj palec na mapie, żeby zacząć':'Profil wysokości wymaga klucza API'}</text>`; return; }
-  const {d,h}=elev, mn=Math.min(...h), mx=Math.max(...h), rng=Math.max(20,mx-mn), D=d[d.length-1]||1;
-  const X=v=>v/D*(W-2)+1, Y=v=>H-16-(v-mn)/rng*(H-28);
-  const line=d.map((v,i)=>`${X(v).toFixed(1)},${Y(h[i]).toFixed(1)}`).join(' ');
-  const grOn=$('grOn').checked && elev.ll;
-  const fill = grOn ? runsByClass().map(r=>{ const xs=[]; for(let i=r.a;i<=r.b;i++) xs.push(`${X(d[i]).toFixed(1)},${Y(h[i]).toFixed(1)}`);
-      return `<polygon points="${X(d[r.a]).toFixed(1)},${H-16} ${xs.join(' ')} ${X(d[r.b]).toFixed(1)},${H-16}" fill="${GRADE_CLS[r.c][1]}" opacity=".85"/>`; }).join('')
-    : `<polygon points="1,${H-16} ${line} ${W-1},${H-16}" fill="#e8590c" opacity=".18"/>`;
-  s.innerHTML=`${fill}
-   <polyline points="${line}" fill="none" stroke="${grOn?'#212529':'#e8590c'}" stroke-width="${grOn?1.2:2}"/>
-   <text x="3" y="11" font-size="11" fill="currentColor">${Math.round(mx)} m</text>
-   <text x="3" y="${H-3}" font-size="11" fill="currentColor">${Math.round(mn)} m</text>
-   <text x="${W-3}" y="${H-3}" font-size="11" text-anchor="end" fill="currentColor">${D.toFixed(1)} km</text>`;
-  steep.forEach(x=>{ s.innerHTML+=`<rect x="${X(x.from).toFixed(1)}" y="0" width="${Math.max(2,X(x.to)-X(x.from)).toFixed(1)}" height="${H-16}" fill="${x.kind==='push'?'#c92a2a':'#7048e8'}" opacity=".25"/>`; });
-  if(batt){
-    const BY=v=>H-16-Math.max(0,v)/batt.capWh*(H-28);
-    const bl=d.map((v,i)=>`${X(v).toFixed(1)},${BY(batt.rem[i]).toFixed(1)}`).join(' ');
-    s.innerHTML+=`<polyline points="${bl}" fill="none" stroke="#2f9e44" stroke-width="1.5" stroke-dasharray="4 3"/>
-     <text x="${W-3}" y="11" font-size="11" text-anchor="end" fill="#2f9e44">battery</text>`;
-    batt.stops.forEach(st=>{ s.innerHTML+=`<line x1="${X(st.km)}" x2="${X(st.km)}" y1="0" y2="${H-16}" stroke="#fab005" stroke-width="2"/><text x="${X(st.km)+3}" y="22" font-size="11" fill="#e67700">⚡</text>`; });
-    if(batt.empty!==null) s.innerHTML+=`<line x1="${X(batt.empty)}" x2="${X(batt.empty)}" y1="0" y2="${H-16}" stroke="#c92a2a" stroke-width="2"/>`;
+  if(!elev){ $('profStats').innerHTML=''; $('profReset').hidden=true; s.innerHTML = `<text x="${W/2}" y="${H/2}" text-anchor="middle" font-size="13" fill="currentColor" opacity=".55">${pts.length<2?'Przytrzymaj palec na mapie, żeby zacząć':'Profil wysokości wymaga klucza API'}</text>`; return; }
+  const {d,h}=elev, n=d.length, D=d[n-1]||1;
+  // summary for the whole route
+  let up=0, dn=0, mx=-1e9, mn=1e9, imx=0, imn=0;
+  for(let i=0;i<n;i++){ if(i){ const dd=h[i]-h[i-1]; if(dd>0) up+=dd; else dn-=dd; } if(h[i]>mx){mx=h[i];imx=i;} if(h[i]<mn){mn=h[i];imn=i;} }
+  $('profStats').innerHTML=`<div><i>▲</i>${Math.round(mx)} m n.p.m.</div><div><i>▼</i>${Math.round(mn)} m n.p.m.</div><div><i>↗</i>${Math.round(up)} m</div><div><i>↘</i>${Math.round(dn)} m</div>`;
+  const [za,zb]=profZoom||[0,D]; $('profReset').hidden=!profZoom;
+  // value range of the visible part
+  let vmn=1e9,vmx=-1e9; for(let i=0;i<n;i++) if(d[i]>=za-0.05&&d[i]<=zb+0.05){ vmn=Math.min(vmn,h[i]); vmx=Math.max(vmx,h[i]); }
+  const ys=niceStep(Math.max(30,vmx-vmn),3,[10,20,25,50,100,125,250,500,1000]);
+  const lo=Math.floor(vmn/ys)*ys, hi=Math.max(lo+ys,Math.ceil(vmx/ys)*ys);
+  const pL=40,pR=8,pT=24,pB=26, pw=W-pL-pR, ph=H-pT-pB;
+  const X=v=>pL+(v-za)/(zb-za)*pw, Y=v=>pT+(1-(v-lo)/(hi-lo))*ph, base=pT+ph;
+  const vis=[]; for(let i=0;i<n;i++) if(d[i]>=za-(zb-za)*.02 && d[i]<=zb+(zb-za)*.02) vis.push(i);
+  if(vis.length<2){ profZoom=null; return drawProfile(); }
+  const line=vis.map(i=>`${X(d[i]).toFixed(1)},${Y(h[i]).toFixed(1)}`).join(' ');
+  const area=`${X(d[vis[0]]).toFixed(1)},${base} ${line} ${X(d[vis[vis.length-1]]).toFixed(1)},${base}`;
+  const dark=matchMedia('(prefers-color-scheme: dark)').matches, LC=dark?'#74c0fc':'#1c3d8c';
+  let o=`<defs><clipPath id="pc"><rect x="${pL}" y="0" width="${pw}" height="${H}"/></clipPath><clipPath id="pa"><polygon points="${area}"/></clipPath></defs>`;
+  // grid + y labels
+  for(let v=lo; v<=hi+0.1; v+=ys){ const y=Y(v).toFixed(1); o+=`<line x1="${pL}" x2="${W-pR}" y1="${y}" y2="${y}" stroke="currentColor" opacity=".18" stroke-dasharray="3 3"/><text x="${pL-5}" y="${+y+4}" text-anchor="end" font-size="11" fill="currentColor" opacity=".6">${v} m</text>`; }
+  o+=`<g clip-path="url(#pc)">`;
+  o+=`<polygon points="${area}" fill="currentColor" opacity=".07"/>`;
+  // gradient bands under the line (ClimbPro colours)
+  if($('grOn').checked && elev.ll){ o+=`<g clip-path="url(#pa)" opacity=".55">`+runsByClass().filter(r=>r.c!==5).map(r=>`<rect x="${X(d[r.a]).toFixed(1)}" y="${pT}" width="${Math.max(1,X(d[r.b])-X(d[r.a])).toFixed(1)}" height="${ph}" fill="${GRADE_CLS[r.c][1]}"/>`).join('')+`</g>`; }
+  // battery (eBike)
+  if(batt){ const BY=v=>pT+(1-Math.max(0,v)/batt.capWh)*ph;
+    o+=`<polyline points="${vis.map(i=>`${X(d[i]).toFixed(1)},${BY(batt.rem[i]).toFixed(1)}`).join(' ')}" fill="none" stroke="#2f9e44" stroke-width="1.5" stroke-dasharray="4 3"/>`;
+    if(batt.empty!==null) o+=`<line x1="${X(batt.empty)}" x2="${X(batt.empty)}" y1="${pT}" y2="${base}" stroke="#c92a2a" stroke-width="2"/>`; }
+  o+=`<polyline points="${line}" fill="none" stroke="#fff" stroke-width="5" stroke-linejoin="round" opacity="${dark?0:.9}"/><polyline points="${line}" fill="none" stroke="${LC}" stroke-width="2.6" stroke-linejoin="round"/>`;
+  // max / min markers
+  [[imx,'M -6 -2 L 0 -10 L 6 -2 Z',-1],[imn,'M -6 2 L 0 10 L 6 2 Z',1]].forEach(([i,pth,dir])=>{ if(d[i]<za||d[i]>zb) return;
+    o+=`<path d="${pth}" transform="translate(${X(d[i]).toFixed(1)},${(Y(h[i])+dir*2).toFixed(1)})" fill="${dark?'#f5f5f5':'#1a1f2e'}" stroke="#fff" stroke-width="1.5"/>`; });
+  o+=`</g>`;
+  // strip under the chart: normal / push (wypych) / steep descent (piec) / charging stops
+  const sy=base+3; o+=`<rect x="${pL}" y="${sy}" width="${pw}" height="6" rx="2" fill="${dark?'#3a3a3a':'#d8d2c4'}"/>`;
+  o+=`<g clip-path="url(#pc)">`+steep.map(x=>`<rect x="${X(x.from).toFixed(1)}" y="${sy}" width="${Math.max(2,X(x.to)-X(x.from)).toFixed(1)}" height="6" fill="${x.kind==='push'?'#c92a2a':'#7048e8'}"/>`).join('');
+  if(batt) batt.stops.forEach(st=>{ o+=`<rect x="${(X(st.km)-2).toFixed(1)}" y="${sy-1}" width="4" height="8" fill="#fab005"/>`; });
+  o+=`</g>`;
+  // x axis ticks
+  const xs=niceStep(zb-za,5,[0.1,0.2,0.5,1,2,5,10,20,25,50,100]);
+  for(let v=Math.ceil(za/xs)*xs; v<=zb+1e-6; v+=xs){ if(v<=za+1e-6 && za>0) continue; const x=X(v); if(x<pL+12) continue;
+    o+=`<line x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${sy+6}" y2="${sy+9}" stroke="currentColor" opacity=".5"/><text x="${x.toFixed(1)}" y="${H-3}" text-anchor="middle" font-size="11" fill="currentColor" opacity=".7">${+v.toFixed(1)} km</text>`; }
+  // waypoint badges above the chart
+  pts.forEach((p,i)=>{ const km=ptKm[i]; if(km==null||km<za-1e-6||km>zb+1e-6) return; const x=Math.max(10,Math.min(W-11,X(km)));
+    const last=i===pts.length-1, lab=p.charge?'⚡':i===0?'▶':last?'🏁':String(i), bg=p.charge?'#fab005':i===0?'#2f9e44':last?'#fff':(dark?'#f5f5f5':'#1a1f2e'), fg=p.charge||last?'#000':(i===0?'#fff':(dark?'#000':'#fff'));
+    o+=`<line x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${pT-4}" y2="${base}" stroke="currentColor" opacity=".12"/><circle cx="${x.toFixed(1)}" cy="11" r="9" fill="${bg}" stroke="${last?'#1a1f2e':'#fff'}" stroke-width="1.5"/><text x="${x.toFixed(1)}" y="15" text-anchor="middle" font-size="${lab.length>1?8:11}" font-weight="700" fill="${fg}">${lab}</text>`; });
+  // crosshair (updated on touch)
+  o+=`<g id="pX" visibility="hidden"><line id="pXl" y1="${pT}" y2="${base}" stroke="currentColor" stroke-width="1.2"/><circle id="pXc" r="5" fill="${LC}" stroke="#fff" stroke-width="2"/></g>`;
+  s.innerHTML=o;
+  s.__geo={X,Y,za,zb,pL,pw,base};
+}
+// ---- chart interaction: press/drag = point info + map marker, pinch / wheel = zoom
+{
+  const sv=$('prof'), ptrs=new Map(); let hoverM=null, pinch=null, tipT=0;
+  const kmAt = cx => { const g=sv.__geo, r=sv.getBoundingClientRect(); if(!g) return null; const x=(cx-r.left); return g.za+(x-g.pL)/g.pw*(g.zb-g.za); };
+  function showAt(clientX){
+    if(!elev||!sv.__geo) return; const g=sv.__geo, km=Math.max(g.za,Math.min(g.zb,kmAt(clientX)));
+    let i=elev.d.findIndex(x=>x>=km); if(i<0) i=elev.d.length-1;
+    const x=g.X(elev.d[i]), y=g.Y(elev.h[i]), gr=gradeArray()[i];
+    const X_=$('pX'); if(!X_) return; X_.setAttribute('visibility','visible'); $('pXl').setAttribute('x1',x); $('pXl').setAttribute('x2',x); $('pXc').setAttribute('cx',x); $('pXc').setAttribute('cy',y);
+    const tmin = window.__baseHrs ? Math.round(window.__baseHrs*60*elev.d[i]/(elev.d[elev.d.length-1]||1)) : null;
+    const st=steep.find(z=>elev.d[i]>=z.from&&elev.d[i]<=z.to);
+    const tip=$('profTip'); tip.hidden=false;
+    tip.innerHTML=`<b>${elev.d[i].toFixed(2).replace('.',',')} km</b> · ${Math.round(elev.h[i])} m n.p.m.<br>${gr>=0?'↗':'↘'} ${Math.abs(Math.round(gr*100))} %`+(tmin!=null?` · ⏱ ${Math.floor(tmin/60)}:${String(tmin%60).padStart(2,'0')}`:'')+(batt?` · 🔋 ${Math.max(0,Math.round(batt.rem[i]/batt.capWh*100))} %`:'')+(st?`<br>${st.kind==='push'?'🚶 wypych':'⚠️ uwaga piec'}`:'');
+    const tw=tip.offsetWidth, bw=sv.clientWidth; tip.style.left=Math.max(0,Math.min(bw-tw,x-tw/2))+'px'; tip.style.top='26px';
+    if(elev.ll){ const ll=elev.ll[i];
+      if(!hoverM) hoverM=L.marker(ll,{interactive:false,zIndexOffset:900,icon:L.divIcon({className:'',html:'<div class="hoverdot"></div>',iconSize:[16,16],iconAnchor:[8,8]})}).addTo(map); else hoverM.setLatLng(ll);
+      if(!map.getBounds().pad(-0.1).contains(ll)) map.panTo(ll,{animate:false}); }
   }
+  function hide(){ const X_=$('pX'); if(X_) X_.setAttribute('visibility','hidden'); $('profTip').hidden=true; if(hoverM){ map.removeLayer(hoverM); hoverM=null; } }
+  function zoomAround(km,factor){
+    if(!elev) return; const D=elev.d[elev.d.length-1]; const [a,b]=profZoom||[0,D];
+    let w=Math.max(0.3,Math.min(D,(b-a)*factor)); let na=km-(km-a)*w/(b-a); na=Math.max(0,Math.min(D-w,na));
+    profZoom = w>=D-1e-6 ? null : [na,na+w]; drawProfile();
+  }
+  sv.addEventListener('pointerdown',e=>{ sv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId,e.clientX);
+    if(ptrs.size===2){ const [x1,x2]=[...ptrs.values()]; pinch={d:Math.abs(x1-x2)||1, km:kmAt((x1+x2)/2), z:profZoom?[...profZoom]:null}; hide(); }
+    else if(e.pointerType!=='mouse' || e.button===0) showAt(e.clientX); });
+  sv.addEventListener('pointermove',e=>{
+    if(ptrs.has(e.pointerId)) ptrs.set(e.pointerId,e.clientX);
+    if(pinch && ptrs.size===2){ const [x1,x2]=[...ptrs.values()], dd=Math.abs(x1-x2)||1; profZoom=pinch.z; zoomAround(pinch.km, pinch.d/dd); return; }
+    if(ptrs.size===1 || e.pointerType==='mouse') showAt(e.clientX); });
+  const end=e=>{ ptrs.delete(e.pointerId); if(ptrs.size<2) pinch=null; if(!ptrs.size && e.pointerType!=='mouse'){ clearTimeout(tipT); tipT=setTimeout(hide,1200); } };
+  sv.addEventListener('pointerup',end); sv.addEventListener('pointercancel',end);
+  sv.addEventListener('pointerleave',e=>{ if(e.pointerType==='mouse') hide(); });
+  sv.addEventListener('wheel',e=>{ e.preventDefault(); zoomAround(kmAt(e.clientX), e.deltaY>0?1.25:0.8); },{passive:false});
+  sv.addEventListener('dblclick',()=>{ profZoom=null; drawProfile(); });
+  $('profReset').onclick=()=>{ profZoom=null; drawProfile(); };
+  if(!LS.get('profHintSeen',false)) $('profHint').hidden=false;
+  $('profHintX').onclick=()=>{ $('profHint').hidden=true; LS.set('profHintSeen',true); };
 }
 
 // ---------- history (undo / redo) ----------
