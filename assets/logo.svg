@@ -8,9 +8,9 @@
   <!-- 🤘 hand: natural silhouette -->
   <g fill="#f5f5f5">
     <!-- index finger, slightly tilted left, tapered -->
-    <path d="M19.2 33 L17.4 13.2 C17.2 10.4 21.4 9.6 22 12.4 L25.6 31.5 Z"/>
+    <path d="M18.4 33 V12.6 A3.6 3.6 0 0 1 25.6 12.6 V32 Z"/>
     <!-- pinky, tilted right -->
-    <path d="M38.6 32 L43.4 17.6 C44.3 15.2 47.8 16.3 47.3 18.8 L44.6 34 Z"/>
+    <path d="M38.6 33 V18.3 A3.3 3.3 0 0 1 45.2 18.3 V34 Z"/>
     <!-- palm + wrist -->
     <path d="M18.6 31.5 C18.2 30 25 29.2 27 29.6 L38.5 30.2 C41.5 30.3 45 31.5 45.2 34.5 L45.6 43 C45.8 49 41.5 53 36.5 53.6 L35.8 61 L23.4 61 L23 53.2 C19.4 51.5 17.6 48 17.6 44 Z"/>
     <!-- folded middle + ring knuckles -->
@@ -18,9 +18,9 @@
   </g>
   <!-- detail lines -->
   <g fill="none" stroke="#0b0b0b" stroke-width="1.5" stroke-linecap="round">
-    <path d="M25.4 30.4 C26 33.5 26.2 35.8 25.8 37.5"/>   <!-- index / middle split -->
+    <path d="M25.6 30.4 V37.2"/>   <!-- index / middle split -->
     <path d="M33 30.2 V35.4"/>                            <!-- middle / ring split -->
-    <path d="M40.2 30.4 C40 33 40.2 35 40.8 36.6"/>      <!-- ring / pinky split -->
+    <path d="M38.6 30.6 V36.6"/>      <!-- ring / pinky split -->
     <path d="M17.9 43.6 C22.5 39.6 30.5 38.4 36.8 40.2 C38.6 40.7 38.4 42.8 36.6 43 C31.5 43.4 26.8 44.4 23.6 46.6"/>  <!-- thumb over curled fingers -->
     <path d="M23.4 55.2 H35.8"/>                           <!-- cuff line -->
   </g>
