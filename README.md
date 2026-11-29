@@ -14,7 +14,8 @@ Live: https://stayrudee.github.io/mtb-planner/
 ## Data sources and rules
 - **OpenStreetMap / Overpass**: public servers, results cached 24 h in the browser, bboxes snapped to a 0.02° grid, 30 s back-off on 429/504.
 - **Mapy.com**: API key restricted to this domain. Free tier: 250k credits/month.
-- **Strava heatmap**: Strava allows it only inside Strava (and for OSM tracing). There is no built-in proxy; a user can point the layer to their own proxy URL stored only in their browser, at their own risk. Safe option: "open this view in the Strava heatmap" link.
+- **Strava heatmap**: loaded with the user's own Strava login through a userscript bridge ([tools/outrider-strava.user.js](tools/outrider-strava.user.js) – Userscripts app on iPad, Tampermonkey on desktop), the same technique as the Strava Heatmap extension; or through a private proxy ([tools/STRAVA-PROXY.md](tools/STRAVA-PROXY.md)). Strava allows the heatmap only inside Strava (and for OSM tracing) – personal use at your own risk.
+- **Strava Slide**: the original engine from [julcnx/strava-heatmap-extension](https://github.com/julcnx/strava-heatmap-extension) (MIT, © Julien Etienne), unmodified in [vendor/strava-slide](vendor/strava-slide).
 - **Strava segments**: since 2026-09 only your own starred segments (`/segments/starred` + `/segments/{id}`), cached max. 7 days on your device, "Powered by Strava". Each user uses their own Strava API app.
 - **Trailforks**: data only via their API, so there is no Trailforks layer. Download a trail's GPX on trailforks.com and add it under "My GPX tracks" (stays on your device; never commit such files to this repo).
 
