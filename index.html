@@ -1342,9 +1342,13 @@ const supLayer=L.layerGroup().addTo(map), foodLayer=L.layerGroup().addTo(map), p
 // charging stops: ⚡ circle on the spot, label to the side that is free; moved off (with a leader) only if a route point sits on it
 function drawChargePills(){
   pillLayer.clearLayers(); if(!batt) return;
-  batt.stops.forEach((s,i)=>{ if(!s.spot || pts.some(p=>p.charge && map.distance([p.lat,p.lng],[s.spot.lat,s.spot.lng])<30)) return;
-    const ll=L.latLng(s.spot.lat,s.spot.lng), p0=map.latLngToLayerPoint(ll), chT = s.add>1 ? `ładuj ~${Math.ceil(s.min/5)*5} min` : 'postój';
-    const t1=`${i+1}. Ładowanie · ${chT}`, t2=`${(s.name||'').slice(0,26)} · km ${s.km.toFixed(1)}`, w=Math.max(textW(t1,7),textW(t2,5.9))+44, H=34;
+  batt.stops.forEach((s,i)=>{
+    // auto stops carry their spot; pinned ones (route point with ⚡) are matched to the hut / place found along the route
+    const loc = s.spot || (s.lat!=null ? {lat:s.lat,lng:s.lng} : null); if(!loc) return;
+    const sp = s.spot || (corr.list.find(c=>map.distance([c.s.lat,c.s.lng],[loc.lat,loc.lng])<60)||{}).s;
+    const ll=L.latLng(loc.lat,loc.lng), p0=map.latLngToLayerPoint(ll), chT = s.add>1 ? `ładuj ~${Math.ceil(s.min/5)*5} min` : 'postój';
+    const kind = sp ? (sp.kind==='hut'?'🛖 ':sp.kind==='food'?'🍴 ':'') : '', extra = sp&&(sp.kind==='hut'||sp.kind==='food') ? ' · jedzenie' : '';
+    const t1=`${i+1}. Ładowanie · ${chT}`, t2=`${kind}${(s.name||sp&&sp.name||'Postój').slice(0,26)}${extra} · km ${s.km.toFixed(1)}`, w=Math.max(textW(t1,7),textW(t2,5.9))+44, H=34;
     let pick=null;
     for(const [dx,dy] of [[0,0],[0,-44],[0,44],[0,-80],[0,80]]){
       const c=L.point(p0.x+dx,p0.y+dy);
@@ -1357,7 +1361,7 @@ function drawChargePills(){
     if(pick.c.distanceTo(p0)>1) pillLayer.addLayer(L.polyline([ll,at],{interactive:false,color:'#fab005',weight:2.5,opacity:1}));
     pillLayer.addLayer(L.marker(at,{zIndexOffset:1400,icon:L.divIcon({className:'',iconSize:[0,0],
       html:`<div class="chgP ${pick.side}"><span class="ci">⚡</span>${pick.side==='mini'?'':`<span>${t1}<small>${esc(t2)}</small></span>`}</div>`})})
-      .bindPopup(`<div class="pop"><b>⚡ ${i+1}. ${esc(s.name||'')}</b><div class="k">km ${s.km.toFixed(1)} · ${Math.round(s.dist||0)} m od trasy · ${chT}</div>${s.spot.note?`<div>${esc(s.spot.note)}</div>`:''}</div>`));
+      .bindPopup(`<div class="pop"><b>⚡ ${i+1}. ${esc(s.name||sp&&sp.name||'')}</b><div class="k">km ${s.km.toFixed(1)}${s.dist?` · ${Math.round(s.dist)} m od trasy`:''} · ${chT}${extra}</div>${sp&&sp.note?`<div>${esc(sp.note)}</div>`:''}</div>`));
   });
 }
 function drawSupport(){
@@ -1385,7 +1389,7 @@ function drawSupport(){
 function drawFood(){
   foodLayer.clearLayers();
   if(pts.length<2 || map.getZoom()<11 || corr.sig!==routeSig()) return;
-  const planned=new Set((batt?batt.stops:[]).map(x=>x.spot&&x.spot.id)), mini=map.getZoom()<13, placed=[];
+  const planned=new Set((batt?batt.stops:[]).map(x=>x.spot&&x.spot.id)); (batt?batt.stops:[]).forEach(x=>{ if(!x.spot&&x.lat!=null) corr.list.forEach(c=>{ if(map.distance([c.s.lat,c.s.lng],[x.lat,x.lng])<60) planned.add(c.s.id); }); }); const mini=map.getZoom()<13, placed=[];
   // always at the real spot (no shifting); huts first, then the closest to the route; a crowded spot shows only one
   corr.list.filter(c=>(c.s.kind==='food'||c.s.kind==='hut') && c.dist<=600 && !planned.has(c.s.id))
     .sort((a,b)=>(a.s.kind==='hut'?0:1)-(b.s.kind==='hut'?0:1) || a.dist-b.dist).slice(0,40).forEach(c=>{
@@ -1737,7 +1741,7 @@ function nearestOnRoute(ri, lat, lng){ // {km, dist(m)}
 function chargeStops(){
   if(!pts.some(p=>p.charge) || !legs.length) return [];
   const ri=routeIndex();
-  return pts.filter(p=>p.charge).map(p=>({km:nearestOnRoute(ri,p.lat,p.lng).km, name:p.name||''})).sort((a,b)=>a.km-b.km);
+  return pts.filter(p=>p.charge).map(p=>({km:nearestOnRoute(ri,p.lat,p.lng).km, name:p.name||'', lat:p.lat, lng:p.lng})).sort((a,b)=>a.km-b.km);
 }
 
 // ---------- Overpass (OpenStreetMap) ----------
