@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MTB Route Planner</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{--bg:#fff;--ink:#16201a;--mut:#5d6b62;--line:#d9e0db;--acc:#e8590c;--acc2:#1b7f4b}
+@media(prefers-color-scheme:dark){:root{--bg:#141a16;--ink:#e8efe9;--mut:#9aaa9f;--line:#2c3630}}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:var(--ink);background:var(--bg)}
+#app{display:grid;grid-template-columns:340px 1fr;height:100%}
+#panel{overflow:auto;border-right:1px solid var(--line);padding:14px 16px 24px}
+#map{height:100%}
+h1{font-size:19px;margin:0 0 10px}
+h2{font-size:13px;margin:18px 0 6px;color:var(--mut);font-weight:600}
+label{display:block;font-size:13px;margin:6px 0 2px;color:var(--mut)}
+input[type=text],input[type=password],select{width:100%;font-size:16px;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+input[type=range]{width:100%}
+.row{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+button{font-size:14px;padding:8px 11px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);cursor:pointer;min-height:38px}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+button.on{background:var(--acc2);border-color:var(--acc2);color:#fff}
+.chk{display:flex;align-items:center;gap:8px;margin:8px 0 2px;font-size:14px;color:var(--ink)}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px}
+.stats div{border:1px solid var(--line);border-radius:6px;padding:6px 8px}
+.stats b{display:block;font-size:18px}.stats span{font-size:12px;color:var(--mut)}
+#prof{width:100%;height:110px;display:block;margin-top:8px}
+.note{font-size:12px;color:var(--mut);margin:4px 0}
+#msg{font-size:13px;margin-top:8px;min-height:18px}
+#msg.err{color:#c92a2a}
+.links a{font-size:13px;margin-right:10px;color:var(--acc2)}
+details summary{cursor:pointer;font-size:13px;color:var(--mut);margin-top:6px}
+.wp{width:14px;height:14px;border-radius:50%;background:var(--acc);border:2px solid #fff;box-shadow:0 0 0 1px #0006}
+.wp.s{background:#2f9e44}.wp.e{background:#c92a2a}
+#toggle{display:none}
+.batt{border:1px solid var(--line);border-radius:6px;padding:8px;margin-top:6px}
+.bhead{display:flex;align-items:baseline;gap:8px}.bhead b{font-size:20px}.bhead span{font-size:13px;color:var(--mut)}
+.bbar{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin:6px 0}
+.bbar i{display:block;height:100%;width:0;background:#2f9e44;transition:width .3s}
+.bmodes{font-size:12px;color:var(--mut)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 8px}
+.warn b{color:#c92a2a}
+@media(max-width:760px){
+  #app{grid-template-columns:1fr;grid-template-rows:1fr auto}
+  #panel{grid-row:2;max-height:46vh;border-right:0;border-top:1px solid var(--line)}
+  #panel.min{max-height:118px}
+  #toggle{display:inline-block;float:right}
+}
+</style>
+</head>
+<body>
+<div id="app">
+<aside id="panel">
+  <button id="toggle">▾</button>
+  <h1>MTB Route Planner</h1>
+
+  <div class="stats">
+    <div><b id="sDist">0</b><span>km</span></div>
+    <div><b id="sUp">–</b><span>m climb</span></div>
+    <div><b id="sTime">–</b><span>est. time</span></div>
+  </div>
+  <div class="batt" id="battBox">
+    <div class="bhead"><b id="bPct">–</b><span id="bLbl">battery used</span></div>
+    <div class="bbar"><i id="bFill"></i></div>
+    <div class="bmodes" id="bModes"></div>
+  </div>
+  <svg id="prof" preserveAspectRatio="none"></svg>
+  <div id="msg"></div>
+
+  <h2>eBike battery (Turbo Kenevo, 700 Wh)</h2>
+  <label class="chk"><input type="checkbox" id="ebOn" checked> Show battery estimate</label>
+  <div class="grid2">
+    <div><label>Mode</label><select id="ebMode"><option value="35">Eco</option><option value="60" selected>Trail</option><option value="100">Turbo</option><option value="c">Custom</option></select></div>
+    <div><label>Support %</label><input type="text" inputmode="numeric" id="ebSup" value="60"></div>
+    <div><label>You + gear (kg)</label><input type="text" inputmode="numeric" id="ebRider" value="85"></div>
+    <div><label>Bike (kg)</label><input type="text" inputmode="numeric" id="ebBike" value="24.5"></div>
+    <div><label>Battery (Wh)</label><input type="text" inputmode="numeric" id="ebCap" value="700"></div>
+    <div><label>Start charge %</label><input type="text" inputmode="numeric" id="ebStart" value="100"></div>
+    <div><label>Your pedal power (W)</label><input type="text" inputmode="numeric" id="ebPow" value="150"></div>
+    <div><label>Terrain</label><select id="ebCrr"><option value="0.015">Gravel / forest road</option><option value="0.025" selected>Mixed trail</option><option value="0.035">Rough, roots, rocks</option><option value="0.05">Mud / soft</option></select></div>
+  </div>
+  <label>Calibration: <span id="ebCalV">1.00</span>× (raise it if your real rides use more battery)</label>
+  <input type="range" id="ebCal" min="0.7" max="1.5" step="0.05" value="1">
+  <p class="note">Model: 2.2 motor, up to 410% assist, capped at 565 W, ~72% battery-to-wheel efficiency. Support % is Mission Control's per-mode setting (Eco 35 / Trail 60 / Turbo 100 by default); match it to your app.</p>
+
+  <h2>Routing</h2>
+  <select id="rtype">
+    <option value="bike_mountain">MTB (bike_mountain)</option>
+    <option value="bike_road">Road bike</option>
+    <option value="foot_hiking">Hiking trails (hike-a-bike)</option>
+    <option value="foot_fast">Walking, shortest</option>
+  </select>
+  <label class="chk"><input type="checkbox" id="snap" checked> Snap to trails (off = straight line for next points)</label>
+  <div class="row">
+    <button id="undo">Undo</button>
+    <button id="rev">Reverse</button>
+    <button id="loop">Close loop</button>
+    <button id="clear">Clear</button>
+  </div>
+  <div class="row">
+    <button class="pri" id="gpx">Export GPX</button>
+    <button id="imp">Import GPX</button>
+    <input type="file" id="impf" accept=".gpx" hidden>
+  </div>
+  <p class="note">Click the map to add points. Drag points to move them, click a point to delete it.</p>
+
+  <h2>Base map (Mapy.com)</h2>
+  <select id="base">
+    <option value="outdoor">Outdoor / tourist</option>
+    <option value="basic">Basic</option>
+    <option value="aerial">Aerial</option>
+    <option value="winter">Winter</option>
+  </select>
+
+  <h2>Strava heatmap</h2>
+  <label class="chk"><input type="checkbox" id="stOn" checked> Show heatmap</label>
+  <div class="row" style="flex-wrap:nowrap">
+    <select id="stAct"><option value="ride">Ride</option><option value="all">All</option><option value="run">Run</option><option value="winter">Winter</option></select>
+    <select id="stCol"><option value="hot">Hot</option><option value="blue">Blue</option><option value="bluered">Blue-red</option><option value="purple">Purple</option><option value="gray">Gray</option></select>
+  </div>
+  <label>Source</label>
+  <select id="stSrc">
+    <option value="auth">Logged-in (high zoom, needs strava.com cookies)</option>
+    <option value="pub">Public (low zoom only)</option>
+    <option value="custom">Custom URL template</option>
+  </select>
+  <input type="text" id="stUrl" placeholder="https://…/{z}/{x}/{y}.png" hidden>
+  <label>Opacity</label><input type="range" id="stOp" min="0" max="1" step="0.05" value="0.7">
+
+  <h2>Trailforks</h2>
+  <label class="chk"><input type="checkbox" id="tfOn"> Show Trailforks heat lines</label>
+  <details><summary>Use a different Trailforks tile URL</summary>
+    <input type="text" id="tfUrl" placeholder="https://…/{z}/{x}/{y}.png">
+    <p class="note">Trailforks has no official tile overlay; paste any {z}/{x}/{y} template you have.</p>
+  </details>
+  <label>Opacity</label><input type="range" id="tfOp" min="0" max="1" step="0.05" value="0.8">
+
+  <h2>Open this view in</h2>
+  <div class="links"><a id="lMapy" target="_blank" rel="noopener">Mapy.com</a><a id="lStrava" target="_blank" rel="noopener">Strava heatmap</a><a id="lTf" target="_blank" rel="noopener">Trailforks</a></div>
+
+  <h2>Mapy.com API key</h2>
+  <input type="password" id="key" placeholder="Paste your API key" autocomplete="off">
+  <p class="note">Free key at developer.mapy.com → My Account. Stored only in this browser.</p>
+</aside>
+<div id="map"></div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+if(!window.L){ document.getElementById('map').innerHTML='<p style="padding:24px;max-width:420px">The map library could not load. This happens when the file is opened inside an app preview that blocks the internet. Save the file and open it in Chrome or Safari.</p>'; }
+</script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const LS = {get(k,d){try{const v=localStorage.getItem('mtbp_'+k);return v===null?d:JSON.parse(v)}catch(e){return d}},
+            set(k,v){try{localStorage.setItem('mtbp_'+k,JSON.stringify(v))}catch(e){}}};
+const msg = (t,err) => { $('msg').textContent = t||''; $('msg').className = err?'err':''; };
+
+// ---------- state ----------
+let key = LS.get('key','') || 'i62FWYVjyVS4u-hG5ykbR4LsjinpSyKXhyu83WYOXAI';
+let pts = []; // {lat,lng,snap}
+let legs = []; // array of coordinate arrays [[lat,lng],...] between consecutive points
+let elev = null; // {d:[], h:[]}
+let reqId = 0;
+
+$('key').value = key;
+['rtype','base','stAct','stCol','stSrc','stUrl','tfUrl'].forEach(id => { const v = LS.get(id,null); if(v!==null) $(id).value = v; });
+['stOn','tfOn'].forEach(id => { const v = LS.get(id,null); if(v!==null) $(id).checked = v; });
+['stOp','tfOp'].forEach(id => { const v = LS.get(id,null); if(v!==null) $(id).value = v; });
+
+// ---------- map ----------
+const view = LS.get('view',{c:[50.06,19.94],z:12}); // default: Kraków
+const map = L.map('map',{zoomControl:true}).setView(view.c, view.z);
+const MAPY_ATTR = '<a href="https://api.mapy.com/copyright" target="_blank">&copy; Seznam.cz a.s. a další</a>';
+let baseLayer = null, stLayer = null, tfLayer = null;
+
+const LogoControl = L.Control.extend({options:{position:'bottomleft'},onAdd(){
+  const a = L.DomUtil.create('a'); a.href='https://mapy.com/'; a.target='_blank';
+  a.innerHTML='<img src="https://api.mapy.com/img/api/logo.svg" alt="Mapy.com" style="width:100px;display:block">';
+  return a; }});
+new LogoControl().addTo(map);
+
+function setBase(){
+  if(baseLayer) map.removeLayer(baseLayer);
+  const ms = $('base').value;
+  if(!key){ baseLayer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap (add a Mapy.com key for Mapy maps)'}).addTo(map); }
+  else {
+    const size = (window.devicePixelRatio>1 && ms!=='aerial') ? '256@2x' : '256';
+    baseLayer = L.tileLayer(`https://api.mapy.com/v1/maptiles/${ms}/${size}/{z}/{x}/{y}?apikey=${encodeURIComponent(key)}`,
+      {minZoom:0,maxZoom:19,attribution:MAPY_ATTR}).addTo(map);
+    let bad=0, good=0;
+    baseLayer.on('tileload',()=>good++);
+    baseLayer.on('tileerror',()=>{ if(++bad===4 && !good){
+      map.removeLayer(baseLayer);
+      baseLayer=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap'}).addTo(map).bringToBack();
+      msg('Mapy.com tiles were refused (check the API key or its allowed domains). Showing OpenStreetMap instead.',true);
+    }});
+  }
+  baseLayer.bringToBack();
+}
+
+function stravaUrl(){
+  const a=$('stAct').value, c=$('stCol').value, src=$('stSrc').value;
+  if(src==='custom') return {u:$('stUrl').value.trim(), mz:15};
+  if(src==='pub') return {u:`https://heatmap-external-{s}.strava.com/tiles/${a}/${c}/{z}/{x}/{y}.png?v=19`, mz:11, s:'abc'};
+  return {u:`https://content-a.strava.com/identified/globalheat/${a}/${c}/{z}/{x}/{y}.png?v=19`, mz:15};
+}
+function setStrava(){
+  if(stLayer){ map.removeLayer(stLayer); stLayer=null; }
+  $('stUrl').hidden = $('stSrc').value!=='custom';
+  if(!$('stOn').checked) return;
+  const o = stravaUrl(); if(!o.u) return;
+  stLayer = L.tileLayer(o.u,{maxNativeZoom:o.mz,maxZoom:19,opacity:+$('stOp').value,subdomains:o.s||'abc',zIndex:5,
+    attribution:'Heatmap &copy; <a href="https://www.strava.com/maps/global-heatmap" target="_blank">Strava</a>'}).addTo(map);
+  let fails=0; stLayer.on('tileerror',()=>{ if(++fails===6) msg('Strava tiles are not loading. Log in at strava.com/maps/global-heatmap in this browser, or switch the source to Public.',true); });
+}
+function setTf(){
+  if(tfLayer){ map.removeLayer(tfLayer); tfLayer=null; }
+  if(!$('tfOn').checked) return;
+  const u = $('tfUrl').value.trim() || 'https://gis.pinkbike.org/tiles/heatlines/{z}/{x}/{y}.png';
+  tfLayer = L.tileLayer(u,{maxNativeZoom:18,maxZoom:19,opacity:+$('tfOp').value,zIndex:6,
+    attribution:'&copy; <a href="https://www.trailforks.com" target="_blank">Trailforks</a>'}).addTo(map);
+}
+
+function updLinks(){
+  const c = map.getCenter(), z = map.getZoom(), lat=c.lat.toFixed(5), lng=c.lng.toFixed(5);
+  $('lMapy').href = `https://mapy.com/fnc/v1/showmap?mapset=outdoor&center=${lng},${lat}&zoom=${z}`;
+  $('lStrava').href = `https://www.strava.com/maps/global-heatmap?style=dark&sport=MountainBikeRide&gColor=hot&gOpacity=100#${z}/${lat}/${lng}`;
+  $('lTf').href = `https://www.trailforks.com/map/?ping=${lat},${lng}&z=${z}`;
+  LS.set('view',{c:[c.lat,c.lng],z});
+}
+map.on('moveend',updLinks);
+
+// ---------- route drawing ----------
+const routeLine = L.polyline([], {color:'#e8590c',weight:5,opacity:.95}).addTo(map);
+const markers = L.layerGroup().addTo(map);
+
+function drawMarkers(){
+  markers.clearLayers();
+  pts.forEach((p,i)=>{
+    const cls = i===0?'wp s':(i===pts.length-1?'wp e':'wp');
+    const m = L.marker([p.lat,p.lng],{draggable:true,icon:L.divIcon({className:'',html:`<div class="${cls}"></div>`,iconSize:[14,14],iconAnchor:[7,7]})});
+    m.on('dragend',e=>{ const ll=e.target.getLatLng(); pts[i].lat=ll.lat; pts[i].lng=ll.lng; recompute(); });
+    m.on('click',()=>{ pts.splice(i,1); recompute(); });
+    markers.addLayer(m);
+  });
+}
+
+function onMapClick(e){
+  pts.push({lat:e.latlng.lat,lng:e.latlng.lng,snap:$('snap').checked});
+  recompute();
+}
+map.on('click',onMapClick);
+
+const fmtLL = p => `${p.lng.toFixed(6)},${p.lat.toFixed(6)}`;
+
+async function routeChunk(chunk, rt){
+  const params = new URLSearchParams({start:fmtLL(chunk[0]),end:fmtLL(chunk[chunk.length-1]),routeType:rt,format:'geojson',lang:'en',apikey:key});
+  if(chunk.length>2) params.set('waypoints', chunk.slice(1,-1).map(fmtLL).join(';'));
+  const r = await fetch('https://api.mapy.com/v1/routing/route?'+params);
+  if(!r.ok){ let t=''; try{t=(await r.json()).detail}catch(e){} throw new Error('Routing failed ('+r.status+') '+(typeof t==='string'?t:'')); }
+  const j = await r.json();
+  const g = j.geometry && (j.geometry.geometry || j.geometry);
+  if(!g || !g.coordinates) throw new Error('No route found');
+  return g.coordinates.map(c=>[c[1],c[0]]);
+}
+
+async function recompute(){
+  drawMarkers();
+  const my = ++reqId;
+  if(pts.length<2){ legs=[]; elev=null; render(); return; }
+  if(!key && pts.slice(1).some(p=>p.snap)){ msg('Add a Mapy.com API key to snap to trails. Drawing straight lines for now.',true); }
+  const rt = $('rtype').value;
+  // group consecutive snapped points into chunks of max 17 points (start + 15 waypoints + end)
+  const out = [];
+  let i = 0;
+  try{
+    while(i < pts.length-1){
+      if(!pts[i+1].snap || !key){ out.push([[pts[i].lat,pts[i].lng],[pts[i+1].lat,pts[i+1].lng]]); i++; continue; }
+      let j = i+1;
+      while(j+1 < pts.length && pts[j+1].snap && j-i < 16) j++;
+      msg('Routing…');
+      const coords = await routeChunk(pts.slice(i,j+1), rt);
+      if(my!==reqId) return;
+      out.push(coords);
+      i = j;
+    }
+  }catch(err){ if(my===reqId) msg(err.message,true); return; }
+  if(my!==reqId) return;
+  legs = out; msg('');
+  render();
+  fetchElevation(my);
+}
+
+function allCoords(){
+  const a=[]; legs.forEach((l,k)=>l.forEach((c,n)=>{ if(k>0&&n===0) return; a.push(c); })); return a;
+}
+function lengthKm(cs){ let d=0; for(let i=1;i<cs.length;i++) d+=map.distance(cs[i-1],cs[i]); return d/1000; }
+
+function render(){
+  const cs = allCoords();
+  routeLine.setLatLngs(cs);
+  const km = lengthKm(cs);
+  $('sDist').textContent = km.toFixed(1);
+  if(elev){
+    let up=0; for(let i=1;i<elev.h.length;i++){ const dh=elev.h[i]-elev.h[i-1]; if(dh>0) up+=dh; }
+    $('sUp').textContent = Math.round(up);
+    const hrs = km/14 + up/600; // ~14 km/h on trail, +1 h per 600 m climbing
+    $('sTime').textContent = Math.floor(hrs)+':'+String(Math.round(hrs%1*60)).padStart(2,'0');
+  } else { $('sUp').textContent='–'; $('sTime').textContent = km? (km/14).toFixed(1)+' h':'–'; }
+  updBattery();
+  drawProfile();
+  LS.set('pts',pts);
+}
+
+// ---------- eBike battery model ----------
+const num = (id,d) => { const v = parseFloat(String($(id).value).replace(',','.')); return isFinite(v)?v:d; };
+function battEst(supPct){
+  const m = num('ebRider',85)+num('ebBike',24.5), g=9.81, P=Math.max(30,num('ebPow',150)), crr=+$('ebCrr').value;
+  const capWh = num('ebCap',700), have = capWh*num('ebStart',100)/100, cal=+$('ebCal').value;
+  const A = supPct/100*4.1, Pm = Math.min(A*P,565), f = Pm/(Pm+P);
+  let wh=0, empty=null; const rem=[have];
+  for(let i=1;i<elev.d.length;i++){
+    const d=(elev.d[i]-elev.d[i-1])*1000, dh=elev.h[i]-elev.h[i-1];
+    let w=0;
+    if(d>0){
+      const F = m*g*(dh/d + crr);
+      if(F>0){ const v=Math.min(25/3.6,(P+Pm)/F); const E=(F+0.5*1.2*0.6*v*v)*d; w=f*E/0.72/3600*cal; }
+    }
+    wh+=w; rem.push(have-wh);
+    if(empty===null && have-wh<=0) empty=elev.d[i];
+  }
+  return {wh, pct:wh/capWh*100, left:(have-wh)/capWh*100, rem, have, capWh, empty};
+}
+let batt=null;
+function updBattery(){
+  const on=$('ebOn').checked; $('battBox').hidden=!on; batt=null;
+  if(!on) return;
+  if(!elev){ $('bPct').textContent='–'; $('bLbl').textContent=pts.length<2?'battery used':'battery: waiting for elevation'; $('bFill').style.width='0'; $('bModes').textContent=''; return; }
+  batt = battEst(num('ebSup',60));
+  const left=batt.left, box=$('battBox');
+  $('bPct').textContent = Math.round(batt.pct)+'%';
+  $('bLbl').textContent = `used · ${Math.round(batt.wh)} Wh · ${Math.max(0,Math.round(left))}% left at finish`;
+  $('bFill').style.width = Math.min(100,batt.pct)+'%';
+  $('bFill').style.background = left<0?'#c92a2a':left<15?'#f08c00':'#2f9e44';
+  box.classList.toggle('warn',left<0);
+  const modes=[['Eco',35],['Trail',60],['Turbo',100]].map(([n,s])=>`${n} ${Math.round(battEst(s).pct)}%`).join(' · ');
+  $('bModes').textContent = (batt.empty!==null?`Battery runs out at km ${batt.empty.toFixed(1)}. `:'') + 'Same route: '+modes;
+}
+['ebOn','ebRider','ebBike','ebCap','ebStart','ebPow','ebCrr','ebSup'].forEach(id=>{
+  const v=LS.get(id,null); if(v!==null){ if($(id).type==='checkbox') $(id).checked=v; else $(id).value=v; }
+  $(id).addEventListener('change',()=>{ LS.set(id,$(id).type==='checkbox'?$(id).checked:$(id).value); if(id==='ebSup') $('ebMode').value=['35','60','100'].includes($('ebSup').value)?$('ebSup').value:'c'; render(); });
+});
+{ const v=LS.get('ebCal',null); if(v!==null) $('ebCal').value=v; $('ebCalV').textContent=(+$('ebCal').value).toFixed(2); }
+$('ebMode').value = ['35','60','100'].includes($('ebSup').value)?$('ebSup').value:'c';
+$('ebMode').onchange=()=>{ if($('ebMode').value!=='c'){ $('ebSup').value=$('ebMode').value; LS.set('ebSup',$('ebSup').value); } render(); };
+$('ebCal').oninput=()=>{ $('ebCalV').textContent=(+$('ebCal').value).toFixed(2); LS.set('ebCal',$('ebCal').value); render(); };
+
+async function fetchElevation(my){
+  elev=null;
+  const cs = allCoords(); if(cs.length<2 || !key) return;
+  // sample up to 250 evenly spaced points
+  const cum=[0]; for(let i=1;i<cs.length;i++) cum.push(cum[i-1]+map.distance(cs[i-1],cs[i]));
+  const total=cum[cum.length-1], n=Math.min(250,Math.max(2,Math.round(total/30)));
+  const sample=[], dist=[]; let k=0;
+  for(let s=0;s<n;s++){ const t=total*s/(n-1); while(k<cum.length-2&&cum[k+1]<t)k++;
+    const f=cum[k+1]===cum[k]?0:(t-cum[k])/(cum[k+1]-cum[k]);
+    sample.push([cs[k][0]+(cs[k+1][0]-cs[k][0])*f, cs[k][1]+(cs[k+1][1]-cs[k][1])*f]); dist.push(t/1000); }
+  try{
+    const pos = sample.map(c=>`${c[1].toFixed(6)},${c[0].toFixed(6)}`).join(';');
+    const r = await fetch('https://api.mapy.com/v1/elevation?'+new URLSearchParams({positions:pos,lang:'en',apikey:key}));
+    if(!r.ok) throw 0;
+    const j = await r.json();
+    if(my!==reqId) return;
+    elev = {d:dist, h:j.items.map(x=>x.elevation)};
+    render();
+  }catch(e){}
+}
+
+function drawProfile(){
+  const s=$('prof'); const W=s.clientWidth||300, H=s.clientHeight||110;
+  s.setAttribute('viewBox',`0 0 ${W} ${H}`);
+  if(!elev){ s.innerHTML = `<text x="${W/2}" y="${H/2}" text-anchor="middle" font-size="12" fill="currentColor" opacity=".5">${pts.length<2?'Click the map to start':'Elevation profile needs an API key'}</text>`; return; }
+  const {d,h}=elev, mn=Math.min(...h), mx=Math.max(...h), rng=Math.max(20,mx-mn), D=d[d.length-1]||1;
+  const X=v=>v/D*(W-2)+1, Y=v=>H-16-(v-mn)/rng*(H-28);
+  const line=d.map((v,i)=>`${X(v).toFixed(1)},${Y(h[i]).toFixed(1)}`).join(' ');
+  s.innerHTML=`<polygon points="1,${H-16} ${line} ${W-1},${H-16}" fill="#e8590c" opacity=".18"/>
+   <polyline points="${line}" fill="none" stroke="#e8590c" stroke-width="2"/>
+   <text x="3" y="11" font-size="11" fill="currentColor">${Math.round(mx)} m</text>
+   <text x="3" y="${H-3}" font-size="11" fill="currentColor">${Math.round(mn)} m</text>
+   <text x="${W-3}" y="${H-3}" font-size="11" text-anchor="end" fill="currentColor">${D.toFixed(1)} km</text>`;
+  if(batt){
+    const BY=v=>H-16-Math.max(0,v)/batt.capWh*(H-28);
+    const bl=d.map((v,i)=>`${X(v).toFixed(1)},${BY(batt.rem[i]).toFixed(1)}`).join(' ');
+    s.innerHTML+=`<polyline points="${bl}" fill="none" stroke="#2f9e44" stroke-width="1.5" stroke-dasharray="4 3"/>
+     <text x="${W-3}" y="11" font-size="11" text-anchor="end" fill="#2f9e44">battery</text>`;
+    if(batt.empty!==null) s.innerHTML+=`<line x1="${X(batt.empty)}" x2="${X(batt.empty)}" y1="0" y2="${H-16}" stroke="#c92a2a" stroke-width="2"/>`;
+  }
+}
+
+// ---------- GPX ----------
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));}
+$('gpx').onclick = ()=>{
+  const cs = allCoords(); if(cs.length<2){ msg('Nothing to export yet.',true); return; }
+  const name = 'MTB route '+new Date().toISOString().slice(0,10);
+  const body = cs.map(c=>`<trkpt lat="${c[0].toFixed(6)}" lon="${c[1].toFixed(6)}"/>`).join('\n');
+  const gpx = `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="MTB Route Planner" xmlns="http://www.topografix.com/GPX/1/1">\n<metadata><name>${esc(name)}</name></metadata>\n<trk><name>${esc(name)}</name><trkseg>\n${body}\n</trkseg></trk>\n</gpx>`;
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([gpx],{type:'application/gpx+xml'}));
+  a.download = name.replace(/\s+/g,'_')+'.gpx'; document.body.appendChild(a); a.click(); a.remove();
+};
+$('imp').onclick = ()=>$('impf').click();
+$('impf').onchange = async e=>{
+  const f=e.target.files[0]; if(!f) return;
+  const doc = new DOMParser().parseFromString(await f.text(),'application/xml');
+  const tp=[...doc.querySelectorAll('trkpt,rtept')].map(n=>[+n.getAttribute('lat'),+n.getAttribute('lon')]).filter(c=>isFinite(c[0])&&isFinite(c[1]));
+  if(tp.length<2){ msg('No track points in that GPX.',true); return; }
+  reqId++; pts=[{lat:tp[0][0],lng:tp[0][1],snap:false},{lat:tp[tp.length-1][0],lng:tp[tp.length-1][1],snap:false}];
+  legs=[tp]; drawMarkers(); render(); map.fitBounds(L.latLngBounds(tp),{padding:[30,30]}); fetchElevation(reqId);
+  msg('Imported '+tp.length+' points. Adding points continues from the end.');
+  e.target.value='';
+};
+
+// ---------- controls ----------
+$('undo').onclick = ()=>{ pts.pop(); recompute(); };
+$('clear').onclick = ()=>{ pts=[]; recompute(); };
+$('rev').onclick = ()=>{ pts.reverse(); recompute(); };
+$('loop').onclick = ()=>{ if(pts.length>1){ pts.push({lat:pts[0].lat,lng:pts[0].lng,snap:$('snap').checked}); recompute(); } };
+$('rtype').onchange = ()=>{ LS.set('rtype',$('rtype').value); recompute(); };
+$('base').onchange = ()=>{ LS.set('base',$('base').value); setBase(); };
+$('key').onchange = ()=>{ key=$('key').value.trim(); LS.set('key',key); setBase(); recompute(); };
+['stOn','stAct','stCol','stSrc','stUrl'].forEach(id=>$(id).onchange=()=>{ LS.set(id,$(id).type==='checkbox'?$(id).checked:$(id).value); setStrava(); });
+['tfOn','tfUrl'].forEach(id=>$(id).onchange=()=>{ LS.set(id,$(id).type==='checkbox'?$(id).checked:$(id).value); setTf(); });
+$('stOp').oninput = ()=>{ LS.set('stOp',$('stOp').value); stLayer&&stLayer.setOpacity(+$('stOp').value); };
+$('tfOp').oninput = ()=>{ LS.set('tfOp',$('tfOp').value); tfLayer&&tfLayer.setOpacity(+$('tfOp').value); };
+$('toggle').onclick = ()=>{ $('panel').classList.toggle('min'); $('toggle').textContent=$('panel').classList.contains('min')?'▴':'▾'; setTimeout(()=>map.invalidateSize(),50); };
+new ResizeObserver(()=>{ map.invalidateSize(); drawProfile(); }).observe($('map'));
+
+// ---------- init ----------
+setBase(); setStrava(); setTf(); updLinks();
+pts = LS.get('pts',[]); recompute();
+if(!key) msg('Paste a Mapy.com API key (bottom of the panel) to get Mapy maps, trail routing and elevation.');
+}
+</script>
+</body>
+</html>
