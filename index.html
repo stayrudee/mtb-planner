@@ -94,6 +94,18 @@ details summary{cursor:pointer;font-size:13px;color:var(--mut);margin-top:6px}
 #app.max #split{left:0;width:26px;top:auto;bottom:18vh;height:64px;padding:0}
 #app.max #split::after{content:'▸';width:26px;height:64px;border-radius:0 10px 10px 0;background:var(--card);color:var(--ink);opacity:.95;display:flex;align-items:center;justify-content:center;font-size:16px;box-shadow:0 1px 6px #0005}
 #toggle{display:none}
+.bkc{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;box-shadow:var(--sh);font-size:12px;min-width:190px;max-width:300px;overflow:hidden}
+.bkc .bkh{display:flex;align-items:center;gap:8px;padding:6px 10px 6px 6px;cursor:pointer;border:0;background:none;width:100%;text-align:left;color:inherit;min-height:0}
+.bkc svg{flex:none}
+.bkc b{display:block;font-size:13px;line-height:1.2}
+.bkc .bks,.bkc .bkr{display:block}
+.bkc .bks{color:var(--mut);line-height:1.3;white-space:nowrap}
+.bkc .bkr{font-weight:600;line-height:1.3}
+.bkc .bkr.warn{color:var(--danger)}
+#bkMenu{border-top:1px solid var(--line)}
+#bkMenu button{display:flex;align-items:center;gap:8px;width:100%;border:0;border-radius:0;background:none;color:inherit;padding:5px 10px;font-size:13px;text-align:left;min-height:34px}
+#bkMenu button.on{background:var(--acc);color:var(--acc-fg)}
+@media(max-width:760px){ .bkc{min-width:0;max-width:260px} .bkc .bks{white-space:normal} #app.max .leaflet-bottom.leaflet-right{margin-bottom:28px} }
 .batt{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:8px;margin-top:6px}
 .bhead{display:flex;align-items:baseline;gap:8px}.bhead b{font-size:20px}.bhead span{font-size:13px;color:var(--mut)}
 .bbar{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin:6px 0}
@@ -641,8 +653,8 @@ map.on('popupopen',()=>{ popupOpen=true; });
 map.on('popupclose',()=>{ popupOpen=false; lastPopupClose=Date.now(); });
 // any open menu (layers panel, point menu, info bubble) at the moment the finger went down → this tap only closes it
 let menuOpenAtDown=false;
-map.getContainer().addEventListener('pointerdown',e=>{ if(e.target.closest('.leaflet-control,.leaflet-popup')) return; const lp=document.getElementById('lyrPanel'); menuOpenAtDown = popupOpen || (lp && !lp.hidden); },true);
-function closeMenus(){ const lp=document.getElementById('lyrPanel'); if(lp) lp.hidden=true; map.closePopup(); }
+map.getContainer().addEventListener('pointerdown',e=>{ if(e.target.closest('.leaflet-control,.leaflet-popup')) return; const lp=document.getElementById('lyrPanel'); const bm=document.getElementById('bkMenu'); menuOpenAtDown = popupOpen || (lp && !lp.hidden) || (bm && !bm.hidden); },true);
+function closeMenus(){ const lp=document.getElementById('lyrPanel'); if(lp) lp.hidden=true; const bm=document.getElementById('bkMenu'); if(bm) bm.hidden=true; map.closePopup(); }
 const closedByThisTap = () => { const was=menuOpenAtDown; menuOpenAtDown=false; if(was||popupOpen){ closeMenus(); return true; } return Date.now()-lastPopupClose<350; };
 function onMapClick(e){
   if(Date.now()-lpFired<900) return;          // the click that ends a long press
@@ -841,6 +853,7 @@ function render(){
   updBattery();
   layoutRouteIcons();
   const ef=updEffort(); window.__eff=ef;
+  if(typeof updBikeCard==='function') updBikeCard();
   $('profW').hidden = pts.length<2;
   drawProfile();
   if(typeof syncTb==='function') syncTb();
@@ -2123,6 +2136,58 @@ $('lyrPanel').addEventListener('change',e=>{
 $('lyrSeg').onclick=()=>{ $('lyrPanel').hidden=true; if(!$('stvOn').checked){ $('stvOn').checked=true; $('stvOn').dispatchEvent(new Event('change')); } loadSegments(); };
 map.on('click',()=>{ $('lyrPanel').hidden=true; });
 $('tbUndo').onclick=undo; $('tbRedo').onclick=redo;
+// ---- selected bike card (bottom right) – own line-art icons ----
+function bikeSvg(kind,ext){
+  const W=(x,y)=>`<circle cx="${x}" cy="${y}" r="10.5" fill="none" stroke="currentColor" stroke-width="2.4"/><circle cx="${x}" cy="${y}" r="1.6" fill="currentColor"/>`;
+  const acc='#e8590c';
+  if(kind==='kenevo2') return `<svg width="62" height="40" viewBox="0 0 62 40" aria-hidden="true">${W(12,28)}${W(50,28)}
+    <path d="M12 28 L24 16 L28 28 Z M24 16 L42 13 L50 28 M42 13 L40 8 M37 8h7 M24 16 L22 10 M19 10h6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="M28 27 L41 14" stroke="${acc}" stroke-width="6" stroke-linecap="round"/><circle cx="28" cy="28" r="3.2" fill="${acc}"/>
+    <path d="M24 16 L30 22" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>`;
+  if(kind==='levosl2') return `<svg width="62" height="40" viewBox="0 0 62 40" aria-hidden="true">${W(12,28)}${W(50,28)}
+    <path d="M12 28 L25 17 L28 28 Z M25 17 L42 14 L50 28 M28 28 L42 14 M42 14 L40 9 M37 9h7 M25 17 L23 10 M20 10h6" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="M29.5 26 L40 15.5" stroke="${acc}" stroke-width="3.4" stroke-linecap="round"/><circle cx="28" cy="28" r="2.4" fill="${acc}"/>
+    ${ext?`<rect x="31" y="15.5" width="4.4" height="9" rx="1.6" transform="rotate(45 33 20)" fill="${acc}" stroke="#fff" stroke-width=".8"/>`:''}</svg>`;
+  if(kind==='acoustic') return `<svg width="62" height="40" viewBox="0 0 62 40" aria-hidden="true">${W(12,28)}${W(50,28)}
+    <path d="M12 28 L25 17 L28 28 Z M25 17 L42 14 L50 28 M28 28 L42 14 M42 14 L40 9 M37 9h7 M25 17 L23 10 M20 10h6" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="28" cy="28" r="2" fill="currentColor"/></svg>`;
+  return `<svg width="62" height="40" viewBox="0 0 62 40" aria-hidden="true">${W(12,28)}${W(50,28)}
+    <path d="M12 28 L25 17 L28 28 Z M25 17 L42 14 L50 28 M28 28 L42 14 M42 14 L40 9 M37 9h7 M25 17 L23 10 M20 10h6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="M33 16l-3 5h3l-2 5" fill="none" stroke="${acc}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+}
+const BIKE_NAMES={kenevo2:'Turbo Kenevo 2',levosl2:'Turbo Levo SL 2',custom:'Mój eBike'};
+const BikeCtl = L.Control.extend({options:{position:'bottomright'},onAdd(){
+  const d=L.DomUtil.create('div','bkc'); d.id='bkCard';
+  d.innerHTML=`<button class="bkh" id="bkHead" title="Zmień rower"><span id="bkIco"></span><span><b id="bkName"></b><span class="bks" id="bkStats"></span><span class="bkr" id="bkRoute"></span></span></button>
+    <div id="bkMenu" hidden>
+      <button data-b="kenevo2">${bikeSvg('kenevo2').replace('width="62" height="40"','width="40" height="26"')}Turbo Kenevo 2</button>
+      <button data-b="levosl2">${bikeSvg('levosl2').replace('width="62" height="40"','width="40" height="26"')}Turbo Levo SL 2</button>
+      <button data-b="levosl2x">${bikeSvg('levosl2',1).replace('width="62" height="40"','width="40" height="26"')}Levo SL 2 + Extender</button>
+      <button data-b="acoustic">${bikeSvg('acoustic').replace('width="62" height="40"','width="40" height="26"')}Acoustic (bez silnika)</button>
+      <button data-b="custom">✏️ Inny rower – ustawienia…</button>
+    </div>`;
+  L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d);
+  return d; }});
+new BikeCtl().addTo(map);
+function updBikeCard(){
+  if(!$('bkCard')) return;
+  const ac=isAc(), model=$('ebModel').value, ext=model==='levosl2' && $('ebExt').checked;
+  $('bkIco').innerHTML=bikeSvg(ac?'acoustic':model,ext);
+  $('bkName').textContent=ac?'Acoustic':ext?'Levo SL 2 + Extender':(BIKE_NAMES[model]||'eBike');
+  $('bkStats').textContent = ac ? `${num('acBike',14)} kg · ${num('ebPow',150)} W Twojej mocy`
+    : `🔋 ${num('ebCap',700)} Wh · ⚡ ${num('ebPeak',565)} W · ${String(num('ebBike',24.5)).replace('.',',')} kg`;
+  const r=$('bkRoute'); r.classList.remove('warn');
+  if(!ac && batt && pts.length>1){ r.textContent=`Trasa: ${Math.round(batt.pct)}% baterii · ${Math.max(0,Math.round(batt.left))}% na mecie${batt.stops.length?` · ⚡×${batt.stops.length}`:''}`; r.classList.toggle('warn',batt.empty!==null); }
+  else if(ac && window.__eff && window.__eff.kcal) r.textContent=`Trasa: ~${Math.round(window.__eff.kcal)} kcal`;
+  else r.textContent='';
+  document.querySelectorAll('#bkMenu [data-b]').forEach(b=>{ const k=b.dataset.b; b.classList.toggle('on', ac ? k==='acoustic' : (k==='levosl2x'?ext:k===model&&!(k==='levosl2'&&ext))); });
+}
+$('bkHead').onclick=()=>{ $('bkMenu').hidden=!$('bkMenu').hidden; };
+$('bkMenu').onclick=e=>{ const b=e.target.closest('[data-b]'); if(!b) return; const k=b.dataset.b; $('bkMenu').hidden=true;
+  if(k==='acoustic'){ setBike('acoustic'); updBikeCard(); return; }
+  if(isAc()) setBike('ebike',true);
+  if(k==='custom'){ $('ebModel').value='custom'; applyBike(); setMax(false); setTimeout(()=>$('ebModel').scrollIntoView({block:'center',behavior:'smooth'}),120); updBikeCard(); return; }
+  $('ebModel').value = k==='levosl2x'?'levosl2':k; $('ebExt').checked = k==='levosl2x'; applyBike(); updBikeCard(); };
+updBikeCard();
 // ---- map maximise + draggable split view ----
 function setMax(on){ $('app').classList.toggle('max',on); $('tbMax').classList.toggle('on',on); $('tbMax').textContent=on?'🗗':'⛶'; $('tbMax').title=on?'Przywróć panel (M)':'Maksymalizuj mapę (M)'; LS.set('mapMax',on); setTimeout(()=>{ map.invalidateSize(); placePanelBg(); },60); }
 $('tbMax').onclick=()=>setMax(!$('app').classList.contains('max'));
@@ -2147,7 +2212,7 @@ addEventListener('keydown',e=>{ if((e.key==='m'||e.key==='M') && !e.ctrlKey && !
     const val=Math.max(n?60:220,Math.min(lim-(n?80:160),v)); LS.set(n?'ph':'pw',val); apply(); setTimeout(()=>{ map.invalidateSize(); placePanelBg(); },30); };
   sp.addEventListener('pointerup',end); sp.addEventListener('pointercancel',end);
   sp.addEventListener('dblclick',()=>{ LS.set('pw',0); LS.set('ph',0); apply(); setTimeout(()=>map.invalidateSize(),30); });
-  if(LS.get('mapMax',false)) setMax(true);
+  if(LS.get('mapMax',true)) setMax(true);   // start with the full-screen map
 })();
 $('tbRev').onclick=()=>$('rev').click(); $('tbLoop').onclick=()=>$('loop').click(); $('tbClr').onclick=()=>$('clear').click();
 $('tbGpx').onclick=()=>$('gpx').click();
