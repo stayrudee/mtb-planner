@@ -386,6 +386,8 @@ body:not(.acoustic) .acOnly{display:none!important}
     <a class="wbtn" href="https://www.strava.com/maps/global-heatmap" target="_blank" rel="noopener"><b>3</b> Zaloguj się w Stravie (otwiera heatmapę), wróć tu i odśwież stronę</a>
     <div class="note" id="brState"></div>
   </div>
+  <button id="brTest">🔍 Sprawdź połączenie z heatmapą</button>
+  <div class="note" id="brDiag"></div>
   <p class="note">🧩 <b>Userscript</b> = the same way the Strava Heatmap extension works: it loads tiles with your own Strava login. iPad: install the free <b>Userscripts</b> app, enable it in Settings → Safari → Extensions, add <a href="https://github.com/stayrudee/mtb-planner/blob/main/tools/outrider-strava.user.js" target="_blank" rel="noopener">outrider-strava.user.js</a>, log in at strava.com in Safari. Computer: Tampermonkey.</p>
   <p class="note">🧲 <b>Strava Slide</b>: draw a rough straight line (〰 off), then tap its end point → “Dopasuj do heatmapy”, or 🧲 in the toolbar for all straight legs. The line is pulled onto the brightest heatmap trail nearby. Uses the original Slide engine of the Strava Heatmap extension (MIT, Julien Etienne). Works with the userscript or your own proxy. Proxy alternative: <a href="https://github.com/stayrudee/mtb-planner/blob/main/tools/STRAVA-PROXY.md" target="_blank" rel="noopener">setup guide</a>.</p>
 
@@ -499,8 +501,8 @@ function setBase(){
 // ---------- 🧩 userscript bridge: tiles fetched with the user's own Strava login ----------
 const bridge={ready:false, seq:0, wait:new Map()};
 window.addEventListener('message',e=>{
-  const d=e.data; if(e.source!==window || !d || typeof d!=='object') return;
-  if(d.type==='outrider-heat-ready'){ const was=bridge.ready; bridge.ready=!!d.ok; updBridgeInfo();
+  const d=e.data; if(!d || typeof d!=='object') return;   // no e.source check: Safari userscripts post from another world
+  if(d.type==='outrider-heat-ready'){ bridge.v=d.v; const was=bridge.ready; bridge.ready=!!d.ok; updBridgeInfo();
     if(!was && bridge.ready){ if(!LS.get('brSeen',false)){ LS.set('brSeen',true); $('stSrc').value='bridge'; LS.set('stSrc','bridge'); $('stOn').checked=true; LS.set('stOn',true); toast('🧩 Heatmapa Stravy połączona'); } if($('stSrc').value==='bridge') setStrava(); } }
   if(d.type==='outrider-heat-res' && bridge.wait.has(d.id)){ const f=bridge.wait.get(d.id); bridge.wait.delete(d.id); f(d); }
 });
@@ -1851,6 +1853,19 @@ $('baseFx').onchange = ()=>{ LS.set('baseFx',$('baseFx').value); applyBaseFx(); 
 $('key').onchange = ()=>{ key=$('key').value.trim(); LS.set('key',key); setBase(); recompute(); };
 ['stOn','stAct','stCol','stSrc','stUrl','stOn2','stAct2','stCol2'].forEach(id=>$(id).onchange=()=>{ LS.set(id,$(id).type==='checkbox'?$(id).checked:$(id).value); setStrava(); });
 $('stOp').oninput = ()=>{ LS.set('stOp',$('stOp').value); stLayer&&stLayer.setOpacity(+$('stOp').value); };
+$('brTest').onclick=async()=>{
+  const out=[], el=$('brDiag'); el.textContent='Sprawdzam…';
+  out.push('Źródło: '+$('stSrc').selectedOptions[0].textContent);
+  out.push(bridge.ready ? `✅ Mostek (userscript) odpowiada${bridge.v?' – wersja '+bridge.v:''}` : '❌ Mostek nie odpowiada: userscript nie działa na tej stronie (krok 1–2, zezwolenie dla stayrudee.github.io).');
+  if(bridge.ready){
+    for(const [name,url] of [['nowy format (v20)',grayUrl('all',8,141,87)],['stary format (v19)',legacyUrl('all','hot',8,141,87)]]){
+      try{ const b=await bridgeFetch(url); out.push(`✅ Kafel ${name}: OK (${b.byteLength} B)`); }
+      catch(e){ out.push(`❌ Kafel ${name}: ${e.status===403||e.status===401?'HTTP '+e.status+' – Strava nie widzi zalogowania (krok 3: zaloguj się na strava.com w Safari i otwórz heatmapę)':e.status===0?'brak połączenia / zablokowane przez Safari':e.message}`); }
+    }
+  }
+  out.push('Warstwa heatmapy: '+($('stOn').checked?'włączona':'wyłączona – zaznacz „Show heatmap”'));
+  el.innerHTML=out.map(x=>esc(x)).join('<br>');
+};
 $('stOp2').oninput = ()=>{ LS.set('stOp2',$('stOp2').value); stLayer2&&stLayer2.setOpacity(+$('stOp2').value); };
 $('toggle').onclick = ()=>{ $('panel').classList.toggle('min'); $('toggle').textContent=$('panel').classList.contains('min')?'▴':'▾'; setTimeout(()=>map.invalidateSize(),50); };
 new ResizeObserver(()=>{ map.invalidateSize(); drawProfile(); }).observe($('map'));
