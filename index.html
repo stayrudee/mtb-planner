@@ -55,6 +55,10 @@ details summary{cursor:pointer;font-size:13px;color:var(--mut);margin-top:6px}
 .wpr .b button{min-height:30px;min-width:30px;padding:2px 6px;font-size:13px}
 .wpr input{font-size:15px;padding:4px}
 h2 span{font-weight:400}
+.stp{width:26px;height:26px;border-radius:50%;background:#fff;border:2px solid #c92a2a;box-shadow:0 1px 3px #0005;font-size:14px;line-height:22px;text-align:center}
+.stp.down{border-color:#7048e8}
+.wplist.steep{max-height:180px}
+.wpr .n.d{background:#7048e8}
 .legend{font-size:12px;color:var(--mut);display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;margin:2px 0 4px 26px}
 .legend i{display:inline-block;width:14px;height:4px;border-radius:2px;margin-right:-6px}
 .wp.c{width:20px;height:20px;background:#fab005;color:#000;font-size:12px;line-height:16px;text-align:center}
@@ -93,6 +97,7 @@ h2 span{font-weight:400}
   </div>
   <svg id="prof" preserveAspectRatio="none"></svg>
   <div id="msg"></div>
+  <div id="steepList" class="wplist steep"></div>
 
   <h2>eBike battery (Turbo Kenevo, 700 Wh)</h2>
   <label class="chk"><input type="checkbox" id="ebOn" checked> Show battery estimate</label>
@@ -126,6 +131,12 @@ h2 span{font-weight:400}
     <button id="loop">⟲ Close loop</button>
     <button id="clear">Clear</button>
   </div>
+  <h2>Steep sections (wypych)</h2>
+  <div class="grid2">
+    <div><label>🚶 Push uphill above %</label><input type="text" inputmode="numeric" id="stPush" value="25"></div>
+    <div><label>⚠️ Steep descent above %</label><input type="text" inputmode="numeric" id="stDown" value="35"></div>
+  </div>
+  <p class="note">Measured over 60 m from the Mapy.com terrain model. On the Kenevo most riders push above ~25%; lower it if you push earlier.</p>
   <h2>Waypoints <span id="wpCount"></span></h2>
   <div id="wpList" class="wplist"></div>
   <div class="row">
@@ -364,11 +375,14 @@ function render(){
   if(elev){
     let up=0; for(let i=1;i<elev.h.length;i++){ const dh=elev.h[i]-elev.h[i-1]; if(dh>0) up+=dh; }
     $('sUp').textContent = Math.round(up);
-    const hrs = km/14 + up/600; // ~14 km/h on trail, +1 h per 600 m climbing
+    findSteep();
+    const pushKm = steep.filter(x=>x.kind==='push').reduce((a,x)=>a+x.len,0)/1000;
+    const hrs = km/14 + up/600 + pushKm*(1/2.5-1/14); // ~14 km/h on trail, +1 h per 600 m climbing, pushing ~2.5 km/h
     $('sTime').textContent = Math.floor(hrs)+':'+String(Math.round(hrs%1*60)).padStart(2,'0');
-  } else { $('sUp').textContent='–'; $('sTime').textContent = km? (km/14).toFixed(1)+' h':'–'; }
+  } else { steep=[]; $('sUp').textContent='–'; $('sTime').textContent = km? (km/14).toFixed(1)+' h':'–'; }
   if(cs.length>1){ const ri=routeIndex(); ptKm=pts.map(p=>nearestOnRoute(ri,p.lat,p.lng).km); ptKm[0]=0; ptKm[pts.length-1]=km; } else ptKm=[];
   renderList();
+  drawSteep();
   updBattery();
   drawProfile();
   LS.set('pts',pts);
@@ -389,6 +403,7 @@ function battEst(supPct, stops=[]){
     if(d>0){
       const F = m*g*(dh/d + crr);
       if(F>0){ const v=Math.min(25/3.6,(P+Pm)/F); const E=(F+0.5*1.2*0.6*v*v)*d; w=f*E/0.72/3600*cal; }
+      if(elev.push && elev.push[i]) w*=0.15; // pushing with walk assist uses little battery
     }
     cw[i]=cw[i-1]+w;
   }
@@ -440,7 +455,7 @@ function updBattery(){
   $('bOptApply').hidden = best===null || String(best)===$('ebSup').value;
   $('bOptApply').onclick = ()=>{ $('ebSup').value=best; LS.set('ebSup',String(best)); $('ebMode').value=['35','60','100'].includes(String(best))?String(best):'c'; render(); };
 }
-['ebOn','ebRider','ebBike','ebCap','ebStart','ebRes','ebPow','ebCrr','ebSup','ebRate','chDet'].forEach(id=>{
+['ebOn','ebRider','ebBike','ebCap','ebStart','ebRes','ebPow','ebCrr','ebSup','ebRate','chDet','stPush','stDown'].forEach(id=>{
   const v=LS.get(id,null); if(v!==null){ if($(id).type==='checkbox') $(id).checked=v; else $(id).value=v; }
   $(id).addEventListener('change',()=>{ LS.set(id,$(id).type==='checkbox'?$(id).checked:$(id).value); if(id==='ebSup') $('ebMode').value=['35','60','100'].includes($('ebSup').value)?$('ebSup').value:'c'; render(); });
 });
@@ -452,23 +467,78 @@ $('ebCal').oninput=()=>{ $('ebCalV').textContent=(+$('ebCal').value).toFixed(2);
 async function fetchElevation(my){
   elev=null;
   const cs = allCoords(); if(cs.length<2 || !key) return;
-  // sample up to 250 evenly spaced points
+  // evenly spaced samples, ~20 m apart (max 2000) so short steep pitches are not missed
   const cum=[0]; for(let i=1;i<cs.length;i++) cum.push(cum[i-1]+map.distance(cs[i-1],cs[i]));
-  const total=cum[cum.length-1], n=Math.min(250,Math.max(2,Math.round(total/30)));
+  const total=cum[cum.length-1], n=Math.min(2000,Math.max(2,Math.round(total/20)+1));
   const sample=[], dist=[]; let k=0;
   for(let s=0;s<n;s++){ const t=total*s/(n-1); while(k<cum.length-2&&cum[k+1]<t)k++;
     const f=cum[k+1]===cum[k]?0:(t-cum[k])/(cum[k+1]-cum[k]);
     sample.push([cs[k][0]+(cs[k+1][0]-cs[k][0])*f, cs[k][1]+(cs[k+1][1]-cs[k][1])*f]); dist.push(t/1000); }
   try{
-    const pos = sample.map(c=>`${c[1].toFixed(6)},${c[0].toFixed(6)}`).join(';');
-    const r = await fetch('https://api.mapy.com/v1/elevation?'+new URLSearchParams({positions:pos,lang:'en',apikey:key}));
-    if(!r.ok) throw 0;
-    const j = await r.json();
+    const batches=[]; for(let i=0;i<sample.length;i+=250) batches.push(sample.slice(i,i+250));
+    const res = await Promise.all(batches.map(async bt=>{
+      const r = await fetch('https://api.mapy.com/v1/elevation?'+new URLSearchParams({positions:bt.map(c=>`${c[1].toFixed(6)},${c[0].toFixed(6)}`).join(';'),lang:'en',apikey:key}));
+      if(!r.ok) throw 0; return (await r.json()).items.map(x=>x.elevation);
+    }));
     if(my!==reqId) return;
-    elev = {d:dist, h:j.items.map(x=>x.elevation)};
+    const raw=res.flat();
+    // 3-point smoothing against single-cell terrain-model spikes
+    const h=raw.map((v,i)=>i===0||i===raw.length-1?v:(raw[i-1]+2*v+raw[i+1])/4);
+    elev = {d:dist, h, ll:sample};
     render();
   }catch(e){}
 }
+
+// ---------- steep sections (wypych / stromy zjazd) ----------
+let steep=[];
+const steepLayer = L.layerGroup().addTo(map);
+function findSteep(){
+  steep=[]; if(!elev) return;
+  const {d,h,ll}=elev, n=d.length, up=num('stPush',25)/100, dn=num('stDown',35)/100, WIN=0.06; // 60 m window
+  const mark=new Int8Array(n), gmax=new Float32Array(n);
+  for(let i=0;i<n-1;i++){
+    let j=i+1; while(j<n-1 && d[j]-d[i]<WIN) j++;
+    const run=(d[j]-d[i])*1000; if(run<15) continue;
+    const g=(h[j]-h[i])/run, m = g>=up?1 : g<=-dn?-1 : 0;
+    if(m) for(let k=i+1;k<=j;k++){ if(!mark[k]||mark[k]===m){ mark[k]=m; gmax[k]=Math.max(gmax[k],Math.abs(g)); } }
+  }
+  let i=1;
+  while(i<n){
+    if(!mark[i]){ i++; continue; }
+    const m=mark[i]; let j=i;
+    // keep going through gaps shorter than 40 m of the same kind
+    while(j+1<n){ if(mark[j+1]===m){ j++; continue; } let g=j+1; while(g<n && !mark[g] && d[g]-d[j]<0.04) g++; if(g<n && mark[g]===m){ j=g; continue; } break; }
+    const len=(d[j]-d[i-1])*1000;
+    if(len>=40){
+      let mx=0; for(let k=i;k<=j;k++) mx=Math.max(mx,gmax[k]);
+      steep.push({kind:m>0?'push':'down', a:i-1, b:j, from:d[i-1], to:d[j], len, avg:Math.abs(h[j]-h[i-1])/len, max:mx, dh:h[j]-h[i-1], ll:ll.slice(i-1,j+1)});
+    }
+    i=j+1;
+  }
+  elev.push=new Uint8Array(n); steep.filter(x=>x.kind==='push').forEach(x=>{ for(let k=x.a+1;k<=x.b;k++) elev.push[k]=1; });
+}
+function steepText(x){
+  return x.kind==='push'
+    ? `Uwaga: wypych · ${Math.round(x.len)} m, śr. ${Math.round(x.avg*100)}%, max ${Math.round(x.max*100)}%, +${Math.round(x.dh)} m`
+    : `Uwaga: stromy zjazd · ${Math.round(x.len)} m, śr. ${Math.round(x.avg*100)}%, max ${Math.round(x.max*100)}%`;
+}
+function drawSteep(){
+  steepLayer.clearLayers();
+  const box=$('steepList');
+  if(!steep.length){ box.innerHTML = elev?'<div class="note">No sections steeper than your limits.</div>':''; return; }
+  steep.forEach((x,i)=>{
+    const col=x.kind==='push'?'#c92a2a':'#7048e8';
+    steepLayer.addLayer(L.polyline(x.ll,{interactive:false,color:col,weight:11,opacity:.45,lineCap:'butt'}));
+    const mid=x.ll[Math.floor(x.ll.length/2)];
+    steepLayer.addLayer(L.marker(mid,{zIndexOffset:400,icon:L.divIcon({className:'',html:`<div class="stp ${x.kind}">${x.kind==='push'?'🚶':'⚠️'}</div>`,iconSize:[26,26],iconAnchor:[13,13]})})
+      .bindPopup(`<div class="pop"><b>${x.kind==='push'?'🚶 Wypych':'⚠️ Stromy zjazd'}</b><div>${esc(steepText(x))}</div><div class="k">km ${x.from.toFixed(2)}–${x.to.toFixed(2)}</div></div>`));
+  });
+  const nPush=steep.filter(x=>x.kind==='push'), pushM=nPush.reduce((a,x)=>a+x.len,0);
+  box.innerHTML = (nPush.length?`<div class="note"><b>Wypych łącznie: ${Math.round(pushM)} m</b> w ${nPush.length===1?'1 miejscu':nPush.length+' miejscach'}</div>`:'') +
+    steep.map((x,i)=>`<div class="wpr" data-i="${i}"><div class="n ${x.kind==='push'?'e':'d'}">${x.kind==='push'?'🚶':'⚠'}</div>
+      <div class="t" data-a="go">km ${x.from.toFixed(1)}: ${x.kind==='push'?'wypych':'stromy zjazd'}<small>${Math.round(x.len)} m · śr. ${Math.round(x.avg*100)}% · max ${Math.round(x.max*100)}%</small></div><div class="b"></div></div>`).join('');
+}
+$('steepList').addEventListener('click',e=>{ const row=e.target.closest('.wpr'); if(!row) return; const x=steep[+row.dataset.i]; if(x) map.fitBounds(L.latLngBounds(x.ll),{padding:[60,60],maxZoom:17}); });
 
 function drawProfile(){
   const s=$('prof'); const W=s.clientWidth||300, H=s.clientHeight||110;
@@ -482,6 +552,7 @@ function drawProfile(){
    <text x="3" y="11" font-size="11" fill="currentColor">${Math.round(mx)} m</text>
    <text x="3" y="${H-3}" font-size="11" fill="currentColor">${Math.round(mn)} m</text>
    <text x="${W-3}" y="${H-3}" font-size="11" text-anchor="end" fill="currentColor">${D.toFixed(1)} km</text>`;
+  steep.forEach(x=>{ s.innerHTML+=`<rect x="${X(x.from).toFixed(1)}" y="0" width="${Math.max(2,X(x.to)-X(x.from)).toFixed(1)}" height="${H-16}" fill="${x.kind==='push'?'#c92a2a':'#7048e8'}" opacity=".25"/>`; });
   if(batt){
     const BY=v=>H-16-Math.max(0,v)/batt.capWh*(H-28);
     const bl=d.map((v,i)=>`${X(v).toFixed(1)},${BY(batt.rem[i]).toFixed(1)}`).join(' ');
