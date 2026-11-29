@@ -376,34 +376,24 @@ body:not(.acoustic) .acOnly{display:none!important}
       <option value="all">All sports</option><option value="run">Foot</option><option value="winter">Winter</option></select>
     <select id="stCol"><option value="hot">Hot</option><option value="blue">Blue</option><option value="bluered">Blue-red</option><option value="purple">Purple</option><option value="gray">Gray</option></select>
   </div>
-  <label>Source</label>
+  <label>Źródło</label>
   <select id="stSrc">
-    <option value="bridge">🧩 Strava login via userscript (iPad: Userscripts app)</option>
-    <option value="custom">Your own proxy URL (stored only on this device)</option>
-    <option value="auth">Strava login cookies (desktop Chrome only, no guarantee)</option>
+    <option value="ext">🧩 Chrome + rozszerzenie „Strava Heatmap” (Twoje konto Strava)</option>
+    <option value="custom">🔗 Własne proxy (np. Cloudflare Worker) – działa też na iPadzie</option>
   </select>
   <input type="text" id="stUrl" placeholder="https://your-proxy…/{sport}/{color}/{z}/{x}/{y}.png" hidden>
-  <p class="note">⚠️ Strava allows its heatmap only inside Strava (and for tracing into OpenStreetMap). Showing it here – via cookies or your own proxy – is against Strava's terms and at your own risk. Safe option: <a id="lStrava2" target="_blank" rel="noopener">open this view in the Strava heatmap</a>. iPad Safari never sends Strava cookies to other sites, so on iPad only an own proxy works. In the URL you can use {sport} and {color}.</p>
   <label>Opacity</label><input type="range" id="stOp" min="0" max="1" step="0.05" value="0.7">
-  <label class="chk"><input type="checkbox" id="stOn2"> Second heatmap layer</label>
-  <div class="row" style="flex-wrap:nowrap"><select id="stAct2">
-      <option value="sport_MountainBikeRide">🚵 MTB</option><option value="ride">🚲 All bikes</option><option value="sport_EMountainBikeRide">⚡🚵 eMTB (experimental)</option>
-      <option value="sport_EBikeRide">⚡🚲 eBike</option><option value="sport_GravelRide">🚴 Gravel</option><option value="sport_Ride">🚴 Road</option>
-      <option value="all">All sports</option><option value="run">Foot</option><option value="winter">Winter</option></select><select id="stCol2"><option value="hot">Hot</option><option value="blue">Blue</option><option value="bluered">Blue-red</option><option value="purple">Purple</option><option value="gray">Gray</option></select></div>
-  <label>Opacity (layer 2)</label><input type="range" id="stOp2" min="0" max="1" step="0.05" value="0.6">
-  <div id="brInfo" class="note"></div>
-  <div class="card2 wiz" id="brWiz">
-    <div class="ch">🧩 Heatmapa z Twoim kontem Strava – 3 kroki</div>
-    <a class="wbtn" href="https://apps.apple.com/app/id1463298887" target="_blank" rel="noopener"><b>1</b> Pobierz <b>Userscripts</b> (App Store, za darmo) i otwórz ją raz</a>
-    <div class="note" style="margin:2px 0 6px 30px">Potem: Ustawienia → Aplikacje → Safari → Rozszerzenia → Userscripts → włącz, „Zezwalaj” dla wszystkich witryn.</div>
-    <a class="wbtn" id="brInstall" href="tools/outrider-strava.user.js" target="_blank" rel="noopener"><b>2</b> Zainstaluj mostek Outrider → w Safari stuknij ikonę Userscripts → <b>Install</b></a>
-    <a class="wbtn" href="https://www.strava.com/maps/global-heatmap" target="_blank" rel="noopener"><b>3</b> Otwórz heatmapę Stravy (zaloguj się, przybliż mapę) – pojawi się „Outrider: dostęp zapisany ✓”. Wróć i odśwież</a>
-    <div class="note" id="brState"></div>
+  <div class="card2 wiz" id="extWiz">
+    <div class="ch">🧩 Heatmapa z Twoim kontem Strava – Chrome na komputerze</div>
+    <a class="wbtn" href="https://chromewebstore.google.com/detail/strava-heatmap/eglbcifjafncknmpmnelckombmgddlco" target="_blank" rel="noopener"><b>1</b> Zainstaluj oficjalne rozszerzenie <b>Strava Heatmap</b> (Chrome Web Store)</a>
+    <a class="wbtn" href="https://www.strava.com/maps/global-heatmap" target="_blank" rel="noopener"><b>2</b> Zaloguj się na strava.com w tym Chrome i otwórz raz heatmapę</a>
+    <div class="wbtn"><b>3</b> Odśwież Outridera – rozszerzenie dołącza Twoje logowanie do kafli heatmapy.</div>
+    <div class="note">Chrome na iPadzie/iPhonie nie obsługuje rozszerzeń (wymóg Apple). Na iPadzie użyj własnego proxy (źródło wyżej) – <a href="https://github.com/stayrudee/mtb-planner/blob/main/tools/STRAVA-PROXY.md" target="_blank" rel="noopener">instrukcja</a>.</div>
   </div>
   <button id="brTest">🔍 Sprawdź połączenie z heatmapą</button>
   <div class="note" id="brDiag"></div>
-  <p class="note">🧩 <b>Userscript</b> = the same way the Strava Heatmap extension works: it loads tiles with your own Strava login. iPad: install the free <b>Userscripts</b> app, enable it in Settings → Safari → Extensions, add <a href="https://github.com/stayrudee/mtb-planner/blob/main/tools/outrider-strava.user.js" target="_blank" rel="noopener">outrider-strava.user.js</a>, log in at strava.com in Safari. Computer: Tampermonkey.</p>
-  <p class="note">🧲 <b>Strava Slide</b>: draw a rough straight line (〰 off), then tap its end point → “Dopasuj do heatmapy”, or 🧲 in the toolbar for all straight legs. The line is pulled onto the brightest heatmap trail nearby. Uses the original Slide engine of the Strava Heatmap extension (MIT, Julien Etienne). Works with the userscript or your own proxy. Proxy alternative: <a href="https://github.com/stayrudee/mtb-planner/blob/main/tools/STRAVA-PROXY.md" target="_blank" rel="noopener">setup guide</a>.</p>
+  <p class="note">⚠️ Strava allows its heatmap only inside Strava (and for tracing into OpenStreetMap); showing it here is at your own risk. Safe option: <a id="lStrava2" target="_blank" rel="noopener">open this view in the Strava heatmap</a>. In the proxy URL you can use {sport} and {color}.</p>
+  <p class="note">🧲 <b>Strava Slide</b>: draw a rough straight line (〰 off), then tap its end point → “Dopasuj do heatmapy”, or 🧲 in the toolbar for all straight legs. Uses the original Slide engine of the Strava Heatmap extension (MIT, Julien Etienne). Works with the extension or your own proxy.</p>
 
   <h2>My GPX tracks (overlay)</h2>
   <label class="chk"><input type="checkbox" id="ovOn" checked> Show my tracks</label>
@@ -467,12 +457,11 @@ let elev = null; // {d:[], h:[]}
 let reqId = 0;
 
 $('key').value = key;
-['rtype','base','baseFx','stAct','stCol','stSrc','stUrl','stAct2','stCol2'].forEach(id => { const v = LS.get(id,null); if(v!==null) $(id).value = v; });
-if(!['custom','auth','bridge'].includes($('stSrc').value)) $('stSrc').value='bridge';   // old 'proxy'/'pub' settings
+['rtype','base','baseFx','stAct','stCol','stSrc','stUrl'].forEach(id => { const v = LS.get(id,null); if(v!==null) $(id).value = v; });
+if(!['custom','ext'].includes($('stSrc').value)) $('stSrc').value='ext';   // old 'proxy'/'pub' settings
 if(!$('stAct').value) $('stAct').value='sport_MountainBikeRide';
-if(LS.get('stAct2',null)===null){ $('stAct2').value='sport_EMountainBikeRide'; $('stCol2').value='blue'; }
-['stOn','stOn2'].forEach(id => { const v = LS.get(id,null); if(v!==null) $(id).checked = v; });
-['stOp','stOp2'].forEach(id => { const v = LS.get(id,null); if(v!==null) $(id).value = v; });
+['stOn'].forEach(id => { const v = LS.get(id,null); if(v!==null) $(id).checked = v; });
+['stOp'].forEach(id => { const v = LS.get(id,null); if(v!==null) $(id).value = v; });
 
 // ---------- map ----------
 const view = LS.get('view',{c:[50.06,19.94],z:12}); // default: Kraków
@@ -512,25 +501,12 @@ function setBase(){
   applyBaseFx();
 }
 
-// ---------- 🧩 userscript bridge: tiles fetched with the user's own Strava login ----------
-const bridge={ready:false, seq:0, wait:new Map()};
-window.addEventListener('message',e=>{
-  const d=e.data; if(!d || typeof d!=='object') return;   // no e.source check: Safari userscripts post from another world
-  if(d.type==='outrider-heat-ready'){ bridge.v=d.v; bridge.pass=d.pass; bridge.miss=d.miss; const was=bridge.ready; bridge.ready=!!d.ok; updBridgeInfo();
-    if(!was && bridge.ready){ if(!LS.get('brSeen',false)){ LS.set('brSeen',true); $('stSrc').value='bridge'; LS.set('stSrc','bridge'); $('stOn').checked=true; LS.set('stOn',true); toast('🧩 Heatmapa Stravy połączona'); } if($('stSrc').value==='bridge') setStrava(); } }
-  if(d.type==='outrider-heat-res' && bridge.wait.has(d.id)){ const f=bridge.wait.get(d.id); bridge.wait.delete(d.id); f(d); }
-});
-window.postMessage({type:'outrider-heat-ping'},'*');
-function bridgeFetch(url){
-  return new Promise((res,rej)=>{ if(!bridge.ready) return rej(new Error('Userscript nie jest aktywny na tej stronie.'));
-    const id=++bridge.seq, t=setTimeout(()=>{ bridge.wait.delete(id); rej(new Error('timeout')); },25000);
-    bridge.wait.set(id,d=>{ clearTimeout(t); d.status===200&&d.body ? res(d.body) : rej(Object.assign(new Error('HTTP '+d.status),{status:d.status})); });
-    window.postMessage({type:'outrider-heat-req',id,url},'*'); });
+// ---------- 🧩 Strava heatmap tiles: the official Chrome extension adds the user's Strava login + CORS to these requests ----------
+async function heatFetch(url){
+  let r; try{ r=await fetch(url); }catch(e){ throw Object.assign(new Error('blocked'),{status:0}); }
+  if(!r.ok) throw Object.assign(new Error('HTTP '+r.status),{status:r.status});
+  return r.arrayBuffer();
 }
-function updBridgeInfo(){ const el=$('brInfo'); if(!el) return;
-  if($('brWiz')){ $('brWiz').hidden = bridge.ready || $('stSrc').value!=='bridge';
-    $('brState').textContent = bridge.ready ? '' : 'Status: mostek jeszcze nie odpowiada na tej stronie. Po krokach 1–3 odśwież Outridera.'; }
-  el.innerHTML = bridge.ready ? '🧩 <b>Userscript połączony</b> – heatmapa i Slide korzystają z Twojego logowania do Stravy.' : ($('stSrc').value==='bridge'?'🧩 Userscript nie jest jeszcze aktywny na tej stronie (instrukcja niżej).':''); }
 const legacyUrl=(a,c,z,x,y)=>`https://content-a.strava.com/identified/globalheat/${a}/${c}/${z}/${x}/${y}.png?v=19`;
 const grayUrl=(a,z,x,y)=>`https://content-a.strava.com/identified/globalheat/${a}/grayscale/${z}/${x}/${y}.png?v=20&missing=empty`;
 // grayscale (current format) → coloured: intensity is the grey value
@@ -544,55 +520,38 @@ function colorize(bmp,color){
     for(let j=0;j<4;j++) d[i+j]=R[k][j]+(R[k+1][j]-R[k][j])*t; }
   g.putImageData(im,0,0); return c.toDataURL();
 }
-const BridgeHeat = L.GridLayer.extend({
+const HeatLayer = L.GridLayer.extend({
   createTile(coords,done){
     const img=document.createElement('img'); img.alt=''; const {a,c}=this.options;
     const z=coords.z, x=coords.x, y=coords.y;
-    bridgeFetch(legacyUrl(a,c,z,x,y)).then(buf=>{ img.onload=()=>{ URL.revokeObjectURL(img.src); done(null,img); }; img.src=URL.createObjectURL(new Blob([buf],{type:'image/png'})); })
+    heatFetch(legacyUrl(a,c,z,x,y)).then(buf=>{ img.onload=()=>{ URL.revokeObjectURL(img.src); done(null,img); }; img.src=URL.createObjectURL(new Blob([buf],{type:'image/png'})); })
       .catch(async e=>{
         if(e.status===401||e.status===403){ done(e,img); return; }
-        try{ const buf=await bridgeFetch(grayUrl(a,z,x,y)); const bmp=await createImageBitmap(new Blob([buf],{type:'image/png'})); img.onload=()=>done(null,img); img.src=colorize(bmp,c); }
+        try{ const buf=await heatFetch(grayUrl(a,z,x,y)); const bmp=await createImageBitmap(new Blob([buf],{type:'image/png'})); img.onload=()=>done(null,img); img.src=colorize(bmp,c); }
         catch(e2){ done(e2,img); }
       });
     return img;
   }
 });
 
-function stravaUrl(slot=1){
-  const sfx=slot===2?'2':'', a=$('stAct'+sfx).value, c=$('stCol'+sfx).value, src=$('stSrc').value;
-  if(src==='custom') return {u:$('stUrl').value.trim().replace(/\{sport\}|\{activity\}/g,a).replace(/\{color\}/g,c), mz:15};
-  return {u:`https://content-a.strava.com/identified/globalheat/${a}/${c}/{z}/{x}/{y}.png?v=19`, mz:15};
+function stravaUrl(){
+  const a=$('stAct').value, c=$('stCol').value;
+  return {u:$('stUrl').value.trim().replace(/\{sport\}|\{activity\}/g,a).replace(/\{color\}/g,c), mz:15};
 }
-let stLayer2=null;
 function setStrava(){
-  [stLayer,stLayer2].forEach(l=>{ if(l) map.removeLayer(l); }); stLayer=stLayer2=null;
-  $('stUrl').hidden = $('stSrc').value!=='custom';
-  updBridgeInfo();
-  if($('stSrc').value==='custom' && !$('stUrl').value.trim()){ if($('stOn').checked||$('stOn2').checked) $('stUrl').hidden=false; return; }
-  if($('stSrc').value==='bridge'){
-    if(!bridge.ready) return;
-    const mkB=slot=>{ const sfx=slot===2?'2':'';
-      const l=new BridgeHeat({a:$('stAct'+sfx).value,c:$('stCol'+sfx).value,maxNativeZoom:15,maxZoom:19,opacity:+$('stOp'+sfx).value,zIndex:slot===2?4:5,
-        attribution:'Heatmap &copy; <a href="https://www.strava.com/maps/global-heatmap" target="_blank">Strava</a>'}).addTo(map);
-      let fails=0, ok=0; l.on('tileload',()=>ok++); l.on('tileerror',e=>{ if(++fails===6 && !ok) msg('Heatmapa nie przychodzi przez userscript: zaloguj się na strava.com w tej przeglądarce (i otwórz raz strava.com/maps/global-heatmap), potem odśwież.',true); });
-      return l; };
-    if($('stOn').checked) stLayer=mkB(1);
-    if($('stOn2').checked) stLayer2=mkB(2);
-    return;
-  }
-  const mk=slot=>{
-    const sfx=slot===2?'2':'', o=stravaUrl(slot); if(!o.u) return null;
-    const l=L.tileLayer(o.u,{maxNativeZoom:o.mz,maxZoom:19,opacity:+$('stOp'+sfx).value,zIndex:slot===2?4:5,
-      attribution:'Heatmap &copy; <a href="https://www.strava.com/maps/global-heatmap" target="_blank">Strava</a>'}).addTo(map);
-    let fails=0, ok=0; l.on('tileload',()=>ok++);
-    l.on('tileerror',()=>{ if(++fails!==6 || ok) return;
-      if($('stAct'+sfx).value==='sport_EMountainBikeRide'){ $('stAct'+sfx).value='sport_MountainBikeRide'; LS.set('stAct'+sfx,'sport_MountainBikeRide'); msg('Heatmapa eMTB nie istnieje dla tego źródła – przełączam na MTB.',true); setStrava(); return; }
-      map.removeLayer(l); if(slot===2) stLayer2=null; else stLayer=null;
-      msg($('stSrc').value==='auth' ? 'Heatmapa Stravy się nie ładuje: ta przeglądarka nie wysyła ciasteczek Stravy (na iPadzie nigdy). Użyj własnego proxy albo linku „otwórz w heatmapie Stravy”.' : 'Heatmapa Stravy się nie ładuje z podanego adresu proxy. Warstwa wyłączona.',true); });
-    return l;
-  };
-  if($('stOn').checked) stLayer=mk(1);
-  if($('stOn2').checked) stLayer2=mk(2);
+  if(stLayer) map.removeLayer(stLayer); stLayer=null;
+  const src=$('stSrc').value; $('stUrl').hidden = src!=='custom'; $('extWiz').hidden = src!=='ext';
+  if(!$('stOn').checked) return;
+  if(src==='custom' && !$('stUrl').value.trim()) return;
+  const att='Heatmap &copy; <a href="https://www.strava.com/maps/global-heatmap" target="_blank">Strava</a>';
+  const l = src==='ext'
+    ? new HeatLayer({a:$('stAct').value,c:$('stCol').value,maxNativeZoom:15,maxZoom:19,opacity:+$('stOp').value,zIndex:5,attribution:att})
+    : L.tileLayer(stravaUrl().u,{maxNativeZoom:15,maxZoom:19,opacity:+$('stOp').value,zIndex:5,attribution:att});
+  stLayer=l.addTo(map);
+  let fails=0, ok=0; l.on('tileload',()=>ok++);
+  l.on('tileerror',e=>{ if(++fails!==6 || ok) return;
+    if($('stAct').value==='sport_EMountainBikeRide'){ $('stAct').value='sport_MountainBikeRide'; LS.set('stAct','sport_MountainBikeRide'); msg('Heatmapa eMTB nie przychodzi – przełączam na MTB.',true); setStrava(); return; }
+    msg(src==='ext' ? 'Heatmapa Stravy się nie ładuje. Potrzebny Chrome na komputerze z rozszerzeniem „Strava Heatmap” i zalogowaniem na strava.com (🔍 Sprawdź połączenie).' : 'Heatmapa Stravy się nie ładuje z podanego adresu proxy.',true); });
 }
 
 function updLinks(){
@@ -1107,7 +1066,7 @@ const mercPx=(lat,lng,z)=>{ const n=256*Math.pow(2,z), s=Math.sin(lat*Math.PI/18
 const pxMerc=(x,y,z)=>{ const n=256*Math.pow(2,z), lng=x/n*360-180, k=Math.PI-2*Math.PI*y/n; return [180/Math.PI*Math.atan(0.5*(Math.exp(k)-Math.exp(-k))), lng]; };
 function slideTemplate(){
   if($('stSrc').value!=='custom' || !$('stUrl').value.trim()) return null;
-  return stravaUrl(1).u;
+  return stravaUrl().u;
 }
 async function heatTile(tpl,x,y){
   const key=tpl+'|'+x+'|'+y; if(heatCache.has(key)) return heatCache.get(key);
@@ -1127,14 +1086,14 @@ async function slideEngine(){
 }
 function slideTileFetcher(){
   const a=$('stAct').value;
-  if($('stSrc').value==='bridge' && bridge.ready) return (z,x,y)=>bridgeFetch(grayUrl(a,z,x,y));
+  if($('stSrc').value==='ext') return (z,x,y)=>heatFetch(grayUrl(a,z,x,y));
   const tpl=slideTemplate();
   if(tpl) return async (z,x,y)=>{ const r=await fetch(tpl.replace('{z}',z).replace('{x}',x).replace('{y}',y)); if(!r.ok) throw Object.assign(new Error('HTTP '+r.status),{status:r.status}); return r.arrayBuffer(); };
   return null;
 }
 async function slideCoords(coords){
   const get=slideTileFetcher();
-  if(!get) throw new Error('Strava Slide potrzebuje dostępu do heatmapy: userscript (🧩) albo własne proxy.');
+  if(!get) throw new Error('Strava Slide potrzebuje dostępu do heatmapy: Chrome z rozszerzeniem „Strava Heatmap” (🧩) albo własne proxy.');
   const {alg,png}=await slideEngine(), Z=15;
   let locs=coords.map(c=>[c[1],c[0]]);
   if(locs.length>1000){ const k=Math.ceil(locs.length/1000); locs=locs.filter((p,i)=>i%k===0||i===locs.length-1); }
@@ -1869,24 +1828,22 @@ $('rtype').onchange = ()=>{ const L_=LEVEL[$('rtype').value]; if(L_){ $('ebCrr')
 $('base').onchange = ()=>{ LS.set('base',$('base').value); setBase(); };
 $('baseFx').onchange = ()=>{ LS.set('baseFx',$('baseFx').value); applyBaseFx(); };
 $('key').onchange = ()=>{ key=$('key').value.trim(); LS.set('key',key); setBase(); recompute(); };
-['stOn','stAct','stCol','stSrc','stUrl','stOn2','stAct2','stCol2'].forEach(id=>$(id).onchange=()=>{ LS.set(id,$(id).type==='checkbox'?$(id).checked:$(id).value); setStrava(); });
+['stOn','stAct','stCol','stSrc','stUrl'].forEach(id=>$(id).onchange=()=>{ LS.set(id,$(id).type==='checkbox'?$(id).checked:$(id).value); setStrava(); });
 $('stOp').oninput = ()=>{ LS.set('stOp',$('stOp').value); stLayer&&stLayer.setOpacity(+$('stOp').value); };
 $('brTest').onclick=async()=>{
-  const out=[], el=$('brDiag'); el.textContent='Sprawdzam…';
+  const out=[], el=$('brDiag'), src=$('stSrc').value; el.textContent='Sprawdzam…';
   out.push('Źródło: '+$('stSrc').selectedOptions[0].textContent);
-  out.push(bridge.ready ? `✅ Mostek (userscript) odpowiada${bridge.v?' – wersja '+bridge.v:''}` : '❌ Mostek nie odpowiada: userscript nie działa na tej stronie (krok 1–2, zezwolenie dla stayrudee.github.io).');
-  if(bridge.ready && (bridge.v||1)<1.2) out.push('⚠️ Stara wersja skryptu – zainstaluj ponownie (krok 2), potrzebna 1.2.');
-  if(bridge.ready && (bridge.v||1)>=1.2) out.push(bridge.pass!=null ? `🎫 Przepustka heatmapy zapisana ${bridge.pass} h temu${bridge.pass>20?' – pewnie wygasła, otwórz heatmapę Stravy ponownie':''}` : (bridge.miss ? `❌ Safari ukrywa przepustkę Stravy (brak: ${bridge.miss})` : '🎫 Brak przepustki: otwórz w Safari strava.com/maps/global-heatmap (przycisk 3) i przybliż mapę'));
-  if(bridge.ready){
-    for(const [name,url] of [['nowy format (v20)',grayUrl('all',8,141,87)],['stary format (v19)',legacyUrl('all','hot',8,141,87)]]){
-      try{ const b=await bridgeFetch(url); out.push(`✅ Kafel ${name}: OK (${b.byteLength} B)`); }
-      catch(e){ out.push(`❌ Kafel ${name}: ${e.status===403||e.status===401?'HTTP '+e.status+' – Strava nie widzi zalogowania (krok 3: zaloguj się na strava.com w Safari i otwórz heatmapę)':e.status===0?'brak połączenia / zablokowane przez Safari':e.message}`); }
-    }
+  const tests = src==='ext' ? [['nowy format (v20)',grayUrl('all',8,141,87)],['stary format (v19)',legacyUrl('all','hot',8,141,87)]]
+    : [['proxy',stravaUrl().u.replace('{z}',8).replace('{x}',141).replace('{y}',87)]];
+  if(src==='custom' && !$('stUrl').value.trim()) out.push('❌ Brak adresu proxy.');
+  else for(const [name,url] of tests){
+    try{ const b=await heatFetch(url); out.push(`✅ Kafel ${name}: OK (${b.byteLength} B)`); }
+    catch(e){ out.push(`❌ Kafel ${name}: `+(e.status===0 ? (src==='ext'?'zablokowany – rozszerzenie „Strava Heatmap” nie działa w tej przeglądarce (Chrome na komputerze; na iPadzie rozszerzeń nie ma)':'brak połączenia z proxy')
+      : (e.status===401||e.status===403) ? 'HTTP '+e.status+(src==='ext'?' – zaloguj się na strava.com w tym Chrome i otwórz raz heatmapę':' – proxy ma nieważne ciasteczka Stravy') : e.message)); }
   }
   out.push('Warstwa heatmapy: '+($('stOn').checked?'włączona':'wyłączona – zaznacz „Show heatmap”'));
   el.innerHTML=out.map(x=>esc(x)).join('<br>');
 };
-$('stOp2').oninput = ()=>{ LS.set('stOp2',$('stOp2').value); stLayer2&&stLayer2.setOpacity(+$('stOp2').value); };
 $('toggle').onclick = ()=>{ $('panel').classList.toggle('min'); $('toggle').textContent=$('panel').classList.contains('min')?'▴':'▾'; setTimeout(()=>map.invalidateSize(),50); };
 new ResizeObserver(()=>{ map.invalidateSize(); drawProfile(); }).observe($('map'));
 
@@ -2071,7 +2028,7 @@ ovDB.all().then(v=>{ ovTracks=v||[]; drawOv(); renderOvList(); });
 
 // ---------- layer switcher ----------
 const LAYERS_BASE=[['outdoor','🥾 Turystyczna'],['basic','🗺️ Podstawowa'],['aerial','🛰️ Satelitarna'],['winter','❄️ Zimowa']];
-const LAYERS_OVR=[['stOn','🔥 Strava heatmapa'],['stOn2','🔥 Strava heatmapa 2'],['osmTr','🚵 Single (trudność + nazwy)'],['stvOn','🟧 Segmenty Strava'],['ovOn','📂 Moje ślady GPX'],['wmOn','🪧 Szlaki MTB oznakowane'],['grOn','🌈 Kolory nachylenia'],['gpOn','％ Podpisy nachylenia'],['chOn','⚡ Miejsca ładowania']];
+const LAYERS_OVR=[['stOn','🔥 Strava heatmapa'],['osmTr','🚵 Single (trudność + nazwy)'],['stvOn','🟧 Segmenty Strava'],['ovOn','📂 Moje ślady GPX'],['wmOn','🪧 Szlaki MTB oznakowane'],['grOn','🌈 Kolory nachylenia'],['gpOn','％ Podpisy nachylenia'],['chOn','⚡ Miejsca ładowania']];
 const LayerCtl=L.Control.extend({options:{position:'topright'},onAdd(){
   const d=L.DomUtil.create('div','lyr');
   d.innerHTML=`<button id="lyrBtn" title="Warstwy mapy">🗂️<span>Warstwy</span></button><div id="lyrPanel" hidden>
