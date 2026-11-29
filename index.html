@@ -135,7 +135,7 @@ h2 span{font-weight:400}
 .segend{width:14px;height:14px;display:flex;align-items:center;justify-content:center}
 .segend::before{content:'';border-left:9px solid #fc4c02;border-top:6px solid transparent;border-bottom:6px solid transparent;filter:drop-shadow(0 0 1px #fff)}
 @media(max-width:760px){#lyrBtn span{display:none}}
-.mid{width:22px;height:22px;border-radius:50%;background:#fff;border:2px solid #495057;color:#212529;font:700 15px/17px system-ui;text-align:center;box-shadow:0 1px 3px #0005;opacity:.9}
+.mid{width:22px;height:22px;transform:scale(.9);border-radius:50%;background:#fff;border:2px solid #495057;color:#212529;font:700 15px/17px system-ui;text-align:center;box-shadow:0 1px 3px #0005;opacity:.9}
 .wp.mv{outline:3px solid #228be6;outline-offset:3px;animation:pulse 1s infinite alternate}
 @keyframes pulse{to{outline-color:#74c0fc}}
 @media(prefers-reduced-motion:reduce){.wp.mv{animation:none}}
@@ -173,6 +173,7 @@ body:not(.acoustic) .acOnly{display:none!important}
 #foodList{margin:0 0 4px;padding-left:18px;font-size:14px}#foodList li{margin:2px 0}
 .fxrow{display:grid;grid-template-columns:1fr 1fr;gap:0 8px}
 .exrow{display:flex;gap:6px}
+.gpl{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;font:700 11px/1 'DM Sans',system-ui,sans-serif;padding:3px 5px;border-radius:9px;border:1.5px solid #fff;box-shadow:0 1px 3px #0006;pointer-events:none}
 .legend{font-size:12px;color:var(--mut);display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;margin:2px 0 4px 26px}
 .legend i{display:inline-block;width:14px;height:4px;border-radius:2px;margin-right:-6px}
 .wp.c{width:20px;height:20px;background:#fab005;color:#000;font-size:12px;line-height:16px;text-align:center}
@@ -252,6 +253,7 @@ body:not(.acoustic) .acOnly{display:none!important}
 
   <div class="legend grl" id="grLegend" hidden></div>
   <label class="chk"><input type="checkbox" id="grOn" checked> Colour route by gradient (ClimbPro style)</label>
+  <label class="chk"><input type="checkbox" id="gpOn" checked> Gradient % labels along the route</label>
   <div id="msg"></div>
   <div id="steepList" class="wplist steep"></div>
 
@@ -556,17 +558,33 @@ const midLayer=L.layerGroup().addTo(map);
 function drawMidHandles(){
   midLayer.clearLayers();
   if(pts.length<2 || moveIdx!==null) return;
+  const cs=routeLine.getLatLngs(), vb=map.getBounds().pad(0.1);
+  // one handle every ~140 px of route at the current zoom, so zooming in gives more places to grab the route
+  const mpp=40075016.686*Math.cos(map.getCenter().lat*Math.PI/180)/Math.pow(2,map.getZoom()+8), stepKm=Math.max(0.005,140*mpp/1000);
+  let at=null;
+  if(cs.length>1 && ptKm.length===pts.length){
+    const cum=[0]; for(let i=1;i<cs.length;i++) cum.push(cum[i-1]+map.distance(cs[i-1],cs[i])/1000);
+    at=km=>{ let lo=0,hi=cum.length-1; while(hi-lo>1){ const m=(lo+hi)>>1; if(cum[m]<km) lo=m; else hi=m; }
+      const f=cum[hi]>cum[lo]?(km-cum[lo])/(cum[hi]-cum[lo]):0, A=L.latLng(cs[lo]), B=L.latLng(cs[hi]); return L.latLng(A.lat+(B.lat-A.lat)*f, A.lng+(B.lng-A.lng)*f); };
+  }
+  let count=0;
   for(let k=1;k<pts.length;k++){
-    const m=legMid(k); if(!m) continue;
-    // skip tiny legs: handle would sit on top of the points
-    const a=map.latLngToLayerPoint([pts[k-1].lat,pts[k-1].lng]), b=map.latLngToLayerPoint([pts[k].lat,pts[k].lng]); if(a.distanceTo(b)<50) continue;
-    const h=L.marker(m,{draggable:true,zIndexOffset:200,title:'Przeciągnij albo stuknij, żeby dodać punkt',icon:L.divIcon({className:'',html:'<div class="mid">+</div>',iconSize:[22,22],iconAnchor:[11,11]})});
-    h.on('click',()=>{ commit(); pts.splice(k,0,{lat:m.lat,lng:m.lng,snap:pts[k].snap!==false}); if(pts[k+1]) delete pts[k+1].track; recompute(); msg('Dodano punkt pośredni – przeciągnij go albo stuknij i wybierz „Przesuń”.'); });
-    h.on('dragend',e=>{ const ll=e.target.getLatLng(); commit(); pts.splice(k,0,{lat:ll.lat,lng:ll.lng,snap:pts[k].snap!==false}); if(pts[k+1]) delete pts[k+1].track; recompute(); nameLater(pts[k]); });
-    midLayer.addLayer(h);
+    const pa=map.latLngToLayerPoint([pts[k-1].lat,pts[k-1].lng]), pb=map.latLngToLayerPoint([pts[k].lat,pts[k].lng]);
+    let spots=[];
+    if(at && ptKm[k]>ptKm[k-1]){ const a=ptKm[k-1], b=ptKm[k], n=Math.max(1,Math.floor((b-a)/stepKm)); for(let j=1;j<=n;j++) spots.push(at(a+(b-a)*j/(n+1))); }
+    else spots=[legMid(k)].filter(Boolean);
+    spots.forEach(m=>{
+      if(!vb.contains(m) || count>=150) return;
+      const pm=map.latLngToLayerPoint(m); if(pm.distanceTo(pa)<28 || pm.distanceTo(pb)<28) return;   // not on top of the points
+      count++;
+      const h=L.marker(m,{draggable:true,zIndexOffset:200,title:'Przeciągnij albo stuknij, żeby dodać punkt',icon:L.divIcon({className:'',html:'<div class="mid">+</div>',iconSize:[22,22],iconAnchor:[11,11]})});
+      h.on('click',()=>{ commit(); pts.splice(k,0,{lat:m.lat,lng:m.lng,snap:pts[k].snap!==false}); if(pts[k+1]) delete pts[k+1].track; recompute(); msg('Dodano punkt pośredni – przeciągnij go albo stuknij i wybierz „Przesuń”.'); });
+      h.on('dragend',e=>{ const ll=e.target.getLatLng(); commit(); pts.splice(k,0,{lat:ll.lat,lng:ll.lng,snap:pts[k].snap!==false}); if(pts[k+1]) delete pts[k+1].track; recompute(); nameLater(pts[k]); });
+      midLayer.addLayer(h);
+    });
   }
 }
-map.on('zoomend',drawMidHandles);
+map.on('zoomend moveend',drawMidHandles);
 
 // short tap = info about the place, long press = add to the route (on the route itself: insert)
 function appendPoint(ll){
@@ -737,6 +755,7 @@ function render(){
   if(cs.length>1){ const ri=routeIndex(); ptKm=pts.map(p=>nearestOnRoute(ri,p.lat,p.lng).km); ptKm[0]=0; ptKm[pts.length-1]=km; } else ptKm=[];
   renderList();
   drawGrade();
+  drawGradLabels();
   drawArrows();
   drawMidHandles();
   drawSteep();
@@ -970,6 +989,29 @@ function drawGrade(){
   if(!on) return;
   runsByClass().forEach(r=>gradLayer.addLayer(L.polyline(elev.ll.slice(r.a,r.b+1),{interactive:false,color:GRADE_CLS[r.c][1],weight:5,opacity:1,lineCap:'round'})));
 }
+
+// ---------- gradient % labels along the track ----------
+window.__wyDbg = { elev:()=>elev, steep:()=>steep };   // read-only hook for automated tests
+const gradLabLayer = L.layerGroup().addTo(map);
+function drawGradLabels(){
+  gradLabLayer.clearLayers();
+  if(!$('gpOn').checked || !elev || !elev.ll || pts.length<2 || map.getZoom()<12) return;
+  const vb=map.getBounds().pad(0.05), placed=[];
+  const items=runsByClass().map(r=>{
+    const lenM=(elev.d[r.b]-elev.d[r.a])*1000, g=lenM>0?(elev.h[r.b]-elev.h[r.a])/lenM:0, ll=L.latLng(elev.ll[Math.floor((r.a+r.b)/2)]);
+    return {r,g,ll,px:map.latLngToLayerPoint(elev.ll[r.a]).distanceTo(map.latLngToLayerPoint(elev.ll[r.b]))};
+  }).filter(x=>Math.abs(x.g)>=0.03 && x.px>=45 && vb.contains(x.ll));
+  // steepest first, keep labels ~46 px apart, at most 70 on screen
+  items.sort((a,b)=>Math.abs(b.g)-Math.abs(a.g)||b.px-a.px).forEach(x=>{
+    if(placed.length>=70) return; const p=map.latLngToLayerPoint(x.ll); if(placed.some(q=>q.distanceTo(p)<46)) return; placed.push(p);
+    const bg=GRADE_CLS[x.r.c][1], fg=[4,6,7].includes(x.r.c)?'#1a1f2e':'#fff';
+    gradLabLayer.addLayer(L.marker(x.ll,{interactive:false,keyboard:false,zIndexOffset:150,icon:L.divIcon({className:'',iconSize:[0,0],
+      html:`<span class="gpl" style="background:${bg};color:${fg}">${x.g>0?'↗':'↘'}${Math.round(Math.abs(x.g)*100)}%</span>`})}));
+  });
+}
+map.on('zoomend moveend',drawGradLabels);
+{ const v=LS.get('gpOn',null); if(v!==null) $('gpOn').checked=v; }
+$('gpOn').onchange=()=>{ LS.set('gpOn',$('gpOn').checked); drawGradLabels(); };
 
 // ---------- direction arrows ----------
 const arrowLayer = L.layerGroup().addTo(map);
@@ -1829,7 +1871,7 @@ ovDB.all().then(v=>{ ovTracks=v||[]; drawOv(); renderOvList(); });
 
 // ---------- layer switcher ----------
 const LAYERS_BASE=[['outdoor','🥾 Turystyczna'],['basic','🗺️ Podstawowa'],['aerial','🛰️ Satelitarna'],['winter','❄️ Zimowa']];
-const LAYERS_OVR=[['stOn','🔥 Strava heatmapa'],['osmTr','🚵 Single (trudność + nazwy)'],['stvOn','🟧 Segmenty Strava'],['ovOn','📂 Moje ślady GPX'],['wmOn','🪧 Szlaki MTB oznakowane'],['grOn','🌈 Kolory nachylenia'],['chOn','⚡ Miejsca ładowania']];
+const LAYERS_OVR=[['stOn','🔥 Strava heatmapa'],['osmTr','🚵 Single (trudność + nazwy)'],['stvOn','🟧 Segmenty Strava'],['ovOn','📂 Moje ślady GPX'],['wmOn','🪧 Szlaki MTB oznakowane'],['grOn','🌈 Kolory nachylenia'],['gpOn','％ Podpisy nachylenia'],['chOn','⚡ Miejsca ładowania']];
 const LayerCtl=L.Control.extend({options:{position:'topright'},onAdd(){
   const d=L.DomUtil.create('div','lyr');
   d.innerHTML=`<button id="lyrBtn" title="Warstwy mapy">🗂️<span>Warstwy</span></button><div id="lyrPanel" hidden>
