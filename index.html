@@ -105,6 +105,10 @@ details summary{cursor:pointer;font-size:13px;color:var(--mut);margin-top:6px}
 .bkc .bkr{font-weight:600;line-height:1.3}
 .bkc .bkr.warn{color:var(--danger)}
 #bkMenu{border-top:1px solid var(--line)}
+.bkst{display:flex;border-bottom:1px solid var(--line)}
+#bkMenu .bkst button{flex:1;justify-content:center;border-right:1px solid var(--line);font-weight:600;min-height:40px}
+#bkMenu .bkst button:last-child{border-right:0}
+.bkhint{font-size:11px;color:var(--mut);padding:5px 10px;border-bottom:1px solid var(--line);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
 #bkMenu button{display:flex;align-items:center;gap:8px;width:100%;border:0;border-radius:0;background:none;color:inherit;padding:5px 10px;font-size:13px;text-align:left;min-height:34px}
 #bkMenu button.on{background:var(--acc);color:var(--acc-fg)}
 /* ===== minimal map UI: one card on the right, one slim toolbar on the left ===== */
@@ -138,16 +142,8 @@ details summary{cursor:pointer;font-size:13px;color:var(--mut);margin-top:6px}
 .exrow>*+*{border-left:1px solid var(--line)!important}
 .exrow>[hidden]+*{border-left:0!important}
 .tb,.leaflet-control-zoom.leaflet-bar{border:1px solid var(--line)!important;border-radius:12px!important;box-shadow:var(--sh)!important;overflow:hidden}
-.tb{overflow:visible!important}.tb>button:first-child{border-radius:11px 11px 0 0}.tb #tbMoreBtn{border-radius:0 0 11px 11px;border-bottom:0}
 .leaflet-control-zoom.leaflet-bar a,.leaflet-touch .leaflet-control-zoom.leaflet-bar a{width:42px!important;height:40px!important;line-height:40px!important;background:var(--card)!important;color:var(--ink)!important;border-bottom:1px solid var(--line)!important;font:400 22px/40px system-ui,sans-serif!important}
 .leaflet-control-zoom.leaflet-bar a:last-child{border-bottom:0!important}
-.tbm{position:relative}
-#tbMore{position:absolute;left:calc(100% + 6px);top:auto;bottom:0;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:var(--sh);overflow:hidden;width:max-content}
-#tbMore button{display:flex;align-items:center;gap:10px;width:100%;height:40px;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:0 14px 0 12px;background:var(--card);color:var(--ink);font-size:14px;white-space:nowrap;min-height:0}
-#tbMore button:last-child{border-bottom:0}
-#tbMore button i{font-style:normal;width:20px;text-align:center;font-size:17px}
-#tbMore button.on{background:var(--acc);color:var(--acc-fg)}
-#tbMore button:disabled{opacity:.35}
 @media(max-width:760px){
   .tr{width:226px}
   .trh .seg button span{display:none}
@@ -265,7 +261,7 @@ body:not(.acoustic) .acOnly{display:none!important}
 .foodP.mini{padding:2px}
 .foodP small{display:block;font-weight:500;font-size:10px;color:#555}
 .supP{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;font:800 11px/1 'DM Sans',system-ui,sans-serif;padding:4px 7px;border-radius:7px;color:#fff;border:1.5px solid #fff;box-shadow:0 1px 4px #0007}
-.supP.eco{background:#2f9e44}.supP.trail{background:#e67700}.supP.turbo{background:#c92a2a}
+.supP.off{background:#868e96}.supP.eco{background:#2f9e44}.supP.trail{background:#e67700}.supP.turbo{background:#c92a2a}
 @media(prefers-reduced-motion:reduce){.chgP .ci{animation:none}}
 .chg.hut{background:#f08c00}.chg.mine{background:#20c997}
 .pop b{display:block;font-size:14px}.pop .k{color:#666;font-size:12px}.pop button,.pop input,.pop select{margin-top:6px;width:100%;font-size:15px;min-height:34px}
@@ -372,8 +368,12 @@ body:not(.acoustic) .acOnly{display:none!important}
   <label class="chk" id="ebExtRow" hidden><input type="checkbox" id="ebExt"> 🔋 Range Extender +160 Wh (w koszyku na bidon, +0,9 kg)</label>
   <label class="chk"><input type="checkbox" id="ebOn" checked> Show battery estimate</label>
   <div class="grid2">
-    <div><label>Mode</label><select id="ebMode"><option value="auto">🤖 Auto – wg nachylenia</option><option value="35">Eco</option><option value="60" selected>Trail</option><option value="100">Turbo</option><option value="c">Custom</option></select></div>
-    <div><label>Support %</label><input type="text" inputmode="numeric" id="ebSup" value="60"></div>
+    <div><label>Tryb</label><select id="ebMode"><option value="auto">🤖 Auto – wg stylu jazdy</option><option value="eco">Stały Eco</option><option value="trail">Stały Trail</option><option value="turbo">Stały Turbo</option><option value="c">Własne %</option></select></div>
+    <div><label>Styl jazdy (Auto)</label><select id="ebStyle"><option value="eco">🌱 Eco – oszczędnie</option><option value="bal" selected>⚖️ Balans</option><option value="piec">🔥 Piec – na maksa</option></select></div>
+    <div><label>Eco %</label><input type="text" inputmode="numeric" id="ebVEco" value="25"></div>
+    <div><label>Trail %</label><input type="text" inputmode="numeric" id="ebVTrail" value="50"></div>
+    <div><label>Turbo %</label><input type="text" inputmode="numeric" id="ebVTurbo" value="100"></div>
+    <div><label>Własne %</label><input type="text" inputmode="numeric" id="ebSup" value="60"></div>
     <div><label>Battery (Wh)</label><input type="text" inputmode="numeric" id="ebCap" value="700"></div>
     <div><label>Start charge %</label><input type="text" inputmode="numeric" id="ebStart" value="100"></div>
     <div><label>Finish with at least %</label><input type="text" inputmode="numeric" id="ebRes" value="10"></div>
@@ -1011,18 +1011,27 @@ function renderFood(hrs,kcal,e){
 const num = (id,d) => { const v = parseFloat(String($(id).value).replace(',','.')); return isFinite(v)?v:d; };
 // stops: [{km, name}] sorted by km; battery is topped up there just enough to reach the next stop / finish with the reserve
 // ---- assist model: support % per section, from the same grade sections as the % labels ----
-const autoSup = g => g<0.01 ? 20 : Math.round(Math.max(20,Math.min(100,20+g*100*5.5))/5)*5;
-const SUP_MODE = s => s<=40?'eco':s<=75?'trail':'turbo';
-const supSetting = () => $('ebMode').value==='auto' ? 'auto' : num('ebSup',60);
-let supCache={k:null,a:null};
-function supArray(set){
-  if(!elev) return null; const k=set+'|'+elev.d.length+'|'+elev.h[elev.h.length-1]+'|'+elev.d[elev.d.length-1];
-  if(supCache.k===k && supCache.e===elev) return supCache.a;
-  const n=elev.d.length, a=new Float32Array(n);
-  if(set==='auto'){ runsByClass().forEach(r=>{ const len=(elev.d[r.b]-elev.d[r.a])*1000, g=len>0?(elev.h[r.b]-elev.h[r.a])/len:0, v=autoSup(g); for(let i=r.a;i<=r.b;i++) a[i]=v; }); }
-  else a.fill(set);
-  supCache={k,e:elev,a}; return a;
+// modes Off / Eco / Trail / Turbo with fixed support % (editable in the panel), chosen per grade section by riding style
+const MODE_NAME=['Off','Eco','Trail','Turbo'], MODE_CLS=['off','eco','trail','turbo'];
+const modeVal = l => [0,num('ebVEco',25),num('ebVTrail',50),num('ebVTurbo',100)][l];
+// grade % where Eco / Trail / Turbo start
+const STYLE_T = {eco:[4,10,15], bal:[2,7,12], piec:[-1,3,7]};
+const STYLE_NAME = {eco:'🌱 Eco', bal:'⚖️ Balans', piec:'🔥 Piec'};
+const levelFor = (g,style) => { const T=STYLE_T[style]||STYLE_T.bal, gp=g*100; return gp>=T[2]?3 : gp>=T[1]?2 : gp>=T[0]?1 : 0; };
+const supSetting = () => { const m=$('ebMode').value; return m==='auto'?'auto' : m==='eco'?'L1' : m==='trail'?'L2' : m==='turbo'?'L3' : num('ebSup',60); };
+const levelOfPct = v => v<=0?0 : v<=num('ebVEco',25)?1 : v<=num('ebVTrail',50)?2 : 3;
+let supCache={k:null};
+function supInfo(set){
+  if(!elev) return null; const style=$('ebStyle').value;
+  const k=[set,style,modeVal(1),modeVal(2),modeVal(3),elev.d.length,elev.h[elev.h.length-1],elev.d[elev.d.length-1]].join('|');
+  if(supCache.k===k && supCache.e===elev) return supCache;
+  const n=elev.d.length, a=new Float32Array(n), l=new Uint8Array(n);
+  if(set==='auto'){ runsByClass().forEach(r=>{ const len=(elev.d[r.b]-elev.d[r.a])*1000, g=len>0?(elev.h[r.b]-elev.h[r.a])/len:0, lv=levelFor(g,style); for(let i=r.a;i<=r.b;i++){ l[i]=lv; a[i]=modeVal(lv); } }); }
+  else if(typeof set==='string' && set[0]==='L'){ const lv=+set[1]; l.fill(lv); a.fill(modeVal(lv)); }
+  else { a.fill(set); l.fill(levelOfPct(set)); }
+  supCache={k,e:elev,a,l}; return supCache;
 }
+const supArray = set => { const i=supInfo(set); return i&&i.a; };
 function battEst(supPct, stops=[]){
   const m = num('ebRider',85)+num('ebBike',24.5), g=9.81, P=Math.max(30,num('ebPow',150)), crr=+$('ebCrr').value; // battery model is eBike-only
   const capWh = num('ebCap',700), have = capWh*num('ebStart',100)/100, cal=+$('ebCal').value;
@@ -1074,7 +1083,7 @@ function updBattery(){
   $('bFill').style.width = Math.min(100,batt.pct)+'%';
   $('bFill').style.background = batt.empty!==null?'#c92a2a':left<15?'#f08c00':'#2f9e44';
   box.classList.toggle('warn',batt.empty!==null);
-  const modes=[['Auto','auto'],['Eco',35],['Trail',60],['Turbo',100]].map(([n,s])=>`${n} ${Math.round(est(s).pct)}%`).join(' · ');
+  const modes=[['Auto','auto'],['Eco','L1'],['Trail','L2'],['Turbo','L3']].map(([n,s])=>`${n} ${Math.round(est(s).pct)}%`).join(' · ');
   const stopTxt = batt.stops.map(s=>`⚡ ${s.name||'Charging stop'} (km ${s.km.toFixed(1)}): arrive ${Math.max(0,Math.round(s.arrive/batt.capWh*100))}%, `+
     (s.add>1?`charge ~${Math.ceil(s.min/5)*5} min (+${Math.round(s.add)} Wh)`:'no charge needed')).join('. ');
   const failTxt = plan.fail ? (plan.fail.waiting ? 'Szukam miejsc ładowania… ' : `Brak miejsca ładowania w zasięgu przed km ${plan.fail.km.toFixed(1)} – zwiększ max detour albo dodaj miejsce. `) : '';
@@ -1096,15 +1105,18 @@ function updBattery(){
     let nb=null; for(let s=100;s>=10;s-=10){ const b=battEst(s,manual); if(b.empty===null && b.left>=res-0.5){ nb=s; break; } }
     $('bOptTxt').innerHTML += nb ? `<br>Bez ładowania: wsparcie <b>${nb}%</b> wystarczy.` : '<br>Bez ładowania nie dojedziesz nawet na 10% wsparcia.';
   }
-  $('bOptApply').hidden = best===null || (String(best)===$('ebSup').value && $('ebMode').value!=='auto');
-  $('bOptApply').onclick = ()=>{ $('ebSup').value=best; LS.set('ebSup',String(best)); LS.set('ebAuto',false); $('ebMode').value=['35','60','100'].includes(String(best))?String(best):'c'; render(); };
+  $('bOptApply').hidden = best===null || (String(best)===$('ebSup').value && $('ebMode').value==='c');
+  $('bOptApply').onclick = ()=>{ $('ebSup').value=best; LS.set('ebSup',String(best)); $('ebMode').value='c'; LS.set('ebModeV','c'); render(); };
 }
-['ebOn','ebRider','ebBike','acBike','ebMaxA','ebPeak','ebCap','ebStart','ebRes','ebPow','ebCrr','ebSup','ebRate','chDet','stPush','stDown'].forEach(id=>{
+['ebOn','ebRider','ebBike','acBike','ebMaxA','ebPeak','ebCap','ebStart','ebRes','ebPow','ebCrr','ebSup','ebVEco','ebVTrail','ebVTurbo','ebRate','chDet','stPush','stDown'].forEach(id=>{
   const v=LS.get(id,null); if(v!==null){ if($(id).type==='checkbox') $(id).checked=v; else $(id).value=v; }
-  $(id).addEventListener('change',()=>{ LS.set(id,$(id).type==='checkbox'?$(id).checked:$(id).value); if(id==='ebSup'){ LS.set('ebAuto',false); } if(id==='ebSup') $('ebMode').value=['35','60','100'].includes($('ebSup').value)?$('ebSup').value:'c'; render(); });
+  $(id).addEventListener('change',()=>{ LS.set(id,$(id).type==='checkbox'?$(id).checked:$(id).value); if(id==='ebSup'){ $('ebMode').value='c'; LS.set('ebModeV','c'); } render(); });
 });
 { const v=LS.get('ebCal',null); if(v!==null) $('ebCal').value=v; $('ebCalV').textContent=(+$('ebCal').value).toFixed(2); }
-$('ebMode').value = LS.get('ebAuto',true) ? 'auto' : ['35','60','100'].includes($('ebSup').value)?$('ebSup').value:'c';
+$('ebMode').value = LS.get('ebModeV','auto'); if(!$('ebMode').value) $('ebMode').value='auto';
+$('ebStyle').value = LS.get('rideStyle','bal'); if(!$('ebStyle').value) $('ebStyle').value='bal';
+$('ebStyle').onchange=()=>{ setStyle($('ebStyle').value); };
+function setStyle(v){ $('ebStyle').value=v; LS.set('rideStyle',v); if($('ebMode').value!=='auto'){ $('ebMode').value='auto'; LS.set('ebModeV','auto'); } render(); }
 // ---- bike presets (spec: specialized.com) ----
 const BIKES={
   kenevo2:{cap:700,kg:24.5,maxA:410,peak:565,ext:0},
@@ -1125,7 +1137,7 @@ applyBike(false);
 $('ebModel').onchange=()=>applyBike(); $('ebExt').onchange=()=>applyBike();
 // editing the specs by hand = own bike
 ['ebCap','ebBike','ebMaxA','ebPeak'].forEach(k=>$(k).addEventListener('input',()=>{ if($('ebModel').value!=='custom'){ $('ebModel').value='custom'; LS.set('ebModel','custom'); $('ebExtRow').hidden=true; } }));
-$('ebMode').onchange=()=>{ LS.set('ebAuto',$('ebMode').value==='auto'); if(!['c','auto'].includes($('ebMode').value)){ $('ebSup').value=$('ebMode').value; LS.set('ebSup',$('ebSup').value); } render(); };
+$('ebMode').onchange=()=>{ LS.set('ebModeV',$('ebMode').value); render(); };
 $('ebCal').oninput=()=>{ $('ebCalV').textContent=(+$('ebCal').value).toFixed(2); LS.set('ebCal',$('ebCal').value); render(); };
 
 async function fetchElevation(my){
@@ -1265,8 +1277,8 @@ function drawGradLabels(){
   }).filter(x=>Math.abs(x.g)>=0.03 && x.px>=45 && vb.contains(x.ll));
   // steepest first, keep labels ~46 px apart, at most 70 on screen
   items.sort((a,b)=>Math.abs(b.g)-Math.abs(a.g)||b.px-a.px).forEach(x=>{
-    if(placed.length>=70) return; const p=map.latLngToLayerPoint(x.ll); if(placed.some(q=>q.distanceTo(p)<46) || !freeAt(p,20)) return; placed.push(p);
-    occ.push({p,r:20,lab:true});
+    if(placed.length>=70) return; const p=map.latLngToLayerPoint(x.ll), bx=BOX(p.x,p.y,textW(Math.round(Math.abs(x.g)*100),7)+24,18); if(placed.some(q=>q.distanceTo(p)<46) || !freeBox(bx)) return; placed.push(p);
+    occ.push({...bx,lab:true});
     const bg=GRADE_CLS[x.r.c][1], fg=[4,6,7].includes(x.r.c)?'#1a1f2e':'#fff';
     gradLabLayer.addLayer(L.marker(x.ll,{interactive:false,keyboard:false,zIndexOffset:150,icon:L.divIcon({className:'',iconSize:[0,0],
       html:`<span class="gpl" style="background:${bg};color:${fg}">${x.g>0?'↗':'↘'}${Math.round(Math.abs(x.g)*100)}%</span>`})}));
@@ -1288,7 +1300,7 @@ function drawArrows(){
     while(seg>0 && acc<=seg){
       const f=acc/seg, x=prev.x+(cur.x-prev.x)*f, y=prev.y+(cur.y-prev.y)*f;
       const ll=map.layerPointToLatLng(L.point(x,y));
-      if(vb.contains(ll) && freeAt(L.point(x,y),7)){ const ang=Math.atan2(cur.y-prev.y,cur.x-prev.x)*180/Math.PI;
+      if(vb.contains(ll) && freeAt(L.point(x,y),6)){ const ang=Math.atan2(cur.y-prev.y,cur.x-prev.x)*180/Math.PI;
         arrowLayer.addLayer(L.marker(ll,{interactive:false,keyboard:false,zIndexOffset:-50,icon:L.divIcon({className:'',iconSize:[12,12],iconAnchor:[6,6],
           html:`<div class="arr" style="transform:rotate(${ang.toFixed(0)}deg)"></div>`})})); }
       acc+=SP;
@@ -1323,12 +1335,13 @@ function drawSupport(){
       const p=map.latLngToLayerPoint(x.ll); if(placed.some(q=>q.distanceTo(p)<60)) return;
       const q=map.latLngToLayerPoint(elev.ll[Math.min(x.r.b,x.mid+2)]), o=map.latLngToLayerPoint(elev.ll[Math.max(x.r.a,x.mid-2)]);
       const dx=q.x-o.x, dy=q.y-o.y, n=Math.hypot(dx,dy)||1;
-      let pos=null; for(const side of [1,-1]){ const c=L.point(p.x-dy/n*34*side, p.y+dx/n*34*side); if(freeAt(c,20)){ pos=c; break; } }
-      if(!pos) return; placed.push(p); occ.push({p:pos,r:20});
-      const sup=auto?SA[x.mid]:autoSup(x.g), mode=SUP_MODE(sup), name={eco:'Eco',trail:'Trail',turbo:'Turbo'}[mode];
+      const lv=auto?supInfo('auto').l[x.mid]:levelFor(x.g,$('ebStyle').value), sup=modeVal(lv), mode=MODE_CLS[lv], name=MODE_NAME[lv];
+      const tw=textW(lv?`⚡ ${name} ${sup}%`:'Off',6.6)+16;
+      let pos=null, bx=null; for(const off of [36,52]) for(const side of [1,-1]){ if(pos) break; const c=L.point(p.x-dy/n*off*side, p.y+dx/n*off*side), b=BOX(c.x,c.y,tw,20); if(freeBox(b)){ pos=c; bx=b; } }
+      if(!pos) return; placed.push(p); occ.push(bx);
       supLayer.addLayer(L.polyline([x.ll,map.layerPointToLatLng(pos)],{interactive:false,color:'#fff',weight:1.5,opacity:.9}));
       supLayer.addLayer(L.marker(map.layerPointToLatLng(pos),{zIndexOffset:1300,icon:L.divIcon({className:'',iconSize:[0,0],
-        html:`<span class="supP ${mode}">⚡ ${name} ${sup}%</span>`})})
+        html:`<span class="supP ${mode}">${lv?`⚡ ${name} ${sup}%`:'Off'}</span>`})})
         .bindPopup(`<div class="pop"><b>⚡ Zalecane wsparcie: ${name} ${sup}%</b><div>Odcinek ${Math.round(x.len)} m, śr. ${(x.g*100).toFixed(1)}%</div><div class="k">km ${elev.d[x.r.a].toFixed(2)}–${elev.d[x.r.b].toFixed(2)}${auto?'':' · bateria liczona dla ustawionego trybu – wybierz „Auto”, żeby liczyć wg tych wartości'}</div></div>`));
     });
 }
@@ -1339,25 +1352,31 @@ function drawFood(){
   // always at the real spot (no shifting); huts first, then the closest to the route; a crowded spot shows only one
   corr.list.filter(c=>(c.s.kind==='food'||c.s.kind==='hut') && c.dist<=600 && !planned.has(c.s.id))
     .sort((a,b)=>(a.s.kind==='hut'?0:1)-(b.s.kind==='hut'?0:1) || a.dist-b.dist).slice(0,40).forEach(c=>{
-      const ll=L.latLng(c.s.lat,c.s.lng), p=map.latLngToLayerPoint(ll); if(placed.some(q=>q.distanceTo(p)<(mini?20:60))) return; placed.push(p);
-      occ.push({p,r:mini?12:18});
-      const hut=c.s.kind==='hut';
+      const ll=L.latLng(c.s.lat,c.s.lng), p=map.latLngToLayerPoint(ll), hut=c.s.kind==='hut';
+      const w=mini?26:Math.max(textW((c.s.name||'').slice(0,24),6.6),textW((hut?'schronisko turystyczne':'jedzenie')+' · km 00.0',5.6))+40;
+      const bx=mini?BOX(p.x,p.y,26,26):{x1:p.x-16,y1:p.y-17,x2:p.x-13+w+3,y2:p.y+17};
+      if(!freeBox(bx)) return; placed.push(p); occ.push(bx);
       foodLayer.addLayer(L.marker(ll,{zIndexOffset:1100,icon:L.divIcon({className:'',iconSize:[0,0],
         html:`<div class="foodP ${hut?'hut':''} ${mini?'mini':''}"><span class="fi">${hut?'🛖':'🍴'}</span>${mini?'':`<span>${esc((c.s.name||'').slice(0,24))}<small>${hut?'schronisko turystyczne':'jedzenie'} · km ${c.km.toFixed(1)}</small></span>`}</div>`})})
         .bindPopup(`<div class="pop"><b>${hut?'🛖':'🍴'} ${esc(c.s.name||'')}</b><div class="k">${hut?'Schronisko turystyczne – jedzenie, woda, często gniazdko':'Jedzenie / napoje'} · km ${c.km.toFixed(1)} · ${Math.round(c.dist)} m od trasy</div>${c.s.note?`<div>${esc(c.s.note)}</div>`:''}</div>`));
     });
 }
 // ---------- declutter: route points win, then charging stops, steep icons, % labels, arrows ----------
-let occ=[];   // occupied spots in layer px: {p, r}
-const freeAt=(p,r)=>!occ.some(o=>o.p.distanceTo(p)<o.r+r);
+let occ=[];   // occupied boxes in layer px: {x1,y1,x2,y2}
+const BOX=(cx,cy,w,h,pad=3)=>({x1:cx-w/2-pad,y1:cy-h/2-pad,x2:cx+w/2+pad,y2:cy+h/2+pad});
+const freeBox=b=>!occ.some(o=>o.x1<b.x2&&o.x2>b.x1&&o.y1<b.y2&&o.y2>b.y1);
+const freeAt=(p,r)=>freeBox(BOX(p.x,p.y,2*r,2*r,0));
+const takeAt=(p,r,extra)=>occ.push({...BOX(p.x,p.y,2*r,2*r,0),...extra});
+const textW=(t,px)=>[...String(t)].length*px;
 function layoutRouteIcons(){
-  occ=pts.map(p=>({p:map.latLngToLayerPoint([p.lat,p.lng]), r:p.charge?14:(pts.indexOf(p)===0||pts.indexOf(p)===pts.length-1)?18:17}));
-  planLayer.eachLayer(m=>{ if(m.getLatLng && !m.getLatLngs) occ.push({p:map.latLngToLayerPoint(m.getLatLng()), r:24}); });
+  occ=pts.map((p,i)=>{ const q=map.latLngToLayerPoint([p.lat,p.lng]); return BOX(q.x,q.y,p.charge?24:(i===0||i===pts.length-1)?32:30,p.charge?24:(i===0||i===pts.length-1)?32:30); });
+  // charging pills: anchored 18 px from their left edge, ~32 px tall
+  planLayer.eachLayer(m=>{ if(m.getLatLng && !m.getLatLngs){ const q=map.latLngToLayerPoint(m.getLatLng()), w=m.__w||200; occ.push({x1:q.x-21,y1:q.y-19,x2:q.x-18+w+3,y2:q.y+19}); } });
   // steep icons slide along their own section to a free spot; hidden if there is none
   steepIcons.forEach(({m,ll})=>{
     let best=null;
     for(const f of [.5,.38,.62,.26,.74,.15,.85,.05,.95]){ const c=ll[Math.min(ll.length-1,Math.round(f*(ll.length-1)))], p=map.latLngToLayerPoint(c); if(freeAt(p,15)){ best={c,p}; break; } }
-    if(best){ m.setLatLng(best.c); m.setOpacity(1); occ.push({p:best.p,r:15}); } else m.setOpacity(0);
+    if(best){ m.setLatLng(best.c); m.setOpacity(1); takeAt(best.p,15); } else m.setOpacity(0);
     const el=m.getElement&&m.getElement(); if(el) el.style.pointerEvents=best?'':'none';
   });
   drawFood(); drawSupport();
@@ -1459,14 +1478,14 @@ function drawProfile(){
     o+=`<path d="${pth}" transform="translate(${X(d[i]).toFixed(1)},${(Y(h[i])+dir*2).toFixed(1)})" fill="${dark?'#f5f5f5':'#1a1f2e'}" stroke="#fff" stroke-width="1.5"/>`; });
   o+=`</g>`;
   // assist band: support % along the route (the battery estimate uses exactly these values)
-  if(SAp){ const by=base+4, bh=BH-6, SC={eco:'#2f9e44',trail:'#e67700',turbo:'#c92a2a'};
+  if(SAp){ const by=base+4, bh=BH-6, SC=['#adb5bd','#2f9e44','#e67700','#c92a2a'], LV=supInfo(supSetting()).l;
     o+=`<rect x="${pL}" y="${by}" width="${pw}" height="${bh}" fill="currentColor" opacity=".05"/><text x="${pL-5}" y="${by+bh/2+4}" text-anchor="end" font-size="11" fill="currentColor" opacity=".7">⚡%</text>`;
     o+=`<g clip-path="url(#pc)">`; let a=vis[0];
     for(let k=1;k<=vis.length;k++){ const i=vis[k], pa=vis[k-1];
       if(k<vis.length && SAp[i]===SAp[a]) continue;
-      const v=SAp[a], x0=X(d[a]), x1=X(d[k<vis.length?i:pa]), hh=Math.max(1.5,v/100*bh);
-      o+=`<rect x="${x0.toFixed(1)}" y="${(by+bh-hh).toFixed(1)}" width="${Math.max(.8,x1-x0).toFixed(1)}" height="${hh.toFixed(1)}" fill="${SC[SUP_MODE(v)]}" opacity="${v<=20?.35:.85}"/>`;
-      if(x1-x0>34 && v>20) o+=`<text x="${((x0+x1)/2).toFixed(1)}" y="${(by+bh-2).toFixed(1)}" text-anchor="middle" font-size="9.5" font-weight="700" fill="#fff">${v}</text>`;
+      const v=SAp[a], lv=LV[a], x0=X(d[a]), x1=X(d[k<vis.length?i:pa]), hh=Math.max(1.5,v/100*bh);
+      o+=`<rect x="${x0.toFixed(1)}" y="${(by+bh-hh).toFixed(1)}" width="${Math.max(.8,x1-x0).toFixed(1)}" height="${hh.toFixed(1)}" fill="${SC[lv]}" opacity="${lv?.85:.5}"/>`;
+      if(x1-x0>34 && v>=20) o+=`<text x="${((x0+x1)/2).toFixed(1)}" y="${(by+bh-2).toFixed(1)}" text-anchor="middle" font-size="9.5" font-weight="700" fill="#fff">${v}</text>`;
       a=i; }
     o+=`</g>`; }
   // strip under the chart: normal / push (wypych) / steep descent (piec) / charging stops
@@ -1500,7 +1519,7 @@ function drawProfile(){
     const st=steep.find(z=>elev.d[i]>=z.from&&elev.d[i]<=z.to);
     const tip=$('profTip'); tip.hidden=false;
     const SAt=(!isAc()&&$('ebOn').checked)?supArray(supSetting()):null;
-    tip.innerHTML=`<b>${elev.d[i].toFixed(2).replace('.',',')} km</b> · ${Math.round(elev.h[i])} m n.p.m.<br>${gr>=0?'↗':'↘'} ${Math.abs(Math.round(gr*100))} %`+(SAt?` · ⚡ ${SAt[i]}%`:'')+(batt&&batt.rem?` · 🔋 ${Math.max(0,Math.round(batt.rem[i]/batt.capWh*100))}%`:'')+(tmin!=null?` · ⏱ ${Math.floor(tmin/60)}:${String(tmin%60).padStart(2,'0')}`:'')+(batt?` · 🔋 ${Math.max(0,Math.round(batt.rem[i]/batt.capWh*100))} %`:'')+(st?`<br>${st.kind==='push'?'🚶 wypych':'⚠️ uwaga piec'}`:'');
+    tip.innerHTML=`<b>${elev.d[i].toFixed(2).replace('.',',')} km</b> · ${Math.round(elev.h[i])} m n.p.m.<br>${gr>=0?'↗':'↘'} ${Math.abs(Math.round(gr*100))} %`+(SAt?` · ⚡ ${MODE_NAME[supInfo(supSetting()).l[i]]} ${SAt[i]}%`:'')+(batt&&batt.rem?` · 🔋 ${Math.max(0,Math.round(batt.rem[i]/batt.capWh*100))}%`:'')+(tmin!=null?` · ⏱ ${Math.floor(tmin/60)}:${String(tmin%60).padStart(2,'0')}`:'')+(batt?` · 🔋 ${Math.max(0,Math.round(batt.rem[i]/batt.capWh*100))} %`:'')+(st?`<br>${st.kind==='push'?'🚶 wypych':'⚠️ uwaga piec'}`:'');
     const tw=tip.offsetWidth, bw=sv.clientWidth; tip.style.left=Math.max(0,Math.min(bw-tw,x-tw/2))+'px'; tip.style.top='26px';
     if(elev.ll){ const ll=elev.ll[i];
       if(!hoverM) hoverM=L.marker(ll,{interactive:false,zIndexOffset:1900,icon:L.divIcon({className:'',html:'<div class="hoverdot"></div>',iconSize:[16,16],iconAnchor:[8,8]})}).addTo(map); else hoverM.setLatLng(ll);
@@ -1889,8 +1908,9 @@ function drawPlan(){
   batt.stops.forEach((s,i)=>{ if(!s.spot) return;
     if(s.dist>40){ const ri=routeIndex(), on=ri&&kmToLatLng(ri,s.km); if(on) planLayer.addLayer(L.polyline([on,[s.spot.lat,s.spot.lng]],{interactive:false,color:'#fab005',weight:4,opacity:.95,dashArray:'2 7',lineCap:'round'})); }
     const chT = s.add>1 ? `ładuj ~${Math.ceil(s.min/5)*5} min` : 'postój';
-    planLayer.addLayer(L.marker([s.spot.lat,s.spot.lng],{zIndexOffset:1400,icon:L.divIcon({className:'',iconSize:[0,0],html:`<div class="chgP"><span class="ci">⚡</span><span>${i+1}. Ładowanie · ${chT}<small>${esc((s.name||'').slice(0,28))} · km ${s.km.toFixed(1)}</small></span></div>`})})
-      .bindPopup(`<div class="pop"><b>⚡ ${i+1}. ${esc(s.name||'')}</b><div class="k">km ${s.km.toFixed(1)} · ${Math.round(s.dist||0)} m od trasy</div>${s.spot.note?`<div>${esc(s.spot.note)}</div>`:''}${s.spot.url?`<a href="${esc(s.spot.url)}" target="_blank" rel="noopener">Szczegóły</a>`:''}</div>`)); });
+    const pm=L.marker([s.spot.lat,s.spot.lng],{zIndexOffset:1400,icon:L.divIcon({className:'',iconSize:[0,0],html:`<div class="chgP"><span class="ci">⚡</span><span>${i+1}. Ładowanie · ${chT}<small>${esc((s.name||'').slice(0,28))} · km ${s.km.toFixed(1)}</small></span></div>`})})
+      .bindPopup(`<div class="pop"><b>⚡ ${i+1}. ${esc(s.name||'')}</b><div class="k">km ${s.km.toFixed(1)} · ${Math.round(s.dist||0)} m od trasy</div>${s.spot.note?`<div>${esc(s.spot.note)}</div>`:''}${s.spot.url?`<a href="${esc(s.spot.url)}" target="_blank" rel="noopener">Szczegóły</a>`:''}</div>`);
+    pm.__w=Math.max(textW(`${i+1}. Ładowanie · ${chT}`,7.2),textW(`${(s.name||'').slice(0,28)} · km ${s.km.toFixed(1)}`,6))+48; planLayer.addLayer(pm); });
 }
 $('chargePlan').addEventListener('click',e=>{
   const row=e.target.closest('.wpr'), a=e.target.closest('[data-a]')?.dataset.a; if(!row||!batt) return;
@@ -2257,13 +2277,9 @@ const TB = L.Control.extend({options:{position:'topleft'},onAdd(){
   const d=L.DomUtil.create('div','tb');
   d.innerHTML=[
     ['tbUndo','↶','Cofnij (Ctrl+Z)'],['tbRedo','↷','Ponów (Ctrl+Shift+Z)'],['tbRev','⇄','Odwróć kierunek'],
-    ['tbSnap','〰','Prowadzenie po szlakach / prosta linia'],['tbFit','⤢','Pokaż całą trasę'],['tbLoc','◎','Moja lokalizacja'],['tbMax','⛶','Maksymalizuj mapę (M)']
-  ].map(([id,ic,t])=>`<button id="${id}" title="${t}" aria-label="${t}">${ic}</button>`).join('')
-  + `<div class="tbm"><button id="tbMoreBtn" title="Więcej" aria-label="Więcej">⋯</button></div>`;
-  const more=L.DomUtil.create('div',''); more.id='tbMore'; more.hidden=true;
-  more.innerHTML=[['tbLoop','⟲','Zamknij pętlę'],['tbSlide','🧲','Dopasuj do heatmapy (Slide)'],['tbAdd','⚡','Dodaj miejsce ładowania'],['tbClr','✕','Wyczyść trasę']]
-    .map(([id,ic,t])=>`<button id="${id}" title="${t}"><i>${ic}</i>${t}</button>`).join('');
-  d.querySelector('.tbm').appendChild(more);
+    ['tbLoop','⟲','Zamknij pętlę – powrót do startu'],['tbSnap','〰','Prowadzenie po szlakach / prosta linia'],['tbSlide','🧲','Strava Slide: dopasuj do heatmapy'],['tbAdd','⚡','Dodaj miejsce ładowania'],
+    ['tbFit','⤢','Pokaż całą trasę'],['tbLoc','◎','Moja lokalizacja'],['tbMax','⛶','Maksymalizuj mapę (M)'],['tbClr','✕','Wyczyść trasę']
+  ].map(([id,ic,t])=>`<button id="${id}" title="${t}" aria-label="${t}">${ic}</button>`).join('');
   L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d);
   return d; }});
 const TR = L.Control.extend({options:{position:'topright'},onAdd(){
@@ -2288,8 +2304,6 @@ $('lyrPanel').addEventListener('change',e=>{
 $('lyrSeg').onclick=()=>{ $('lyrPanel').hidden=true; if(!$('stvOn').checked){ $('stvOn').checked=true; $('stvOn').dispatchEvent(new Event('change')); } loadSegments(); };
 map.on('click',()=>{ $('lyrPanel').hidden=true; });
 $('tbUndo').onclick=undo; $('tbRedo').onclick=redo;
-$('tbMoreBtn').onclick=()=>{ $('tbMore').hidden=!$('tbMore').hidden; $('tbMoreBtn').classList.toggle('on',!$('tbMore').hidden); };
-$('tbMore').addEventListener('click',e=>{ if(e.target.closest('button')){ $('tbMore').hidden=true; $('tbMoreBtn').classList.remove('on'); } });
 // ---- selected bike card (bottom right) – own line-art icons ----
 const BRAND={kenevo2:'SPECIALIZED',levosl2:'SPECIALIZED',custom:'E‑BIKE',acoustic:'ACOUSTIC'};
 const brandBadge=k=>`<span class="brand">${BRAND[k]||'E‑BIKE'}</span>`;
@@ -2298,6 +2312,8 @@ function makeBikeCard(){
   const d=L.DomUtil.create('div','bkc'); d.id='bkCard';
   d.innerHTML=`<button class="bkh" id="bkHead" title="Zmień rower"><span id="bkIco"></span><span><b id="bkName"></b><span class="bks" id="bkStats"></span><span class="bkr" id="bkRoute"></span></span></button>
     <div id="bkMenu" hidden>
+      <div class="bkst" id="bkStyle"><button data-s="eco">🌱 Eco</button><button data-s="bal">⚖️ Balans</button><button data-s="piec">🔥 Piec</button></div>
+      <div class="bkhint" id="bkHint"></div>
       <button data-b="kenevo2">Turbo Kenevo 2</button>
       <button data-b="levosl2">Turbo Levo SL 2</button>
       <button data-b="levosl2x">Levo SL 2 + Extender</button>
@@ -2313,15 +2329,19 @@ function updBikeCard(){
   $('bkIco').innerHTML=brandBadge(ac?'acoustic':model);
   $('bkName').textContent=ac?'Acoustic':ext?'Levo SL 2 + Extender':(BIKE_NAMES[model]||'eBike');
   $('bkStats').innerHTML = ac ? `${num('acBike',14)} kg · ${num('ebPow',150)} W Twojej mocy`
-    : `${num('ebCap',700)} Wh · ${num('ebPeak',565)} W<span class="kg"> · ${String(num('ebBike',24.5)).replace('.',',')} kg</span>`;
+    : `${$('ebMode').value==='auto'?STYLE_NAME[$('ebStyle').value]+' · ':''}${num('ebCap',700)} Wh`;
   const r=$('bkRoute'); r.classList.remove('warn');
   if(!ac && batt && pts.length>1){ r.textContent=`Trasa: ${Math.round(batt.pct)}% bat. · ${Math.max(0,Math.round(batt.left))}% na mecie${batt.stops.length?` · ⚡×${batt.stops.length}`:''}`; r.classList.toggle('warn',batt.empty!==null); }
   else if(ac && window.__eff && window.__eff.kcal) r.textContent=`Trasa: ~${Math.round(window.__eff.kcal)} kcal`;
   else r.textContent='';
+  const sty=$('ebStyle').value, auto=$('ebMode').value==='auto';
+  document.querySelectorAll('#bkMenu [data-s]').forEach(b=>b.classList.toggle('on',auto&&b.dataset.s===sty));
+  const T=STYLE_T[sty]; $('bkHint').textContent = auto ? `Eco ${T[0]<=0?'na płaskim':'od '+T[0]+'%'} · Trail od ${T[1]}% · Turbo od ${T[2]}%` : 'Tryb stały – wybierz styl, żeby dobierać wsparcie';
   document.querySelectorAll('#bkMenu [data-b]').forEach(b=>{ const k=b.dataset.b; b.classList.toggle('on', ac ? k==='acoustic' : (k==='levosl2x'?ext:k===model&&!(k==='levosl2'&&ext))); });
 }
 $('bkHead').onclick=()=>{ $('bkMenu').hidden=!$('bkMenu').hidden; };
-$('bkMenu').onclick=e=>{ const b=e.target.closest('[data-b]'); if(!b) return; const k=b.dataset.b; $('bkMenu').hidden=true;
+$('bkMenu').onclick=e=>{ const st=e.target.closest('[data-s]'); if(st){ setStyle(st.dataset.s); updBikeCard(); return; }
+  const b=e.target.closest('[data-b]'); if(!b) return; const k=b.dataset.b; $('bkMenu').hidden=true;
   if(k==='acoustic'){ setBike('acoustic'); updBikeCard(); return; }
   if(isAc()) setBike('ebike',true);
   if(k==='custom'){ $('ebModel').value='custom'; applyBike(); setMax(false); setTimeout(()=>$('ebModel').scrollIntoView({block:'center',behavior:'smooth'}),120); updBikeCard(); return; }
