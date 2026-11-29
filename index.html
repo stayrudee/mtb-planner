@@ -231,6 +231,12 @@ h2 span{font-weight:400}
   <input type="text" id="stUrl" placeholder="https://…/{z}/{x}/{y}.png" hidden>
   <label>Opacity</label><input type="range" id="stOp" min="0" max="1" step="0.05" value="0.7">
 
+  <h2>My GPX tracks (overlay)</h2>
+  <label class="chk"><input type="checkbox" id="ovOn" checked> Show my tracks</label>
+  <div class="row"><button id="ovAdd">📂 Add GPX files</button><input type="file" id="ovFile" accept=".gpx,application/gpx+xml" multiple hidden></div>
+  <p class="note">Reference layer, not your route: e.g. trails downloaded from trailforks.com (trail page → Download GPX), Garmin courses, friends' rides. Stored only on this device. Tap a track to add it to your route.</p>
+  <div id="ovList" class="wplist"></div>
+
   <h2>Strava segments</h2>
   <label class="chk"><input type="checkbox" id="stvOn" checked> Show segments</label>
   <div class="row"><button id="stvConn">Connect Strava</button><button id="stvLoad" class="pri">Load segments in view</button></div>
@@ -1387,9 +1393,77 @@ $('stvOn').onchange=()=>{ LS.set('stvOn',$('stvOn').checked); drawSegments(); };
 map.on('zoomend',drawSegments);
 stvUpdBtn(); stvHandleReturn();
 
+// ---------- my GPX tracks overlay ----------
+const ovLayer=L.layerGroup().addTo(map);
+let ovTracks=[];
+// IndexedDB keeps big files; localStorage is only a few MB
+const ovDB={ open(){ return new Promise((res,rej)=>{ try{ const r=indexedDB.open('mtbp',1); r.onupgradeneeded=()=>r.result.createObjectStore('ov'); r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error); }catch(e){ rej(e); } }); },
+  async all(){ try{ const db=await this.open(); return await new Promise(res=>{ const q=db.transaction('ov').objectStore('ov').get('tracks'); q.onsuccess=()=>res(q.result||[]); q.onerror=()=>res([]); }); }catch(e){ return LS.get('ovTracks',[]); } },
+  async save(v){ try{ const db=await this.open(); db.transaction('ov','readwrite').objectStore('ov').put(v,'tracks'); }catch(e){ LS.set('ovTracks',v); } } };
+function thin(c){ const out=[c[0]]; for(let i=1;i<c.length-1;i++) if(map.distance(out[out.length-1],c[i])>=6) out.push(c[i]); out.push(c[c.length-1]); return out; }
+function parseGpx(text, fname){
+  const doc=new DOMParser().parseFromString(text,'application/xml'), out=[];
+  const fileName=(doc.querySelector('metadata > name')?.textContent||fname.replace(/\.gpx$/i,'')).trim();
+  doc.querySelectorAll('trk, rte').forEach((t,k)=>{
+    const nm=(t.querySelector(':scope > name')?.textContent||'').trim()||fileName+(k?' '+(k+1):'');
+    const segs = t.tagName==='rte' ? [t] : [...t.querySelectorAll('trkseg')];
+    segs.forEach(sg=>{ const c=[...sg.querySelectorAll('trkpt, rtept')].map(n=>[+n.getAttribute('lat'),+n.getAttribute('lon')]).filter(x=>isFinite(x[0])&&isFinite(x[1]));
+      if(c.length>1) out.push({id:'ov'+Date.now()+Math.random().toString(36).slice(2,7), name:nm, c:thin(c)}); });
+  });
+  return out;
+}
+$('ovAdd').onclick=()=>$('ovFile').click();
+$('ovFile').onchange=async e=>{
+  let n=0; const added=[];
+  for(const f of e.target.files){ const tr=parseGpx(await f.text(), f.name); n+=tr.length; added.push(...tr); }
+  ovTracks=ovTracks.concat(added); await ovDB.save(ovTracks); e.target.value='';
+  if(!$('ovOn').checked){ $('ovOn').checked=true; LS.set('ovOn',true); }
+  drawOv(); renderOvList();
+  if(added.length){ const b=L.latLngBounds(added.flatMap(t=>t.c)); map.fitBounds(b,{padding:[40,40]}); }
+  msg(n?`Dodano ${n} ślad(ów) do warstwy „Moje ślady”.`:'W tych plikach nie ma śladów GPX.', !n);
+};
+function drawOv(){
+  ovLayer.clearLayers(); if(!$('ovOn').checked) return;
+  const z=map.getZoom();
+  ovTracks.forEach(t=>{
+    const line=L.polyline(t.c,{color:'#ae3ec9',weight:z>=14?5:4,opacity:.85,dashArray:'10 6',bubblingMouseEvents:false});
+    line.bindPopup(()=>{ const d=document.createElement('div'); d.className='pop';
+      let km=0; for(let i=1;i<t.c.length;i++) km+=map.distance(t.c[i-1],t.c[i])/1000;
+      d.innerHTML=`<b>📂 ${esc(t.name)}</b><div class="k">${km.toFixed(2)} km · moja warstwa GPX</div><button data-a="add">➕ Dodaj do trasy</button><button data-a="rev">➕ Dodaj odwrotnie</button><button data-a="del">✕ Usuń z warstwy</button>`;
+      d.querySelector('[data-a=add]').onclick=()=>{ map.closePopup(); addTrackToRoute(t.name,t.c); };
+      d.querySelector('[data-a=rev]').onclick=()=>{ map.closePopup(); addTrackToRoute(t.name,[...t.c].reverse()); };
+      d.querySelector('[data-a=del]').onclick=async()=>{ map.closePopup(); ovTracks=ovTracks.filter(x=>x.id!==t.id); await ovDB.save(ovTracks); drawOv(); renderOvList(); };
+      return d; });
+    ovLayer.addLayer(line);
+    if(z>=14){ const m=t.c[Math.floor(t.c.length/2)];
+      ovLayer.addLayer(L.marker(m,{interactive:false,icon:L.divIcon({className:'tlabel',iconSize:[0,0],html:`<span style="color:#862e9c;transform:translate(-50%,60%)">${esc(t.name)}</span>`})})); }
+  });
+}
+function renderOvList(){
+  $('ovList').innerHTML=ovTracks.map((t,i)=>`<div class="wpr" data-i="${i}"><div class="n" style="background:#ae3ec9">${i+1}</div><div class="t" data-a="go">${esc(t.name)}<small>${t.c.length} pkt</small></div><div class="b"><button data-a="add" title="Dodaj do trasy">➕</button><button data-a="del" title="Usuń">✕</button></div></div>`).join('');
+}
+$('ovList').addEventListener('click',async e=>{
+  const row=e.target.closest('.wpr'), a=e.target.closest('[data-a]')?.dataset.a; if(!row||!a) return; const t=ovTracks[+row.dataset.i]; if(!t) return;
+  if(a==='go') map.fitBounds(L.latLngBounds(t.c),{padding:[40,40]});
+  if(a==='add') addTrackToRoute(t.name,t.c);
+  if(a==='del'){ ovTracks.splice(+row.dataset.i,1); await ovDB.save(ovTracks); drawOv(); renderOvList(); }
+});
+function addTrackToRoute(name,c){
+  commit();
+  const st=c[0], en=c[c.length-1];
+  if(!pts.length) pts.push({lat:st[0],lng:st[1],snap:false,name:'Start: '+name});
+  else pts.push({lat:st[0],lng:st[1],snap:$('snap').checked,name:'▶ '+name});
+  pts.push({lat:en[0],lng:en[1],snap:false,track:c,name:'📂 '+name});
+  msg(`Dodano „${name}” do trasy.`); recompute();
+}
+{ const v=LS.get('ovOn',null); if(v!==null) $('ovOn').checked=v; }
+$('ovOn').onchange=()=>{ LS.set('ovOn',$('ovOn').checked); drawOv(); };
+map.on('zoomend',drawOv);
+ovDB.all().then(v=>{ ovTracks=v||[]; drawOv(); renderOvList(); });
+
 // ---------- layer switcher ----------
 const LAYERS_BASE=[['outdoor','🥾 Turystyczna'],['basic','🗺️ Podstawowa'],['aerial','🛰️ Satelitarna'],['winter','❄️ Zimowa']];
-const LAYERS_OVR=[['stOn','🔥 Strava heatmapa'],['osmTr','🚵 Single (trudność + nazwy)'],['stvOn','🟧 Segmenty Strava'],['wmOn','🪧 Szlaki MTB oznakowane'],['grOn','🌈 Kolory nachylenia'],['chOn','⚡ Miejsca ładowania'],['tfOn','Trailforks (nieoficjalne)']];
+const LAYERS_OVR=[['stOn','🔥 Strava heatmapa'],['osmTr','🚵 Single (trudność + nazwy)'],['stvOn','🟧 Segmenty Strava'],['ovOn','📂 Moje ślady GPX'],['wmOn','🪧 Szlaki MTB oznakowane'],['grOn','🌈 Kolory nachylenia'],['chOn','⚡ Miejsca ładowania'],['tfOn','Trailforks (nieoficjalne)']];
 const LayerCtl=L.Control.extend({options:{position:'topright'},onAdd(){
   const d=L.DomUtil.create('div','lyr');
   d.innerHTML=`<button id="lyrBtn" title="Warstwy mapy">🗂️<span>Warstwy</span></button><div id="lyrPanel" hidden>
