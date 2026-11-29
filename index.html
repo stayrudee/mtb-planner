@@ -314,7 +314,7 @@ body:not(.acoustic) .acOnly{display:none!important}
     <button id="imp">Import GPX</button>
     <input type="file" id="impf" accept=".gpx" hidden>
   </div>
-  <p class="note"><b>Tap</b> the map: info about the place. <b>Press and hold</b>: add a point (on the route: insert it there). Drag the white <b>+</b> in the middle of a leg to add a point in between. Right-click does the same on a computer. <b>Two-finger tap</b>: undo, <b>three-finger tap</b>: redo. Drag points to move them; tap a point for options.</p>
+  <p class="note"><b>Tap</b> the map: info about the place. <b>Press and hold</b>: add a point (on the route: insert it there). <b>Press on the route and drag</b> to stretch it and add a point in between. Right-click does the same on a computer. <b>Two-finger tap</b>: undo, <b>three-finger tap</b>: redo. Drag points to move them; tap a point for options.</p>
   <h2>Saved routes</h2>
   <div class="row" style="flex-wrap:nowrap"><input type="text" id="rtName" placeholder="Route name"><button id="rtSave">Save</button></div>
   <div class="row"><button id="rtShare">Copy share link</button></div>
@@ -555,35 +555,7 @@ function insertMid(k){ // new point in the middle of leg k, then let the user pl
   recompute().then(()=>startMove(k));
 }
 const midLayer=L.layerGroup().addTo(map);
-function drawMidHandles(){
-  midLayer.clearLayers();
-  if(pts.length<2 || moveIdx!==null) return;
-  const cs=routeLine.getLatLngs(), vb=map.getBounds().pad(0.1);
-  // one handle every ~140 px of route at the current zoom, so zooming in gives more places to grab the route
-  const mpp=40075016.686*Math.cos(map.getCenter().lat*Math.PI/180)/Math.pow(2,map.getZoom()+8), stepKm=Math.max(0.005,140*mpp/1000);
-  let at=null;
-  if(cs.length>1 && ptKm.length===pts.length){
-    const cum=[0]; for(let i=1;i<cs.length;i++) cum.push(cum[i-1]+map.distance(cs[i-1],cs[i])/1000);
-    at=km=>{ let lo=0,hi=cum.length-1; while(hi-lo>1){ const m=(lo+hi)>>1; if(cum[m]<km) lo=m; else hi=m; }
-      const f=cum[hi]>cum[lo]?(km-cum[lo])/(cum[hi]-cum[lo]):0, A=L.latLng(cs[lo]), B=L.latLng(cs[hi]); return L.latLng(A.lat+(B.lat-A.lat)*f, A.lng+(B.lng-A.lng)*f); };
-  }
-  let count=0;
-  for(let k=1;k<pts.length;k++){
-    const pa=map.latLngToLayerPoint([pts[k-1].lat,pts[k-1].lng]), pb=map.latLngToLayerPoint([pts[k].lat,pts[k].lng]);
-    let spots=[];
-    if(at && ptKm[k]>ptKm[k-1]){ const a=ptKm[k-1], b=ptKm[k], n=Math.max(1,Math.floor((b-a)/stepKm)); for(let j=1;j<=n;j++) spots.push(at(a+(b-a)*j/(n+1))); }
-    else spots=[legMid(k)].filter(Boolean);
-    spots.forEach(m=>{
-      if(!vb.contains(m) || count>=150) return;
-      const pm=map.latLngToLayerPoint(m); if(pm.distanceTo(pa)<28 || pm.distanceTo(pb)<28) return;   // not on top of the points
-      count++;
-      const h=L.marker(m,{draggable:true,zIndexOffset:200,title:'Przeciągnij albo stuknij, żeby dodać punkt',icon:L.divIcon({className:'',html:'<div class="mid">+</div>',iconSize:[22,22],iconAnchor:[11,11]})});
-      h.on('click',()=>{ commit(); pts.splice(k,0,{lat:m.lat,lng:m.lng,snap:pts[k].snap!==false}); if(pts[k+1]) delete pts[k+1].track; recompute(); msg('Dodano punkt pośredni – przeciągnij go albo stuknij i wybierz „Przesuń”.'); });
-      h.on('dragend',e=>{ const ll=e.target.getLatLng(); commit(); pts.splice(k,0,{lat:ll.lat,lng:ll.lng,snap:pts[k].snap!==false}); if(pts[k+1]) delete pts[k+1].track; recompute(); nameLater(pts[k]); });
-      midLayer.addLayer(h);
-    });
-  }
-}
+function drawMidHandles(){ midLayer.clearLayers(); }   // replaced by dragging the route itself (see below)
 map.on('zoomend moveend',drawMidHandles);
 
 // short tap = info about the place, long press = add to the route (on the route itself: insert)
@@ -651,6 +623,40 @@ let lpTimer=null, lpStart=null, lpFired=0; const lpPtrs=new Set();
 }
 let toastT=0;
 function toast(t){ const el=$('toast'); el.textContent=t; el.classList.add('on'); clearTimeout(toastT); toastT=setTimeout(()=>el.classList.remove('on'),1100); }
+// ---------- drag the route to add a point (rubber band) ----------
+{
+  const mc=map.getContainer(); let rd=null;
+  const band=L.polyline([],{color:'#e8590c',weight:3,dashArray:'6 6',opacity:.9,interactive:false});
+  const dot=L.marker([0,0],{interactive:false,zIndexOffset:950,icon:L.divIcon({className:'',html:'<div class="wp mv" style="width:18px;height:18px"></div>',iconSize:[18,18],iconAnchor:[9,9]})});
+  mc.addEventListener('pointerdown',e=>{
+    if(rd || pts.length<2 || moveIdx!==null || addMode || e.button>0) return;
+    if(e.target.closest('.leaflet-control,.leaflet-popup,.leaflet-marker-icon')) return;
+    const ll=map.mouseEventToLatLng(e); if(!nearRoute(ll,20)) return;
+    // grab the route: stop the map from panning, find the leg we are on
+    const ri=routeIndex(), at=nearestOnRoute(ri,ll.lat,ll.lng).km;
+    let k=pts.length-1; for(let i=1;i<pts.length;i++){ if((ptKm[i]??nearestOnRoute(ri,pts[i].lat,pts[i].lng).km)>=at){ k=i; break; } }
+    rd={id:e.pointerId,k,x:e.clientX,y:e.clientY,moved:false,ll};
+    if(map.dragging) map.dragging.disable();
+  },true);
+  mc.addEventListener('pointermove',e=>{
+    if(!rd || e.pointerId!==rd.id) return;
+    if(lpPtrs && lpPtrs.size>1){ end(false); return; }
+    if(!rd.moved && Math.hypot(e.clientX-rd.x,e.clientY-rd.y)<8) return;
+    if(!rd.moved){ rd.moved=true; clearTimeout(lpTimer); lpStart=null; map.closePopup(); band.addTo(map); dot.addTo(map); }
+    rd.ll=map.mouseEventToLatLng(e);
+    const a=pts[rd.k-1], b=pts[rd.k];
+    band.setLatLngs([[a.lat,a.lng],rd.ll,[b.lat,b.lng]]); dot.setLatLng(rd.ll);
+  },true);
+  function end(insert){
+    if(!rd) return; const r=rd; rd=null;
+    if(map.dragging) map.dragging.enable();
+    if(r.moved){ map.removeLayer(band); map.removeLayer(dot); lpFired=Date.now();   // swallow the click that follows
+      if(insert){ commit(); const p={lat:r.ll.lat,lng:r.ll.lng,snap:pts[r.k].snap!==false}; if(pts[r.k]) delete pts[r.k].track; pts.splice(r.k,0,p); recompute(); nameLater(p); toast('📍 Dodano punkt'); } }
+  }
+  mc.addEventListener('pointerup',e=>{ if(rd && e.pointerId===rd.id) end(true); },true);
+  mc.addEventListener('pointercancel',e=>{ if(rd && e.pointerId===rd.id) end(false); },true);
+}
+
 let infoReq=0;
 function showInfo(ll, onRoute){
   const my=++infoReq, d=document.createElement('div'); d.className='pop';
