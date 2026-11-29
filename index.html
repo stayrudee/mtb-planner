@@ -661,7 +661,7 @@ function render(){
 function mapyRouteUrl(){
   const f=p=>`${p.lng.toFixed(6)},${p.lat.toFixed(6)}`, mid=pts.slice(1,-1);
   let w=mid; if(mid.length>15){ w=[]; for(let i=0;i<15;i++) w.push(mid[Math.round(i*(mid.length-1)/14)]); }
-  const q=new URLSearchParams({start:f(pts[0]),end:f(pts[pts.length-1]),routeType:$('rtype').value,navigate:'true'}); if(w.length) q.set('waypoints',w.map(f).join(';'));
+  const q=new URLSearchParams({start:f(pts[0]),end:f(pts[pts.length-1]),routeType:$('rtype').value}); if(w.length) q.set('waypoints',w.map(f).join(';'));
   return 'https://mapy.com/fnc/v1/route?'+q;
 }
 
@@ -1622,7 +1622,7 @@ const TR = L.Control.extend({options:{position:'topright'},onAdd(){
       <button data-v="bike_road" title="Gravel – drogi i szlaki rowerowe">🚴<span>Gravel</span></button><button data-v="bike_mountain" title="MTB – leśne drogi i ścieżki">🚵<span>MTB</span></button><button data-v="foot_hiking" title="Hardcore – jak trasy piesze">🤘🚵<span>Hardcore</span></button></div>
     <div class="sum" id="tbSum" hidden></div>
     <button class="gpxb" id="tbGpx" title="Eksport GPX">⤓ GPX</button>
-    <a class="gpxb mapyb" id="tbMapy" target="_blank" rel="noopener" title="Otwórz trasę w aplikacji Mapy.com (nawigacja)">🧭 Mapy.com</a>`;
+    <a class="gpxb mapyb" id="tbMapy" target="_blank" rel="noopener" title="Otwórz trasę w planerze Mapy.com">🧭 Mapy.com</a>`;
   L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d);
   return d; }});
 new TB().addTo(map); new LayerCtl().addTo(map); new TR().addTo(map);
