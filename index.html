@@ -134,7 +134,7 @@ h2 span{font-weight:400}
   <h2>Steep sections (wypych)</h2>
   <div class="grid2">
     <div><label>🚶 Push uphill above %</label><input type="text" inputmode="numeric" id="stPush" value="25"></div>
-    <div><label>⚠️ Steep descent above %</label><input type="text" inputmode="numeric" id="stDown" value="35"></div>
+    <div><label>⚠️ Uwaga piec (zjazd) above %</label><input type="text" inputmode="numeric" id="stDown" value="35"></div>
   </div>
   <p class="note">Measured over 60 m from the Mapy.com terrain model. On the Kenevo most riders push above ~25%; lower it if you push earlier.</p>
   <h2>Waypoints <span id="wpCount"></span></h2>
@@ -520,7 +520,7 @@ function findSteep(){
 function steepText(x){
   return x.kind==='push'
     ? `Uwaga: wypych · ${Math.round(x.len)} m, śr. ${Math.round(x.avg*100)}%, max ${Math.round(x.max*100)}%, +${Math.round(x.dh)} m`
-    : `Uwaga: stromy zjazd · ${Math.round(x.len)} m, śr. ${Math.round(x.avg*100)}%, max ${Math.round(x.max*100)}%`;
+    : `Uwaga piec · ${Math.round(x.len)} m, śr. ${Math.round(x.avg*100)}%, max ${Math.round(x.max*100)}%`;
 }
 function drawSteep(){
   steepLayer.clearLayers();
@@ -531,12 +531,12 @@ function drawSteep(){
     steepLayer.addLayer(L.polyline(x.ll,{interactive:false,color:col,weight:11,opacity:.45,lineCap:'butt'}));
     const mid=x.ll[Math.floor(x.ll.length/2)];
     steepLayer.addLayer(L.marker(mid,{zIndexOffset:400,icon:L.divIcon({className:'',html:`<div class="stp ${x.kind}">${x.kind==='push'?'🚶':'⚠️'}</div>`,iconSize:[26,26],iconAnchor:[13,13]})})
-      .bindPopup(`<div class="pop"><b>${x.kind==='push'?'🚶 Wypych':'⚠️ Stromy zjazd'}</b><div>${esc(steepText(x))}</div><div class="k">km ${x.from.toFixed(2)}–${x.to.toFixed(2)}</div></div>`));
+      .bindPopup(`<div class="pop"><b>${x.kind==='push'?'🚶 Wypych':'⚠️ Uwaga piec'}</b><div>${esc(steepText(x))}</div><div class="k">km ${x.from.toFixed(2)}–${x.to.toFixed(2)}</div></div>`));
   });
   const nPush=steep.filter(x=>x.kind==='push'), pushM=nPush.reduce((a,x)=>a+x.len,0);
   box.innerHTML = (nPush.length?`<div class="note"><b>Wypych łącznie: ${Math.round(pushM)} m</b> w ${nPush.length===1?'1 miejscu':nPush.length+' miejscach'}</div>`:'') +
     steep.map((x,i)=>`<div class="wpr" data-i="${i}"><div class="n ${x.kind==='push'?'e':'d'}">${x.kind==='push'?'🚶':'⚠'}</div>
-      <div class="t" data-a="go">km ${x.from.toFixed(1)}: ${x.kind==='push'?'wypych':'stromy zjazd'}<small>${Math.round(x.len)} m · śr. ${Math.round(x.avg*100)}% · max ${Math.round(x.max*100)}%</small></div><div class="b"></div></div>`).join('');
+      <div class="t" data-a="go">km ${x.from.toFixed(1)}: ${x.kind==='push'?'wypych':'uwaga piec'}<small>${Math.round(x.len)} m · śr. ${Math.round(x.avg*100)}% · max ${Math.round(x.max*100)}%</small></div><div class="b"></div></div>`).join('');
 }
 $('steepList').addEventListener('click',e=>{ const row=e.target.closest('.wpr'); if(!row) return; const x=steep[+row.dataset.i]; if(x) map.fitBounds(L.latLngBounds(x.ll),{padding:[60,60],maxZoom:17}); });
 
