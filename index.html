@@ -654,7 +654,11 @@ function appendPoint(ll){
 let lastPopupClose=0, popupOpen=false;
 map.on('popupopen',()=>{ popupOpen=true; });
 map.on('popupclose',()=>{ popupOpen=false; lastPopupClose=Date.now(); });
-const closedByThisTap = () => { if(popupOpen){ map.closePopup(); return true; } return Date.now()-lastPopupClose<350; };
+// any open menu (layers panel, point menu, info bubble) at the moment the finger went down → this tap only closes it
+let menuOpenAtDown=false;
+map.getContainer().addEventListener('pointerdown',e=>{ if(e.target.closest('.leaflet-control,.leaflet-popup')) return; const lp=document.getElementById('lyrPanel'); menuOpenAtDown = popupOpen || (lp && !lp.hidden); },true);
+function closeMenus(){ const lp=document.getElementById('lyrPanel'); if(lp) lp.hidden=true; map.closePopup(); }
+const closedByThisTap = () => { const was=menuOpenAtDown; menuOpenAtDown=false; if(was||popupOpen){ closeMenus(); return true; } return Date.now()-lastPopupClose<350; };
 function onMapClick(e){
   if(Date.now()-lpFired<900) return;          // the click that ends a long press
   if(moveIdx===null && !addMode && closedByThisTap()) return;
