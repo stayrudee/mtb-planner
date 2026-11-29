@@ -59,13 +59,12 @@ button.on{background:var(--acc2);border-color:var(--acc2);color:#fff}
 .stats b{display:block;font-size:18px}.stats span{font-size:12px;color:var(--mut)}
 #mapCol{display:flex;flex-direction:column;min-width:0;min-height:0;height:100%}
 #mapCol #map{flex:1;min-height:0;height:auto}
-#profDock{border-top:1px solid var(--line);background:var(--card);padding:4px 10px 4px;position:relative;z-index:2}
-#profDock .profw{border:0;margin:0;padding:0;background:transparent}
 .pshead{display:flex;align-items:center;gap:8px}.pshead .pstats{flex:1}
 #profFold{min-height:30px;padding:2px 10px;border:1px solid var(--line)}
-#profDock.fold .pbox,#profDock.fold .hint{display:none}
-@media(min-width:620px){#profDock .pstats{grid-template-columns:repeat(4,auto);justify-content:start;gap:2px 22px}}
-#prof{width:100%;height:170px;display:block;touch-action:none;user-select:none;-webkit-user-select:none}
+#profW.fold .pbox,#profW.fold .hint{display:none}
+#profW{margin-top:0;margin-bottom:6px}
+
+#prof{width:100%;height:160px;display:block;touch-action:none;user-select:none;-webkit-user-select:none}
 .profw{padding:8px 6px 6px}
 .pbox{position:relative}
 .pstats{display:grid;grid-template-columns:1fr 1fr;gap:2px 10px;padding:2px 6px 6px;font-size:15px}
@@ -218,6 +217,12 @@ body:not(.acoustic) .acOnly{display:none!important}
 <aside id="panel">
   <button id="toggle">▾</button>
   <div class="phead"><h1 id="appTitle" title="Strona startowa">Wyrypa</h1></div>
+  <div class="card2 profw" id="profW" hidden>
+    <div class="hint" id="profHint" hidden><b>Korzystanie z wykresu</b><button id="profHintX" aria-label="Zamknij">✕</button>
+      <span>Przytrzymaj palec na wykresie profilu, żeby zobaczyć dane punktu i jego miejsce na mapie. Rozsuń dwa palce (albo kręć kółkiem myszy), żeby powiększyć wykres.</span></div>
+    <div class="pshead"><div class="pstats" id="profStats"></div><button id="profFold" title="Zwiń / rozwiń profil">▾</button></div>
+    <div class="pbox"><svg id="prof"></svg><div id="profTip" hidden></div><button id="profReset" hidden title="Pokaż całość">⤢ Całość</button></div>
+  </div>
 
   <div class="stats">
     <div><b id="sDist">0</b><span>km</span></div>
@@ -400,14 +405,7 @@ body:not(.acoustic) .acOnly{display:none!important}
 </aside>
 <div id="mapCol">
 <div id="map"></div>
-<div id="profDock" hidden>
-  <div class="card2 profw" id="profW">
-    <div class="hint" id="profHint" hidden><b>Korzystanie z wykresu</b><button id="profHintX" aria-label="Zamknij">✕</button>
-      <span>Przytrzymaj palec na wykresie profilu, żeby zobaczyć dane punktu i jego miejsce na mapie. Rozsuń dwa palce (albo kręć kółkiem myszy), żeby powiększyć wykres.</span></div>
-    <div class="pshead"><div class="pstats" id="profStats"></div><button id="profFold" title="Zwiń / rozwiń profil">▾</button></div>
-    <div class="pbox"><svg id="prof"></svg><div id="profTip" hidden></div><button id="profReset" hidden title="Pokaż całość">⤢ Całość</button></div>
-  </div>
-</div>
+
 </div>
 <div id="toast" role="status" aria-live="polite"></div>
 </div>
@@ -744,7 +742,7 @@ function render(){
   drawSteep();
   updBattery();
   const ef=updEffort(); window.__eff=ef;
-  $('profDock').hidden = pts.length<2;
+  $('profW').hidden = pts.length<2;
   drawProfile();
   if(typeof syncTb==='function') syncTb();
   LS.set('pts',pts);
@@ -1141,8 +1139,8 @@ function drawProfile(){
   sv.addEventListener('dblclick',()=>{ profZoom=null; drawProfile(); });
   $('profReset').onclick=()=>{ profZoom=null; drawProfile(); };
   if(!LS.get('profHintSeen',false)) $('profHint').hidden=false;
-  $('profFold').onclick=()=>{ const f=$('profDock').classList.toggle('fold'); $('profFold').textContent=f?'▴':'▾'; LS.set('profFold',f); };
-  if(LS.get('profFold',false)){ $('profDock').classList.add('fold'); $('profFold').textContent='▴'; }
+  $('profFold').onclick=()=>{ const f=$('profW').classList.toggle('fold'); $('profFold').textContent=f?'▴':'▾'; LS.set('profFold',f); };
+  if(LS.get('profFold',false)){ $('profW').classList.add('fold'); $('profFold').textContent='▴'; }
   let pw0=0; new ResizeObserver(()=>{ const w=sv.clientWidth; if(w && w!==pw0){ pw0=w; drawProfile(); } }).observe(sv);
   $('profHintX').onclick=()=>{ $('profHint').hidden=true; LS.set('profHintSeen',true); };
 }
