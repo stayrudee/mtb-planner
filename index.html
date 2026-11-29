@@ -70,6 +70,8 @@ h2 span{font-weight:400}
 .seg button{border:0;border-radius:0;min-height:0;height:40px;padding:0 10px;font-size:17px;background:var(--bg);color:var(--ink);display:flex;align-items:center;gap:4px}
 .seg button span{font-size:12px;font-weight:600}
 .sum{background:var(--bg);color:var(--ink);border-radius:10px;box-shadow:0 1px 6px #0004;padding:6px 10px;font-size:13px;max-width:260px;text-align:right}
+.mapyb{background:#fff;color:#212529;text-decoration:none;display:flex;align-items:center;padding:0 10px}
+.lyrlink{display:block;margin-top:10px;font-size:13px;color:#d9480f}
 .gpxb{border:0;border-radius:10px;box-shadow:0 1px 6px #0004;min-height:34px;font-size:13px;font-weight:600;background:var(--acc);color:#fff}
 .me{width:18px;height:18px;border-radius:50%;background:#228be6;border:3px solid #fff;box-shadow:0 0 0 6px #228be633}
 @media(max-width:760px){.seg button span{display:none}.sum{max-width:180px;font-size:12px}}
@@ -163,7 +165,7 @@ h2 span{font-weight:400}
     <option value="bike_mountain" selected>🚵 MTB – leśne drogi i ścieżki</option>
     <option value="foot_hiking">🤘🚵 Hardcore – jak trasy piesze, po szlakach turystycznych</option>
   </select>
-  <p class="note">Mapy.com has no gravel profile, so Gravel uses its bike routing. Any single leg can use a different level: tap the point at its end → “Ten odcinek”.</p>
+  <p class="note">Mapy.com has no gravel profile, so <b>Gravel</b> = Mapy's road-bike routing (prefers bike paths and quiet roads). <b>Hardcore</b> = Mapy's hiking profile: it can lead onto trails closed to bikes – check signs on the spot. Any single leg can use a different level: tap the point at its end → “Ten odcinek”.</p>
   <label class="chk"><input type="checkbox" id="snap" checked> Snap to trails (off = straight line for next points)</label>
   <div class="row">
     <button id="undo" title="Ctrl+Z">↶ Undo</button>
@@ -213,22 +215,21 @@ h2 span{font-weight:400}
   </select>
 
   <h2>Strava heatmap</h2>
-  <label class="chk"><input type="checkbox" id="stOn" checked> Show heatmap</label>
+  <label class="chk"><input type="checkbox" id="stOn"> Show heatmap</label>
   <div class="row" style="flex-wrap:nowrap">
     <select id="stAct">
-      <option value="ride">🚲 All bikes</option><option value="sport_MountainBikeRide">🚵 MTB</option><option value="sport_EMountainBikeRide">⚡🚵 eMTB</option>
+      <option value="sport_MountainBikeRide">🚵 MTB</option><option value="ride">🚲 All bikes</option><option value="sport_EMountainBikeRide">⚡🚵 eMTB (experimental)</option>
       <option value="sport_EBikeRide">⚡🚲 eBike</option><option value="sport_GravelRide">🚴 Gravel</option><option value="sport_Ride">🚴 Road</option>
       <option value="all">All sports</option><option value="run">Foot</option><option value="winter">Winter</option></select>
     <select id="stCol"><option value="hot">Hot</option><option value="blue">Blue</option><option value="bluered">Blue-red</option><option value="purple">Purple</option><option value="gray">Gray</option></select>
   </div>
   <label>Source</label>
   <select id="stSrc">
-    <option value="proxy">Proxy nakarte.me (works on iPad, no login)</option>
-    <option value="auth">Logged-in (high zoom, needs strava.com cookies)</option>
-    <option value="pub">Public (low zoom only)</option>
-    <option value="custom">Custom URL template</option>
+    <option value="custom">Your own proxy URL (stored only on this device)</option>
+    <option value="auth">Strava login cookies (desktop Chrome only, no guarantee)</option>
   </select>
-  <input type="text" id="stUrl" placeholder="https://…/{z}/{x}/{y}.png" hidden>
+  <input type="text" id="stUrl" placeholder="https://your-proxy…/{sport}/{color}/{z}/{x}/{y}.png" hidden>
+  <p class="note">⚠️ Strava allows its heatmap only inside Strava (and for tracing into OpenStreetMap). Showing it here – via cookies or your own proxy – is against Strava's terms and at your own risk. Safe option: <a id="lStrava2" target="_blank" rel="noopener">open this view in the Strava heatmap</a>. iPad Safari never sends Strava cookies to other sites, so on iPad only an own proxy works. In the URL you can use {sport} and {color}.</p>
   <label>Opacity</label><input type="range" id="stOp" min="0" max="1" step="0.05" value="0.7">
 
   <h2>My GPX tracks (overlay)</h2>
@@ -237,9 +238,9 @@ h2 span{font-weight:400}
   <p class="note">Reference layer, not your route: e.g. trails downloaded from trailforks.com (trail page → Download GPX), Garmin courses, friends' rides. Stored only on this device. Tap a track to add it to your route.</p>
   <div id="ovList" class="wplist"></div>
 
-  <h2>Strava segments</h2>
+  <h2>Strava segments <span style="font-size:11px;color:#fc4c02;font-weight:700">Powered by Strava</span></h2>
   <label class="chk"><input type="checkbox" id="stvOn" checked> Show segments</label>
-  <div class="row"><button id="stvConn">Connect Strava</button><button id="stvLoad" class="pri">Load segments in view</button></div>
+  <div class="row"><button id="stvConn">Connect Strava</button><button id="stvLoad" class="pri">⭐ Load my starred segments</button></div>
   <div id="stvInfo" class="note"></div>
   <details><summary>Setup (one time, 3 min)</summary>
     <ol class="note" style="padding-left:18px">
@@ -249,7 +250,7 @@ h2 span{font-weight:400}
     </ol>
     <div class="grid2"><div><label>Client ID</label><input type="text" id="stvId" inputmode="numeric"></div><div><label>Client Secret</label><input type="password" id="stvSec"></div></div>
     <label>…or paste an access token (from the same page, valid 6 h)</label><input type="password" id="stvTok">
-    <p class="note">Stored only in this browser. Strava's API returns at most 10 segments per area, so the view is split into 9 parts (9 requests). It cannot filter e-bike segments; for e-bike use the eMTB / eBike heatmap above.</p>
+    <p class="note">Since Sept 2026 Strava lets hobby apps read only <b>your own starred segments</b> (the “explore” search is reserved for big partners). Star segments on strava.com or in the Strava app, then tap “Load my starred segments”. Data stays only in this browser for max. 7 days (Strava rules). Strava has no e-bike segment filter. Note: since June 2026 Strava requires a paid subscription for API developers.</p>
   </details>
 
   <h2>Trails</h2>
@@ -258,12 +259,7 @@ h2 span{font-weight:400}
   <div id="trInfo" class="note" style="margin-left:26px"></div>
   <p class="note" style="margin-left:26px">Names show at zoom 14+. Grades from OSM mtb:scale (S0–S4+) or IMBA trail-centre colours.</p>
   <label class="chk"><input type="checkbox" id="wmOn"> Signed MTB routes (Waymarked Trails)</label>
-  <label class="chk"><input type="checkbox" id="tfOn"> Trailforks heat lines (unofficial, may not load)</label>
-  <details><summary>Use a different Trailforks tile URL</summary>
-    <input type="text" id="tfUrl" placeholder="https://…/{z}/{x}/{y}.png">
-    <p class="note">Trailforks has no official tile overlay; paste any {z}/{x}/{y} template you have.</p>
-  </details>
-  <label>Opacity</label><input type="range" id="tfOp" min="0" max="1" step="0.05" value="0.8">
+  <p class="note">Trailforks: their data may only be used through their (rarely granted) API, so there is no Trailforks layer here. Use “Open this view in → Trailforks”, or download a trail's GPX on trailforks.com and add it under <b>My GPX tracks</b>.</p>
 
   <h2>Open this view in</h2>
   <div class="links"><a id="lMapy" target="_blank" rel="noopener">Mapy.com</a><a id="lStrava" target="_blank" rel="noopener">Strava heatmap</a><a id="lTf" target="_blank" rel="noopener">Trailforks</a></div>
@@ -294,11 +290,11 @@ let elev = null; // {d:[], h:[]}
 let reqId = 0;
 
 $('key').value = key;
-['rtype','base','stAct','stCol','stSrc','stUrl','tfUrl'].forEach(id => { const v = LS.get(id,null); if(v!==null) $(id).value = v; });
-if(LS.get('stSrc',null)===null && /iPad|iPhone|Macintosh/.test(navigator.userAgent) && 'ontouchend' in document) $('stSrc').value='proxy';
-if(!$('stAct').value) $('stAct').value='ride';
-['stOn','tfOn'].forEach(id => { const v = LS.get(id,null); if(v!==null) $(id).checked = v; });
-['stOp','tfOp'].forEach(id => { const v = LS.get(id,null); if(v!==null) $(id).value = v; });
+['rtype','base','stAct','stCol','stSrc','stUrl'].forEach(id => { const v = LS.get(id,null); if(v!==null) $(id).value = v; });
+if(!['custom','auth'].includes($('stSrc').value)) $('stSrc').value='custom';   // old 'proxy'/'pub' settings
+if(!$('stAct').value) $('stAct').value='sport_MountainBikeRide';
+['stOn'].forEach(id => { const v = LS.get(id,null); if(v!==null) $(id).checked = v; });
+['stOp'].forEach(id => { const v = LS.get(id,null); if(v!==null) $(id).value = v; });
 
 // ---------- map ----------
 const view = LS.get('view',{c:[50.06,19.94],z:12}); // default: Kraków
@@ -333,34 +329,29 @@ function setBase(){
 
 function stravaUrl(){
   const a=$('stAct').value, c=$('stCol').value, src=$('stSrc').value;
-  if(src==='custom') return {u:$('stUrl').value.trim(), mz:15};
-  if(src==='proxy') return {u:`https://proxy.nakarte.me/https/content-a.strava.com/identified/globalheat/${a}/${c}/{z}/{x}/{y}.png?px=512`, mz:15};
-  if(src==='pub') return {u:`https://heatmap-external-{s}.strava.com/tiles/${a}/${c}/{z}/{x}/{y}.png?v=19`, mz:11, s:'abc'};
+  if(src==='custom') return {u:$('stUrl').value.trim().replace(/\{sport\}|\{activity\}/g,a).replace(/\{color\}/g,c), mz:15};
   return {u:`https://content-a.strava.com/identified/globalheat/${a}/${c}/{z}/{x}/{y}.png?v=19`, mz:15};
 }
 function setStrava(){
   if(stLayer){ map.removeLayer(stLayer); stLayer=null; }
   $('stUrl').hidden = $('stSrc').value!=='custom';
   if(!$('stOn').checked) return;
+  if($('stSrc').value==='custom' && !$('stUrl').value.trim()){ $('stUrl').hidden=false; return; }
   const o = stravaUrl(); if(!o.u) return;
   stLayer = L.tileLayer(o.u,{maxNativeZoom:o.mz,maxZoom:19,opacity:+$('stOp').value,subdomains:o.s||'abc',zIndex:5,
     attribution:'Heatmap &copy; <a href="https://www.strava.com/maps/global-heatmap" target="_blank">Strava</a>'}).addTo(map);
-  let fails=0; stLayer.on('tileerror',()=>{ if(++fails===6) msg(/iPad|iPhone|Macintosh/.test(navigator.userAgent)&&'ontouchend' in document
-    ? 'Strava heatmap is blocked: switch Source to "Proxy nakarte.me". (Safari does not send your Strava login to other sites.) Try Settings → Apps → Safari → turn off "Prevent Cross-Site Tracking", log in at strava.com/maps/global-heatmap, then reload. Use "Open this view in → Strava heatmap" as a fallback.'
-    : 'Strava tiles are not loading. Log in at strava.com/maps/global-heatmap in this browser and reload, or switch the source to Public.',true); });
-}
-function setTf(){
-  if(tfLayer){ map.removeLayer(tfLayer); tfLayer=null; }
-  if(!$('tfOn').checked) return;
-  const u = $('tfUrl').value.trim() || 'https://gis.pinkbike.org/tiles/heatlines/{z}/{x}/{y}.png';
-  tfLayer = L.tileLayer(u,{maxNativeZoom:18,maxZoom:19,opacity:+$('tfOp').value,zIndex:6,
-    attribution:'&copy; <a href="https://www.trailforks.com" target="_blank">Trailforks</a>'}).addTo(map);
+  let fails=0, ok=0; stLayer.on('tileload',()=>ok++);
+  stLayer.on('tileerror',()=>{ if(++fails!==6 || ok) return;
+    if($('stAct').value==='sport_EMountainBikeRide'){ $('stAct').value='sport_MountainBikeRide'; LS.set('stAct','sport_MountainBikeRide'); msg('Heatmapa eMTB nie istnieje dla tego źródła – przełączam na MTB.',true); setStrava(); return; }
+    map.removeLayer(stLayer); stLayer=null;
+    msg($('stSrc').value==='auth' ? 'Heatmapa Stravy się nie ładuje: ta przeglądarka nie wysyła ciasteczek Stravy (na iPadzie nigdy). Użyj linku „otwórz w heatmapie Stravy” albo własnego proxy.' : 'Heatmapa Stravy się nie ładuje z podanego adresu proxy. Warstwa wyłączona.',true); });
 }
 
 function updLinks(){
   const c = map.getCenter(), z = map.getZoom(), lat=c.lat.toFixed(5), lng=c.lng.toFixed(5);
   $('lMapy').href = `https://mapy.com/fnc/v1/showmap?mapset=outdoor&center=${lng},${lat}&zoom=${z}`;
-  $('lStrava').href = `https://www.strava.com/maps/global-heatmap?style=dark&sport=MountainBikeRide&gColor=hot&gOpacity=100#${z}/${lat}/${lng}`;
+  const sp=($('stAct').value||'').replace(/^sport_/,''), spQ=/^[A-Z]/.test(sp)?sp:'MountainBikeRide';
+  $('lStrava').href = $('lStrava2').href = `https://www.strava.com/maps/global-heatmap?style=dark&sport=${spQ}&gColor=hot&gOpacity=100#${z}/${lat}/${lng}`;
   $('lTf').href = `https://www.trailforks.com/map/?ping=${lat},${lng}&z=${z}`;
   LS.set('view',{c:[c.lat,c.lng],z});
 }
@@ -368,7 +359,7 @@ map.on('moveend',updLinks);
 
 // ---------- route drawing ----------
 const routeLine = L.polyline([], {color:'#e8590c',weight:6,opacity:.95,bubblingMouseEvents:false}).addTo(map);
-routeLine.on('click',e=>{ if(Date.now()-lpFired<900) return; if(moveIdx!==null){ finishMove(e.latlng); return; } if(addMode){ spotForm(e.latlng); return; } showInfo(e.latlng,true); });
+routeLine.on('click',e=>{ if(Date.now()-lpFired<900) return; if(moveIdx===null && !addMode && closedByThisTap()) return; if(moveIdx!==null){ finishMove(e.latlng); return; } if(addMode){ spotForm(e.latlng); return; } showInfo(e.latlng,true); });
 const markers = L.layerGroup().addTo(map);
 
 function drawMarkers(){
@@ -437,8 +428,14 @@ function appendPoint(ll){
   const p={lat:ll.lat,lng:ll.lng,snap:$('snap').checked};
   pts.push(p); recompute(); nameLater(p);
 }
+// a tap outside an open bubble only closes it (Leaflet closes the popup just before our click handler runs)
+let lastPopupClose=0, popupOpen=false;
+map.on('popupopen',()=>{ popupOpen=true; });
+map.on('popupclose',()=>{ popupOpen=false; lastPopupClose=Date.now(); });
+const closedByThisTap = () => { if(popupOpen){ map.closePopup(); return true; } return Date.now()-lastPopupClose<350; };
 function onMapClick(e){
   if(Date.now()-lpFired<900) return;          // the click that ends a long press
+  if(moveIdx===null && !addMode && closedByThisTap()) return;
   if(moveIdx!==null){ finishMove(e.latlng); return; }
   if(addMode){ spotForm(e.latlng); return; }
   showInfo(e.latlng,false);
@@ -579,6 +576,14 @@ function render(){
   drawProfile();
   if(typeof syncTb==='function') syncTb();
   LS.set('pts',pts);
+}
+
+// route handed to the Mapy.com app (max 15 waypoints; keyless URL)
+function mapyRouteUrl(){
+  const f=p=>`${p.lng.toFixed(6)},${p.lat.toFixed(6)}`, mid=pts.slice(1,-1);
+  let w=mid; if(mid.length>15){ w=[]; for(let i=0;i<15;i++) w.push(mid[Math.round(i*(mid.length-1)/14)]); }
+  const q=new URLSearchParams({start:f(pts[0]),end:f(pts[pts.length-1]),routeType:$('rtype').value,navigate:'true'}); if(w.length) q.set('waypoints',w.map(f).join(';'));
+  return 'https://mapy.com/fnc/v1/route?'+q;
 }
 
 // ---------- planning levels ----------
@@ -978,16 +983,26 @@ function chargeStops(){
 }
 
 // ---------- Overpass (OpenStreetMap) ----------
-const OVERPASS = ['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter','https://maps.mail.ru/osm/tools/overpass/api/interpreter'];
+const OVERPASS = ['https://overpass-api.de/api/interpreter','https://overpass.private.coffee/api/interpreter','https://maps.mail.ru/osm/tools/overpass/api/interpreter'];
+const opCool = {}, opMem = new Map(), OP_TTL = 24*3600*1000;
 async function overpass(q){
+  // cache (memory + IndexedDB, 24 h) so panning back and forth does not hit the public servers again
+  if(opMem.has(q)) return opMem.get(q);
+  const key='op:'+q.length+':'+[...q].reduce((h,c)=>(h*31+c.charCodeAt(0))|0,0);
+  const hit=await idb.get(key); if(hit && Date.now()-hit.t<OP_TTL && hit.q===q){ opMem.set(q,hit.e); return hit.e; }
   let last;
   for(const u of OVERPASS){
+    if(opCool[u]>Date.now()) continue;          // server asked us to back off (429/504): skip it for 30 s
     try{ const r = await fetch(u,{method:'POST',body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'}});
-      if(r.ok) return (await r.json()).elements||[]; last=new Error('HTTP '+r.status); }catch(e){ last=e; }
+      if(r.ok){ const e=(await r.json()).elements||[]; opMem.set(q,e); idb.put(key,{t:Date.now(),q,e}); return e; }
+      if(r.status===429||r.status===504) opCool[u]=Date.now()+30000;
+      last=new Error('HTTP '+r.status); }catch(e){ last=e; }
   }
   throw last||new Error('Overpass unavailable');
 }
-const bboxStr = b => `${b.getSouth().toFixed(4)},${b.getWest().toFixed(4)},${b.getNorth().toFixed(4)},${b.getEast().toFixed(4)}`;
+// snap bboxes outward to a 0.02° grid so repeated views give identical (cacheable) queries
+const G=0.02, snapB = b => L.latLngBounds([Math.floor(b.getSouth()/G)*G, Math.floor(b.getWest()/G)*G],[Math.ceil(b.getNorth()/G)*G, Math.ceil(b.getEast()/G)*G]);
+const bboxStr = b0 => { const b=snapB(b0); return `${b.getSouth().toFixed(2)},${b.getWest().toFixed(2)},${b.getNorth().toFixed(2)},${b.getEast().toFixed(2)}`; };
 
 // ---------- charging spots ----------
 const REPO = 'stayrudee/mtb-planner';
@@ -1023,7 +1038,7 @@ LS.get('mySpots',[]).forEach(addSpot);
 async function loadOsmSpots(bounds){
   if(loadedSpotBounds.some(b=>b.contains(bounds))) return;
   const bb=bboxStr(bounds);
-  const q=`[out:json][timeout:25];(nwr["tourism"="alpine_hut"](${bb});nwr["amenity"="charging_station"]["bicycle"="yes"](${bb});nwr["amenity"="charging_station"]["socket:schuko"](${bb}););out center tags 500;`;
+  const q=`[out:json][timeout:25];(nwr["tourism"="alpine_hut"](${bb});nwr["amenity"="charging_station"]["bicycle"="yes"](${bb});nwr["amenity"="charging_station"]["socket:schuko"](${bb}););out center tags 500;`.replace('[timeout:25]','[timeout:25][maxsize:33554432]');
   const els = await overpass(q);
   els.forEach(e=>{ const t=e.tags||{}, lat=e.lat??e.center?.lat, lng=e.lon??e.center?.lon;
     addSpot({id:'osm'+e.type+e.id, lat, lng, name:t.name||t['name:pl']||(t.tourism==='alpine_hut'?'Mountain hut':'Charging station'),
@@ -1269,8 +1284,18 @@ function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;',
 $('gpx').onclick = ()=>{
   const cs = allCoords(); if(cs.length<2){ msg('Nothing to export yet.',true); return; }
   const name = 'MTB route '+new Date().toISOString().slice(0,10);
-  const body = cs.map(c=>`<trkpt lat="${c[0].toFixed(6)}" lon="${c[1].toFixed(6)}"/>`).join('\n');
-  const gpx = `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="MTB Route Planner" xmlns="http://www.topografix.com/GPX/1/1">\n<metadata><name>${esc(name)}</name></metadata>\n<trk><name>${esc(name)}</name><trkseg>\n${body}\n</trkseg></trk>\n</gpx>`;
+  const withEle = elev && elev.ll; // elevation per track point helps Garmin's ClimbPro
+  const eleAt = i => { if(!withEle) return ''; const km=cum[i]/1000; let k=elev.d.findIndex(x=>x>=km); if(k<0) k=elev.d.length-1; return `<ele>${elev.h[k].toFixed(1)}</ele>`; };
+  const cum=[0]; for(let i=1;i<cs.length;i++) cum.push(cum[i-1]+map.distance(cs[i-1],cs[i]));
+  const body = cs.map((c,i)=>`<trkpt lat="${c[0].toFixed(6)}" lon="${c[1].toFixed(6)}">${eleAt(i)}</trkpt>`).join('\n');
+  // waypoints snapped exactly onto the track: Garmin Connect only turns on-track waypoints into course points
+  const snap = (lat,lng) => { let b=0,bd=Infinity; for(let i=0;i<cs.length;i++){ const d=map.distance(cs[i],[lat,lng]); if(d<bd){bd=d;b=i;} } return cs[b]; };
+  const atKm = km => { let i=cum.findIndex(x=>x/1000>=km); if(i<0) i=cs.length-1; return cs[i]; };
+  const wpts=[];
+  if(batt) batt.stops.forEach((st,i)=>{ const c=st.spot?snap(st.spot.lat,st.spot.lng):atKm(st.km); wpts.push([c,`⚡${i+1} ${st.name||'Ladowanie'}`,st.add>1?`Laduj ~${Math.ceil(st.min/5)*5} min`:'Postoj','Restroom']); });
+  steep.forEach(x=>{ const c=atKm(x.from); wpts.push([c, x.kind==='push'?`Wypych ${Math.round(x.len)} m`:`Uwaga piec ${Math.round(x.max*100)}%`, steepText(x), 'Danger Area']); });
+  const wx = wpts.map(([c,n,d,sym])=>`<wpt lat="${c[0].toFixed(6)}" lon="${c[1].toFixed(6)}"><name>${esc(n)}</name><desc>${esc(d)}</desc><sym>${sym}</sym></wpt>`).join('\n');
+  const gpx = `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="MTB Route Planner" xmlns="http://www.topografix.com/GPX/1/1">\n<metadata><name>${esc(name)}</name></metadata>\n${wx}\n<trk><name>${esc(name)}</name><trkseg>\n${body}\n</trkseg></trk>\n</gpx>`;
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([gpx],{type:'application/gpx+xml'}));
   a.download = name.replace(/\s+/g,'_')+'.gpx'; document.body.appendChild(a); a.click(); a.remove();
@@ -1300,13 +1325,11 @@ $('rev').onclick = ()=>{ if(pts.length<2) return; commit();
 $('loop').onclick = ()=>{ if(pts.length>1){ commit(); pts.push({lat:pts[0].lat,lng:pts[0].lng,snap:$('snap').checked}); recompute(); } };
 if(!LEVEL[$('rtype').value]) $('rtype').value='bike_mountain';
 $('rtype').onchange = ()=>{ const L_=LEVEL[$('rtype').value]; if(L_){ $('ebCrr').value=L_.crr; LS.set('ebCrr',L_.crr); }
-  LS.set('rtype',$('rtype').value); msg(`Poziom: ${L_?L_.n:''}. Trasa przeliczona.`); recompute(); };
+  LS.set('rtype',$('rtype').value); msg(`Poziom: ${L_?L_.n:''}. Trasa przeliczona.`+($('rtype').value==='foot_hiking'?' Uwaga: profil pieszy może prowadzić szlakami zamkniętymi dla rowerów.':'')); recompute(); };
 $('base').onchange = ()=>{ LS.set('base',$('base').value); setBase(); };
 $('key').onchange = ()=>{ key=$('key').value.trim(); LS.set('key',key); setBase(); recompute(); };
 ['stOn','stAct','stCol','stSrc','stUrl'].forEach(id=>$(id).onchange=()=>{ LS.set(id,$(id).type==='checkbox'?$(id).checked:$(id).value); setStrava(); });
-['tfOn','tfUrl'].forEach(id=>$(id).onchange=()=>{ LS.set(id,$(id).type==='checkbox'?$(id).checked:$(id).value); setTf(); });
 $('stOp').oninput = ()=>{ LS.set('stOp',$('stOp').value); stLayer&&stLayer.setOpacity(+$('stOp').value); };
-$('tfOp').oninput = ()=>{ LS.set('tfOp',$('tfOp').value); tfLayer&&tfLayer.setOpacity(+$('tfOp').value); };
 $('toggle').onclick = ()=>{ $('panel').classList.toggle('min'); $('toggle').textContent=$('panel').classList.contains('min')?'▴':'▾'; setTimeout(()=>map.invalidateSize(),50); };
 new ResizeObserver(()=>{ map.invalidateSize(); drawProfile(); }).observe($('map'));
 
@@ -1347,20 +1370,48 @@ async function stvHandleReturn(){
     stvInfo('Połączono ze Stravą ✓'); stvUpdBtn();
   }catch(e){ stvInfo('Strava nie pozwoliła dokończyć logowania z przeglądarki ('+e.message+'). Wklej access token w „Setup”.'); }
 }
+// Strava rules: cache max 7 days, only for the signed-in user
+const SEG_TTL=7*24*3600*1000;
+const idb={ open(){ return new Promise((res,rej)=>{ try{ const r=indexedDB.open('mtbp',1); r.onupgradeneeded=()=>r.result.createObjectStore('ov'); r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error); }catch(e){ rej(e); } }); },
+  async get(k){ try{ const db=await this.open(); return await new Promise(res=>{ const q=db.transaction('ov').objectStore('ov').get(k); q.onsuccess=()=>res(q.result); q.onerror=()=>res(undefined); }); }catch(e){ return undefined; } },
+  async put(k,v){ try{ const db=await this.open(); db.transaction('ov','readwrite').objectStore('ov').put(v,k); }catch(e){} } };
+async function saveSegCache(){ await idb.put('stvSegs',[...segs.values()]); }
+async function loadSegCache(){
+  const v=await idb.get('stvSegs')||[]; const now=Date.now();
+  v.filter(x=>now-x.t<SEG_TTL).forEach(x=>segs.set(x.id,x));
+  if(v.length!==segs.size) saveSegCache();
+  drawSegments(); if(segs.size) stvInfo(`${segs.size} segmentów z gwiazdką w pamięci (odświeżaj co tydzień).`);
+}
+async function stvGet(path,tok){
+  const r=await fetch('https://www.strava.com/api/v3'+path,{headers:{Authorization:'Bearer '+tok}});
+  if(r.status===401) throw new Error('token wygasł – połącz ponownie');
+  if(r.status===429) throw new Error('limit zapytań Stravy, spróbuj za 15 min');
+  if(!r.ok) throw new Error('HTTP '+r.status);
+  return r.json();
+}
 async function loadSegments(){
   const tok=await stvToken();
   if(!tok){ stvInfo('Połącz Stravę albo wklej access token (rozwiń „Setup”).'); document.querySelector('#stvInfo + details').open=true; return; }
-  const b=map.getBounds(), N=3, dLat=(b.getNorth()-b.getSouth())/N, dLng=(b.getEast()-b.getWest())/N, jobs=[];
-  for(let i=0;i<N;i++) for(let j=0;j<N;j++){
-    const s_=b.getSouth()+i*dLat, w=b.getWest()+j*dLng;
-    jobs.push(fetch('https://www.strava.com/api/v3/segments/explore?'+new URLSearchParams({bounds:[s_,w,s_+dLat,w+dLng].map(x=>x.toFixed(5)).join(','),activity_type:'riding'}),{headers:{Authorization:'Bearer '+tok}})
-      .then(r=>{ if(r.status===401) throw new Error('token wygasł – połącz ponownie'); if(r.status===429) throw new Error('limit zapytań Stravy, spróbuj za 15 min'); if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); }));
-  }
-  stvInfo('Ładuję segmenty…');
-  const res=await Promise.allSettled(jobs); let n=0, err=null;
-  res.forEach(r=>{ if(r.status==='rejected'){ err=r.reason; return; } (r.value.segments||[]).forEach(sg=>{ if(!segs.has(sg.id)){ n++; segs.set(sg.id,{...sg, c:decodePolyline(sg.points||'')}); } }); });
-  stvInfo(err&&!n ? 'Strava: '+(err.message||'błąd') : `Nowe segmenty: ${n} (razem ${segs.size}). Stuknij segment, żeby dodać go do trasy.`);
-  drawSegments();
+  try{
+    stvInfo('Pobieram listę segmentów z gwiazdką…');
+    let list=[]; for(let page=1; page<=3; page++){ const pg=await stvGet(`/segments/starred?per_page=200&page=${page}`,tok); list=list.concat(pg); if(pg.length<200) break; }
+    const now=Date.now(), ids=new Set(list.map(x=>x.id));
+    for(const id of [...segs.keys()]) if(!ids.has(id)) segs.delete(id);   // un-starred on Strava
+    const todo=list.filter(x=>!segs.has(x.id) || now-segs.get(x.id).t>SEG_TTL).slice(0,80);  // stay under 100 reads / 15 min
+    let done=0;
+    for(let i=0;i<todo.length;i+=4){
+      await Promise.all(todo.slice(i,i+4).map(async x=>{
+        const d=await stvGet('/segments/'+x.id,tok);
+        segs.set(d.id,{id:d.id,t:Date.now(),name:d.name,distance:d.distance,avg_grade:d.average_grade,
+          elev_difference:(d.elevation_high-d.elevation_low)*(d.average_grade<0?-1:1),climb_category:d.climb_category,climb_category_desc:'',
+          c:decodePolyline(d.map?.polyline||d.map?.summary_polyline||'')});
+        done++; stvInfo(`Pobieram segmenty… ${done}/${todo.length}`);
+      }));
+    }
+    await saveSegCache(); drawSegments();
+    stvInfo(`Segmenty z gwiazdką: ${segs.size}.`+(list.length>segs.size?` Pozostałe dociągnę przy następnym pobraniu (limit Stravy).`:'')+(list.length?'':' Oznacz segmenty gwiazdką w Stravie.'));
+    if(segs.size){ const b=L.latLngBounds([...segs.values()].flatMap(x=>x.c)); if(!map.getBounds().intersects(b)) map.fitBounds(b,{padding:[40,40]}); }
+  }catch(e){ stvInfo('Strava: '+(e.message||'błąd')); }
 }
 function drawSegments(){
   segLayer.clearLayers(); if(!$('stvOn').checked) return;
@@ -1369,7 +1420,7 @@ function drawSegments(){
     const line=L.polyline(sg.c,{color:'#fc4c02',weight:z>=14?6:4,opacity:.9,bubblingMouseEvents:false});
     line.bindPopup(()=>{ const d=document.createElement('div'); d.className='pop';
       d.innerHTML=`<b>🟧 ${esc(sg.name)}</b><div class="k">${(sg.distance/1000).toFixed(2)} km · śr. ${(+sg.avg_grade).toFixed(1)}% · ${sg.elev_difference>0?'+':''}${Math.round(sg.elev_difference)} m${sg.climb_category>0?' · kat. '+esc(sg.climb_category_desc||sg.climb_category):''}</div>
-        <a href="https://www.strava.com/segments/${+sg.id}" target="_blank" rel="noopener">Otwórz w Stravie</a><button data-a="add">➕ Dodaj segment do trasy</button>`;
+        <a href="https://www.strava.com/segments/${+sg.id}" target="_blank" rel="noopener" style="color:#fc4c02;font-weight:700">View on Strava</a><button data-a="add">➕ Dodaj segment do trasy</button>`;
       d.querySelector('[data-a=add]').onclick=()=>{ map.closePopup(); addSegmentToRoute(sg); }; return d; });
     segLayer.addLayer(line);
     const e=sg.c[sg.c.length-1], p=sg.c[sg.c.length-2], a=map.latLngToLayerPoint(p), bb=map.latLngToLayerPoint(e);
@@ -1391,7 +1442,7 @@ $('stvLoad').onclick=loadSegments;
 $('stvOn').onchange=()=>{ LS.set('stvOn',$('stvOn').checked); drawSegments(); };
 { const v=LS.get('stvOn',null); if(v!==null) $('stvOn').checked=v; }
 map.on('zoomend',drawSegments);
-stvUpdBtn(); stvHandleReturn();
+stvUpdBtn(); stvHandleReturn(); loadSegCache();
 
 // ---------- my GPX tracks overlay ----------
 const ovLayer=L.layerGroup().addTo(map);
@@ -1463,14 +1514,14 @@ ovDB.all().then(v=>{ ovTracks=v||[]; drawOv(); renderOvList(); });
 
 // ---------- layer switcher ----------
 const LAYERS_BASE=[['outdoor','🥾 Turystyczna'],['basic','🗺️ Podstawowa'],['aerial','🛰️ Satelitarna'],['winter','❄️ Zimowa']];
-const LAYERS_OVR=[['stOn','🔥 Strava heatmapa'],['osmTr','🚵 Single (trudność + nazwy)'],['stvOn','🟧 Segmenty Strava'],['ovOn','📂 Moje ślady GPX'],['wmOn','🪧 Szlaki MTB oznakowane'],['grOn','🌈 Kolory nachylenia'],['chOn','⚡ Miejsca ładowania'],['tfOn','Trailforks (nieoficjalne)']];
+const LAYERS_OVR=[['stOn','🔥 Strava heatmapa'],['osmTr','🚵 Single (trudność + nazwy)'],['stvOn','🟧 Segmenty Strava'],['ovOn','📂 Moje ślady GPX'],['wmOn','🪧 Szlaki MTB oznakowane'],['grOn','🌈 Kolory nachylenia'],['chOn','⚡ Miejsca ładowania']];
 const LayerCtl=L.Control.extend({options:{position:'topright'},onAdd(){
   const d=L.DomUtil.create('div','lyr');
   d.innerHTML=`<button id="lyrBtn" title="Warstwy mapy">🗂️<span>Warstwy</span></button><div id="lyrPanel" hidden>
     <div class="lh">Mapa</div>${LAYERS_BASE.map(([v,t])=>`<label><input type="radio" name="lyrBase" value="${v}"> ${t}</label>`).join('')}
     <div class="lh">Nakładki</div>${LAYERS_OVR.map(([id,t])=>`<label><input type="checkbox" data-src="${id}"> ${t}</label>`).join('')}
     <div class="lh">Heatmapa Strava – sport</div><select id="lyrSport">${$('stAct').innerHTML}</select>
-    <button id="lyrSeg">🟧 Załaduj segmenty Strava tutaj</button></div>`;
+    <button id="lyrSeg">⭐ Pobierz moje segmenty Strava</button><a id="lyrStrava" target="_blank" rel="noopener" class="lyrlink">🔥 Otwórz ten widok w heatmapie Stravy</a></div>`;
   L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d); return d; }});
 function syncLyr(){
   document.querySelectorAll('[name=lyrBase]').forEach(r=>r.checked=r.value===$('base').value);
@@ -1491,11 +1542,12 @@ const TR = L.Control.extend({options:{position:'topright'},onAdd(){
   d.innerHTML=`<div class="seg" id="tbType">
       <button data-v="bike_road" title="Gravel – drogi i szlaki rowerowe">🚴<span>Gravel</span></button><button data-v="bike_mountain" title="MTB – leśne drogi i ścieżki">🚵<span>MTB</span></button><button data-v="foot_hiking" title="Hardcore – jak trasy piesze">🤘🚵<span>Hardcore</span></button></div>
     <div class="sum" id="tbSum" hidden></div>
-    <button class="gpxb" id="tbGpx" title="Eksport GPX">⤓ GPX</button>`;
+    <button class="gpxb" id="tbGpx" title="Eksport GPX">⤓ GPX</button>
+    <a class="gpxb mapyb" id="tbMapy" target="_blank" rel="noopener" title="Otwórz trasę w aplikacji Mapy.com (nawigacja)">🧭 Mapy.com</a>`;
   L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d);
   return d; }});
 new TB().addTo(map); new LayerCtl().addTo(map); new TR().addTo(map);
-$('lyrBtn').onclick=()=>{ $('lyrPanel').hidden=!$('lyrPanel').hidden; syncLyr(); };
+$('lyrBtn').onclick=()=>{ $('lyrPanel').hidden=!$('lyrPanel').hidden; $('lyrStrava').href=$('lStrava').href; syncLyr(); };
 $('lyrPanel').addEventListener('change',e=>{
   const t=e.target;
   if(t.name==='lyrBase'){ $('base').value=t.value; $('base').dispatchEvent(new Event('change')); }
@@ -1532,6 +1584,7 @@ function syncTb(){
   $('tbUndo').disabled=!hist.length; $('tbRedo').disabled=!fut.length;
   [...$('tbType').children].forEach(b=>b.classList.toggle('on',b.dataset.v===$('rtype').value));
   const has=pts.length>1; ['tbRev','tbLoop','tbFit','tbClr'].forEach(id=>$(id).disabled=!has&&!(id==='tbClr'&&pts.length)); $('tbGpx').hidden=!has;
+  $('tbMapy').hidden=!has; if(has) $('tbMapy').href=mapyRouteUrl();
   // route summary chip
   const sum=$('tbSum'); sum.hidden=!has;
   if(has){ const bp=$('ebOn').checked&&batt?` · 🔋 ${Math.max(0,Math.round(batt.left))}%`+(batt.stops.length?` · ⚡${batt.stops.length}`:''):'';
@@ -1542,7 +1595,7 @@ function syncTb(){
 { const _s=setAddMode; setAddMode=function(on){ _s(on); syncTb(); }; }
 
 // ---------- init ----------
-setBase(); setStrava(); setTf(); setWm(); updLinks(); refreshSpots(); refreshTrails();
+setBase(); setStrava(); setWm(); updLinks(); refreshSpots(); refreshTrails();
 pts = LS.get('pts',[]);
 if(!loadFromHash()) recompute();
 window.addEventListener('hashchange',loadFromHash);
