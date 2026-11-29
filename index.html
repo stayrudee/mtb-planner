@@ -42,6 +42,9 @@ details summary{cursor:pointer;font-size:13px;color:var(--mut);margin-top:6px}
 .bmodes{font-size:12px;color:var(--mut)}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 8px}
 .warn b{color:#c92a2a}
+.opt{margin-top:8px;padding-top:8px;border-top:1px solid var(--line);font-size:13px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.opt b{color:var(--acc2)}
+.opt button{min-height:32px;padding:4px 10px}
 @media(max-width:760px){
   #app{grid-template-columns:1fr;grid-template-rows:1fr auto}
   #panel{grid-row:2;max-height:46vh;border-right:0;border-top:1px solid var(--line)}
@@ -65,6 +68,7 @@ details summary{cursor:pointer;font-size:13px;color:var(--mut);margin-top:6px}
     <div class="bhead"><b id="bPct">–</b><span id="bLbl">battery used</span></div>
     <div class="bbar"><i id="bFill"></i></div>
     <div class="bmodes" id="bModes"></div>
+    <div class="opt" id="bOpt" hidden><span id="bOptTxt"></span> <button id="bOptApply">Use it</button></div>
   </div>
   <svg id="prof" preserveAspectRatio="none"></svg>
   <div id="msg"></div>
@@ -78,6 +82,7 @@ details summary{cursor:pointer;font-size:13px;color:var(--mut);margin-top:6px}
     <div><label>Bike (kg)</label><input type="text" inputmode="numeric" id="ebBike" value="24.5"></div>
     <div><label>Battery (Wh)</label><input type="text" inputmode="numeric" id="ebCap" value="700"></div>
     <div><label>Start charge %</label><input type="text" inputmode="numeric" id="ebStart" value="100"></div>
+    <div><label>Finish with at least %</label><input type="text" inputmode="numeric" id="ebRes" value="10"></div>
     <div><label>Your pedal power (W)</label><input type="text" inputmode="numeric" id="ebPow" value="150"></div>
     <div><label>Terrain</label><select id="ebCrr"><option value="0.015">Gravel / forest road</option><option value="0.025" selected>Mixed trail</option><option value="0.035">Rough, roots, rocks</option><option value="0.05">Mud / soft</option></select></div>
   </div>
@@ -348,8 +353,19 @@ function updBattery(){
   box.classList.toggle('warn',left<0);
   const modes=[['Eco',35],['Trail',60],['Turbo',100]].map(([n,s])=>`${n} ${Math.round(battEst(s).pct)}%`).join(' · ');
   $('bModes').textContent = (batt.empty!==null?`Battery runs out at km ${batt.empty.toFixed(1)}. `:'') + 'Same route: '+modes;
+  // optimal support: highest support % (10% MicroTune steps) that still finishes with the reserve
+  const res = num('ebRes',10), leftAt = s => battEst(s).left;
+  let best = null;
+  for(let s=100;s>=10;s-=10){ if(leftAt(s)>=res){ best=s; break; } }
+  $('bOpt').hidden=false;
+  if(best===100){ $('bOptTxt').innerHTML = `Full <b>Turbo (100%)</b> fits: ${Math.round(leftAt(100))}% left at finish`; }
+  else if(best===null){ $('bOptTxt').innerHTML = `<b>Not enough battery</b> even at 10% support. Shorten the route or bring a charger.`; }
+  else { const name = best<=40?'Eco':best<=70?'Trail':'Turbo';
+    $('bOptTxt').innerHTML = `Best support: <b>${best}%</b> (set ${name} to ${best}% via MicroTune), ${Math.round(leftAt(best))}% left at finish`; }
+  $('bOptApply').hidden = best===null || String(best)===$('ebSup').value;
+  $('bOptApply').onclick = ()=>{ $('ebSup').value=best; LS.set('ebSup',String(best)); $('ebMode').value=['35','60','100'].includes(String(best))?String(best):'c'; render(); };
 }
-['ebOn','ebRider','ebBike','ebCap','ebStart','ebPow','ebCrr','ebSup'].forEach(id=>{
+['ebOn','ebRider','ebBike','ebCap','ebStart','ebRes','ebPow','ebCrr','ebSup'].forEach(id=>{
   const v=LS.get(id,null); if(v!==null){ if($(id).type==='checkbox') $(id).checked=v; else $(id).value=v; }
   $(id).addEventListener('change',()=>{ LS.set(id,$(id).type==='checkbox'?$(id).checked:$(id).value); if(id==='ebSup') $('ebMode').value=['35','60','100'].includes($('ebSup').value)?$('ebSup').value:'c'; render(); });
 });
