@@ -1,4 +1,6 @@
-# MTB Route Planner
+# Outsider
+
+MTB / eMTB route planner.
 
 Live: https://stayrudee.github.io/mtb-planner/
 
