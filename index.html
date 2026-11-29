@@ -369,7 +369,7 @@ body:not(.acoustic) .acOnly{display:none!important}
   <label class="chk"><input type="checkbox" id="ebOn" checked> Show battery estimate</label>
   <div class="grid2">
     <div><label>Tryb</label><select id="ebMode"><option value="auto">🤖 Auto – wg stylu jazdy</option><option value="eco">Stały Eco</option><option value="trail">Stały Trail</option><option value="turbo">Stały Turbo</option><option value="c">Własne %</option></select></div>
-    <div><label>Styl jazdy (Auto)</label><select id="ebStyle"><option value="eco">🌱 Eco – oszczędnie</option><option value="bal" selected>⚖️ Balans</option><option value="piec">🔥 Piec – na maksa</option></select></div>
+    <div><label>Styl jazdy (Auto)</label><select id="ebStyle"><option value="eco">Eco – oszczędnie</option><option value="bal" selected>Balans</option><option value="piec">Piec – na maksa</option></select></div>
     <div><label>Eco %</label><input type="text" inputmode="numeric" id="ebVEco" value="25"></div>
     <div><label>Trail %</label><input type="text" inputmode="numeric" id="ebVTrail" value="50"></div>
     <div><label>Turbo %</label><input type="text" inputmode="numeric" id="ebVTurbo" value="100"></div>
@@ -1016,7 +1016,7 @@ const MODE_NAME=['Off','Eco','Trail','Turbo'], MODE_CLS=['off','eco','trail','tu
 const modeVal = l => [0,num('ebVEco',25),num('ebVTrail',50),num('ebVTurbo',100)][l];
 // grade % where Eco / Trail / Turbo start
 const STYLE_T = {eco:[4,10,15], bal:[2,7,12], piec:[-1,3,7]};
-const STYLE_NAME = {eco:'🌱 Eco', bal:'⚖️ Balans', piec:'🔥 Piec'};
+const STYLE_NAME = {eco:'Eco', bal:'Balans', piec:'Piec'};
 const levelFor = (g,style) => { const T=STYLE_T[style]||STYLE_T.bal, gp=g*100; return gp>=T[2]?3 : gp>=T[1]?2 : gp>=T[0]?1 : 0; };
 const supSetting = () => { const m=$('ebMode').value; return m==='auto'?'auto' : m==='eco'?'L1' : m==='trail'?'L2' : m==='turbo'?'L3' : num('ebSup',60); };
 const levelOfPct = v => v<=0?0 : v<=num('ebVEco',25)?1 : v<=num('ebVTrail',50)?2 : 3;
@@ -2312,7 +2312,7 @@ function makeBikeCard(){
   const d=L.DomUtil.create('div','bkc'); d.id='bkCard';
   d.innerHTML=`<button class="bkh" id="bkHead" title="Zmień rower"><span id="bkIco"></span><span><b id="bkName"></b><span class="bks" id="bkStats"></span><span class="bkr" id="bkRoute"></span></span></button>
     <div id="bkMenu" hidden>
-      <div class="bkst" id="bkStyle"><button data-s="eco">🌱 Eco</button><button data-s="bal">⚖️ Balans</button><button data-s="piec">🔥 Piec</button></div>
+      <div class="bkst" id="bkStyle"><button data-s="eco">Eco</button><button data-s="bal">Balans</button><button data-s="piec">Piec</button></div>
       <div class="bkhint" id="bkHint"></div>
       <button data-b="kenevo2">Turbo Kenevo 2</button>
       <button data-b="levosl2">Turbo Levo SL 2</button>
