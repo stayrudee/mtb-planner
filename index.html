@@ -60,6 +60,19 @@ h2 span{font-weight:400}
 .wplist.steep{max-height:180px}
 .wpr .n.d{background:#7048e8}
 .legend.grl{margin:4px 0 0}
+.tb{width:42px;display:flex;flex-direction:column;background:var(--bg);border-radius:10px;box-shadow:0 1px 6px #0004;overflow:hidden}
+.tb button{width:42px;height:40px;border:0;border-radius:0;border-bottom:1px solid var(--line);font-size:19px;line-height:1;padding:0;background:var(--bg);color:var(--ink);min-height:0}
+.tb button:last-child{border-bottom:0}
+.tb button:disabled{opacity:.35}
+.tb button.on,.seg button.on{background:var(--acc2);color:#fff}
+.tr{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+.seg{display:flex;background:var(--bg);border-radius:10px;box-shadow:0 1px 6px #0004;overflow:hidden}
+.seg button{border:0;border-radius:0;min-height:0;height:40px;padding:0 10px;font-size:17px;background:var(--bg);color:var(--ink);display:flex;align-items:center;gap:4px}
+.seg button span{font-size:12px;font-weight:600}
+.sum{background:var(--bg);color:var(--ink);border-radius:10px;box-shadow:0 1px 6px #0004;padding:6px 10px;font-size:13px;max-width:260px;text-align:right}
+.gpxb{border:0;border-radius:10px;box-shadow:0 1px 6px #0004;min-height:34px;font-size:13px;font-weight:600;background:var(--acc);color:#fff}
+.me{width:18px;height:18px;border-radius:50%;background:#228be6;border:3px solid #fff;box-shadow:0 0 0 6px #228be633}
+@media(max-width:760px){.seg button span{display:none}.sum{max-width:180px;font-size:12px}}
 .legend{font-size:12px;color:var(--mut);display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;margin:2px 0 4px 26px}
 .legend i{display:inline-block;width:14px;height:4px;border-radius:2px;margin-right:-6px}
 .wp.c{width:20px;height:20px;background:#fab005;color:#000;font-size:12px;line-height:16px;text-align:center}
@@ -396,6 +409,7 @@ function render(){
   drawSteep();
   updBattery();
   drawProfile();
+  if(typeof syncTb==='function') syncTb();
   LS.set('pts',pts);
 }
 
@@ -1115,6 +1129,60 @@ new ResizeObserver(()=>{ map.invalidateSize(); drawProfile(); }).observe($('map'
 $('grLegend').innerHTML=GRADE_CLS.map(c=>`<i style="background:${c[1]}"></i>${c[2]}`).join(' ');
 { const v=LS.get('grOn',null); if(v!==null) $('grOn').checked=v; }
 $('grOn').onchange=()=>{ LS.set('grOn',$('grOn').checked); render(); };
+// ---------- on-map planning buttons (like Mapy.com) ----------
+const TB = L.Control.extend({options:{position:'topleft'},onAdd(){
+  const d=L.DomUtil.create('div','tb');
+  d.innerHTML=[
+    ['tbUndo','↶','Cofnij (Ctrl+Z)'],['tbRedo','↷','Ponów (Ctrl+Shift+Z)'],['tbRev','⇄','Odwróć kierunek'],['tbLoop','⟲','Zamknij pętlę – powrót do startu'],
+    ['tbSnap','〰','Prowadzenie po szlakach / prosta linia'],['tbAdd','⚡','Dodaj miejsce ładowania'],['tbFit','⤢','Pokaż całą trasę'],['tbLoc','◎','Moja lokalizacja'],['tbClr','✕','Wyczyść trasę']
+  ].map(([id,ic,t])=>`<button id="${id}" title="${t}" aria-label="${t}">${ic}</button>`).join('');
+  L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d);
+  return d; }});
+const TR = L.Control.extend({options:{position:'topright'},onAdd(){
+  const d=L.DomUtil.create('div','tr');
+  d.innerHTML=`<div class="seg" id="tbType">
+      <button data-v="bike_mountain" title="MTB">🚵<span>MTB</span></button><button data-v="bike_road" title="Rower szosowy">🚴<span>Szosa</span></button><button data-v="foot_hiking" title="Pieszo po szlakach">🥾<span>Pieszo</span></button></div>
+    <div class="sum" id="tbSum" hidden></div>
+    <button class="gpxb" id="tbGpx" title="Eksport GPX">⤓ GPX</button>`;
+  L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d);
+  return d; }});
+new TB().addTo(map); new TR().addTo(map);
+$('tbUndo').onclick=undo; $('tbRedo').onclick=redo;
+$('tbRev').onclick=()=>$('rev').click(); $('tbLoop').onclick=()=>$('loop').click(); $('tbClr').onclick=()=>$('clear').click();
+$('tbGpx').onclick=()=>$('gpx').click();
+$('tbAdd').onclick=()=>setAddMode(!addMode);
+$('tbSnap').onclick=()=>{ $('snap').checked=!$('snap').checked; syncTb(); msg($('snap').checked?'Kolejne punkty: prowadzenie po szlakach.':'Kolejne punkty: prosta linia (poza szlakiem).'); };
+$('snap').addEventListener('change',syncTb);
+$('tbFit').onclick=()=>{ if(routeLine.getLatLngs().length>1) map.fitBounds(routeLine.getBounds(),{padding:[40,40]}); else if(pts.length) map.setView([pts[0].lat,pts[0].lng],15); };
+let locMarker=null;
+$('tbLoc').onclick=()=>{
+  if(!navigator.geolocation){ msg('Ta przeglądarka nie udostępnia lokalizacji.',true); return; }
+  $('tbLoc').classList.add('on');
+  navigator.geolocation.getCurrentPosition(p=>{
+    $('tbLoc').classList.remove('on');
+    const ll=[p.coords.latitude,p.coords.longitude]; map.setView(ll,Math.max(map.getZoom(),15));
+    if(locMarker) map.removeLayer(locMarker);
+    locMarker=L.marker(ll,{interactive:false,icon:L.divIcon({className:'',html:'<div class="me"></div>',iconSize:[18,18],iconAnchor:[9,9]})}).addTo(map);
+  },()=>{ $('tbLoc').classList.remove('on'); msg('Brak dostępu do lokalizacji – zezwól w ustawieniach Safari.',true); },{enableHighAccuracy:true,timeout:10000});
+};
+$('tbType').addEventListener('click',e=>{ const b=e.target.closest('[data-v]'); if(!b) return; $('rtype').value=b.dataset.v; $('rtype').dispatchEvent(new Event('change')); syncTb(); });
+$('rtype').addEventListener('change',syncTb);
+function syncTb(){
+  $('tbSnap').classList.toggle('on',!$('snap').checked);
+  $('tbSnap').textContent=$('snap').checked?'〰':'📏';
+  $('tbAdd').classList.toggle('on',addMode);
+  $('tbUndo').disabled=!hist.length; $('tbRedo').disabled=!fut.length;
+  [...$('tbType').children].forEach(b=>b.classList.toggle('on',b.dataset.v===$('rtype').value));
+  const has=pts.length>1; ['tbRev','tbLoop','tbFit','tbClr'].forEach(id=>$(id).disabled=!has&&!(id==='tbClr'&&pts.length)); $('tbGpx').hidden=!has;
+  // route summary chip
+  const sum=$('tbSum'); sum.hidden=!has;
+  if(has){ const bp=$('ebOn').checked&&batt?` · 🔋 ${Math.max(0,Math.round(batt.left))}%`+(batt.stops.length?` · ⚡${batt.stops.length}`:''):'';
+    const push=steep.filter(x=>x.kind==='push').length;
+    sum.innerHTML=`<b>${$('sDist').textContent} km</b> · ↑ ${$('sUp').textContent} m · ⏱ ${$('sTime').textContent}${bp}${push?` · 🚶${push}`:''}`; }
+}
+{ const _u=updHistBtns; updHistBtns=function(){ _u(); syncTb(); }; }
+{ const _s=setAddMode; setAddMode=function(on){ _s(on); syncTb(); }; }
+
 // ---------- init ----------
 setBase(); setStrava(); setTf(); setWm(); updLinks(); refreshSpots(); refreshTrails();
 pts = LS.get('pts',[]);
