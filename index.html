@@ -141,6 +141,17 @@ h2 span{font-weight:400}
 #toast{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%) scale(.9);background:color-mix(in srgb,var(--ink) 86%,transparent);color:var(--bg);
   padding:10px 18px;border-radius:calc(var(--r)*3);font-weight:600;font-size:16px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:4000}
 #toast.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
+.seg2{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line);border-radius:var(--r);overflow:hidden;background:var(--card);margin-bottom:8px}
+.seg2 button{border:0;border-radius:0;min-height:42px;font-weight:600;background:var(--card)}
+.seg2 button.on{background:var(--acc);color:var(--acc-fg)}
+.sp-seg{margin:0 0 4px}.sp-card .seg2 button{margin:0;display:block}
+body.acoustic .ebOnly{display:none!important}
+body:not(.acoustic) .acOnly{display:none!important}
+.card2{border:1px solid var(--line);border-radius:var(--r);background:var(--card);padding:8px 10px;margin-top:6px}
+.card2 .ch{font-weight:600;font-size:13px;margin-bottom:6px}.card2 .ch span{font-weight:400;color:var(--mut)}
+.effg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;text-align:center}
+.effg b{display:block;font-size:17px;letter-spacing:-.02em}.effg span{font-size:11px;color:var(--mut)}
+#foodList{margin:0 0 4px;padding-left:18px;font-size:14px}#foodList li{margin:2px 0}
 .legend{font-size:12px;color:var(--mut);display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;margin:2px 0 4px 26px}
 .legend i{display:inline-block;width:14px;height:4px;border-radius:2px;margin-right:-6px}
 .wp.c{width:20px;height:20px;background:#fab005;color:#000;font-size:12px;line-height:16px;text-align:center}
@@ -170,6 +181,7 @@ h2 span{font-weight:400}
     <img src="assets/logo.svg" alt="" width="84" height="84">
     <h2 class="sp-title">Outsider</h2>
     <p class="sp-tag">Planer tras MTB i eMTB: single z trudnością, bateria Kenevo, ładowanie po drodze, wypych i strome zjazdy.</p>
+    <div class="seg2 bikeSeg sp-seg"><button data-v="ebike">⚡ eBike</button><button data-v="acoustic">🦵 Acoustic</button></div>
     <button class="pri sp-go" id="spGo">Planuj trasę →</button>
     <button id="spLast" hidden></button>
     <button id="spSaved" hidden></button>
@@ -194,28 +206,50 @@ h2 span{font-weight:400}
     <div id="chargePlan" class="wplist"></div>
     <div class="opt" id="bOpt" hidden><span id="bOptTxt"></span> <button id="bOptApply">Use it</button></div>
   </div>
+  <div class="card2" id="effBox" hidden>
+    <div class="ch">💪 Wysiłek <span id="effMode"></span></div>
+    <div class="effg">
+      <div><b id="eKcal">–</b><span>kcal</span></div><div><b id="eAvgW">–</b><span>śr. moc W</span></div>
+      <div><b id="eKJ">–</b><span>kJ pracy</span></div><div><b id="eWkg">–</b><span>W/kg pod górę</span></div>
+    </div>
+    <div class="note" id="eNote"></div>
+  </div>
+  <div class="card2" id="foodBox" hidden>
+    <div class="ch">🎒 Zabierz na trasę</div>
+    <ul id="foodList"></ul>
+    <div class="note">Orientacyjnie, wg ogólnych zaleceń dla wysiłku wytrzymałościowego. Dopasuj do pogody i siebie.</div>
+  </div>
   <svg id="prof" preserveAspectRatio="none"></svg>
   <div class="legend grl" id="grLegend" hidden></div>
   <label class="chk"><input type="checkbox" id="grOn" checked> Colour route by gradient (ClimbPro style)</label>
   <div id="msg"></div>
   <div id="steepList" class="wplist steep"></div>
 
+  <h2>🚴 Ty i rower</h2>
+  <div class="seg2 bikeSeg"><button data-v="ebike">⚡ eBike</button><button data-v="acoustic">🦵 Acoustic</button></div>
+  <div class="grid2">
+    <div><label>You + gear (kg)</label><input type="text" inputmode="numeric" id="ebRider" value="85"></div>
+    <div class="ebOnly"><label>eBike (kg)</label><input type="text" inputmode="numeric" id="ebBike" value="24.5"></div>
+    <div class="acOnly"><label>Bike (kg)</label><input type="text" inputmode="numeric" id="acBike" value="14"></div>
+    <div><label>Your climbing power (W)</label><input type="text" inputmode="numeric" id="ebPow" value="150"></div>
+    <div><label>Terrain</label><select id="ebCrr"><option value="0.015">Gravel / forest road</option><option value="0.025" selected>Mixed trail</option><option value="0.035">Rough, roots, rocks</option><option value="0.05">Mud / soft</option></select></div>
+  </div>
+  <p class="note">Climbing power = what you hold on a long climb (fit amateur ~150–200 W, e-bike riders often ~100–150 W).</p>
+
+  <div class="ebOnly">
   <h2>eBike battery (Turbo Kenevo, 700 Wh)</h2>
   <label class="chk"><input type="checkbox" id="ebOn" checked> Show battery estimate</label>
   <div class="grid2">
     <div><label>Mode</label><select id="ebMode"><option value="35">Eco</option><option value="60" selected>Trail</option><option value="100">Turbo</option><option value="c">Custom</option></select></div>
     <div><label>Support %</label><input type="text" inputmode="numeric" id="ebSup" value="60"></div>
-    <div><label>You + gear (kg)</label><input type="text" inputmode="numeric" id="ebRider" value="85"></div>
-    <div><label>Bike (kg)</label><input type="text" inputmode="numeric" id="ebBike" value="24.5"></div>
     <div><label>Battery (Wh)</label><input type="text" inputmode="numeric" id="ebCap" value="700"></div>
     <div><label>Start charge %</label><input type="text" inputmode="numeric" id="ebStart" value="100"></div>
     <div><label>Finish with at least %</label><input type="text" inputmode="numeric" id="ebRes" value="10"></div>
-    <div><label>Your pedal power (W)</label><input type="text" inputmode="numeric" id="ebPow" value="150"></div>
-    <div><label>Terrain</label><select id="ebCrr"><option value="0.015">Gravel / forest road</option><option value="0.025" selected>Mixed trail</option><option value="0.035">Rough, roots, rocks</option><option value="0.05">Mud / soft</option></select></div>
   </div>
   <label>Calibration: <span id="ebCalV">1.00</span>× (raise it if your real rides use more battery)</label>
   <input type="range" id="ebCal" min="0.7" max="1.5" step="0.05" value="1">
   <p class="note">Model: 2.2 motor, up to 410% assist, capped at 565 W, ~72% battery-to-wheel efficiency. Support % is Mission Control's per-mode setting (Eco 35 / Trail 60 / Turbo 100 by default); match it to your app.</p>
+  </div>
 
   <h2>Routing</h2>
   <label>Difficulty / poziom planowania</label>
@@ -252,6 +286,7 @@ h2 span{font-weight:400}
   <div class="row"><button id="rtShare">Copy share link</button></div>
   <div id="rtList" class="wplist"></div>
 
+  <div class="ebOnly">
   <h2>Charging spots</h2>
   <label class="chk"><input type="checkbox" id="chOn" checked> Show huts &amp; chargers</label>
   <label class="chk"><input type="checkbox" id="chAuto" checked> ⚡ Plan charging stops automatically (like Tesla)</label>
@@ -264,6 +299,8 @@ h2 span{font-weight:400}
   </div>
   <p class="note">When the battery won't last, the planner searches a corridor along the route for huts (schroniska), e-bike chargers, restaurants, cafés and guesthouses, picks the stops and works out charging time. Spots added by riders are included. Carry your charger!</p>
   <div id="chInfo" class="note"></div>
+
+  </div>
 
   <h2>Base map (Mapy.com)</h2>
   <select id="base">
@@ -640,8 +677,10 @@ function render(){
     $('sUp').textContent = Math.round(up);
     findSteep();
     const pushKm = steep.filter(x=>x.kind==='push').reduce((a,x)=>a+x.len,0)/1000;
-    const V = LEVEL[$('rtype').value]?.v || 14;
-    const hrs = km/V + up/600 + pushKm*(1/2.5-1/V); // flat speed per level, +1 h per 600 m climbing, pushing ~2.5 km/h
+    const LV = LEVEL[$('rtype').value]||{}, V = (isAc()?LV.va:LV.v) || 14;
+    // acoustic: climbing speed from your power (VAM = P / (m·g)), eBike: +1 h per 600 m
+    const vam = isAc() ? Math.max(200, num('ebPow',150)/((num('ebRider',85)+bikeKg())*9.81)*3600*0.85) : 600;
+    const hrs = km/V + up/vam + pushKm*(1/2.5-1/V);
     window.__baseHrs=hrs;
     $('sTime').textContent = Math.floor(hrs)+':'+String(Math.round(hrs%1*60)).padStart(2,'0');
   } else { window.__baseHrs=null; steep=[]; $('sUp').textContent='–'; $('sTime').textContent = km? (km/(LEVEL[$('rtype').value]?.v||14)).toFixed(1)+' h':'–'; }
@@ -652,6 +691,7 @@ function render(){
   drawMidHandles();
   drawSteep();
   updBattery();
+  const ef=updEffort(); window.__eff=ef;
   drawProfile();
   if(typeof syncTb==='function') syncTb();
   LS.set('pts',pts);
@@ -667,15 +707,85 @@ function mapyRouteUrl(){
 
 // ---------- planning levels ----------
 const LEVEL = { // v = typical moving speed on an eBike (km/h), crr = rolling resistance for the battery model
-  bike_road:    {n:'Gravel',   i:'🚴', v:18, crr:'0.015'},
-  bike_mountain:{n:'MTB',      i:'🚵', v:14, crr:'0.025'},
-  foot_hiking:  {n:'Hardcore', i:'🤘🚵', v:9,  crr:'0.035'}};
+  bike_road:    {n:'Gravel',   i:'🚴', v:18, va:20, crr:'0.015'},
+  bike_mountain:{n:'MTB',      i:'🚵', v:14, va:13, crr:'0.025'},
+  foot_hiking:  {n:'Hardcore', i:'🤘🚵', v:9,  va:8,  crr:'0.035'}};
+
+// ---------- bike type: eBike or acoustic ----------
+const isAc = () => document.body.classList.contains('acoustic');
+function setBike(v, quiet){
+  document.body.classList.toggle('acoustic', v==='acoustic'); LS.set('bikeType',v);
+  document.querySelectorAll('.bikeSeg button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
+  if(!quiet){ msg(v==='acoustic'?'🦵 Tryb Acoustic: bez baterii, liczę Twoją moc i kalorie.':'⚡ Tryb eBike: bateria, wspomaganie i ładowanie.'); render(); }
+}
+document.querySelectorAll('.bikeSeg').forEach(g=>g.addEventListener('click',e=>{ const b=e.target.closest('[data-v]'); if(b) setBike(b.dataset.v); }));
+setBike(LS.get('bikeType','ebike'), true);
+const bikeKg = () => isAc() ? num('acBike',14) : num('ebBike',24.5);
+
+// ---------- rider effort (both modes) ----------
+// physics per elevation sample: rider share of the work; ~24 % human efficiency → kcal ≈ kJ of mechanical work
+function effort(sup){
+  if(!elev) return null;
+  const rider=num('ebRider',85), m=rider+bikeKg(), g=9.81, P=Math.max(40,num('ebPow',150)), crr=+$('ebCrr').value;
+  let f=0, Pm=0; if(!isAc()){ const A=sup/100*4.1; Pm=Math.min(A*P,565); f=Pm/(Pm+P); }
+  let kj=0, motorKj=0, climbS=0, longest=0, cur=0;
+  for(let i=1;i<elev.d.length;i++){
+    const d=(elev.d[i]-elev.d[i-1])*1000, dh=elev.h[i]-elev.h[i-1]; if(d<=0) continue;
+    const F=m*g*(dh/d+crr); if(F<=0){ cur=0; continue; }
+    if(elev.push && elev.push[i]){ const w=m*g*Math.max(0,dh)/1000*(isAc()?1.1:0.7); kj+=w; climbS+=d/0.7; cur+=d/0.7; longest=Math.max(longest,cur); continue; } // pushing ~2.5 km/h
+    const v=Math.min(isAc()?40/3.6:25/3.6,(P+Pm)/F), E=(F+0.5*1.2*0.6*v*v)*d/1000;
+    kj+=E*(1-f); motorKj+=E*f;
+    if(dh/d>0.03){ climbS+=d/v; cur+=d/v; longest=Math.max(longest,cur); } else cur=0;
+  }
+  return {kj, motorKj, climbS, longest, P, rider};
+}
+function updEffort(){
+  const box=$('effBox'), food=$('foodBox');
+  const e=effort(num('ebSup',60)); box.hidden=!e; food.hidden=!e; if(!e) return null;
+  const hrs = window.__baseHrs || 0, bodyKg=Math.max(40,e.rider-5);
+  const kcal = Math.round(e.kj*1.0 + 1.1*bodyKg*hrs);           // work + basal burn while riding
+  const avgW = hrs ? Math.round(e.kj*1000/(hrs*3600*0.75)) : 0;  // ~75 % of the time actually pedalling
+  $('eKcal').textContent=kcal.toLocaleString('pl-PL'); $('eAvgW').textContent=avgW; $('eKJ').textContent=Math.round(e.kj).toLocaleString('pl-PL');
+  $('eWkg').textContent=(e.P/bodyKg).toFixed(1);
+  $('effMode').textContent = isAc()?'· acoustic':'· eBike';
+  const lm=Math.round(e.longest/60);
+  $('eNote').textContent = isAc()
+    ? `Na podjazdach ~${e.P} W, łącznie ~${Math.round(e.climbS/60)} min pod górę${lm>3?`, najdłuższy podjazd ~${lm} min bez przerwy`:''}.`
+    : `Silnik dokłada ~${Math.round(e.motorKj).toLocaleString('pl-PL')} kJ (${Math.round(e.motorKj/(e.motorKj+e.kj||1)*100)} % pracy). Ty: ~${Math.round(e.climbS/60)} min pod górę.`;
+  renderFood(hrs,kcal,e);
+  return {kcal,avgW};
+}
+function renderFood(hrs,kcal,e){
+  const up=parseInt($('sUp').textContent)||0, L=[];
+  // fluids ~0.5–0.75 L/h, more with lots of climbing on an acoustic bike
+  let water=Math.max(0.5, hrs*(isAc()?0.65:0.55) + (isAc()?up/1000*0.25:0)); water=Math.round(water*4)/4;
+  const cont = water<=0.75?'1 bidon 0,75 L' : water<=1.5?'2 bidony' : water<=3?`bukłak ${Math.ceil(water)} L` : `bukłak 3 L + uzupełnianie po drodze`;
+  L.push(`💧 Woda: <b>${water.toFixed(2).replace('.',',')} L</b> (${cont})`);
+  if(hrs>1.5) L.push('🧂 Elektrolity: tabletka/proszek do każdego litra');
+  // carbohydrates: none needed < 1 h, ~30–60 g/h for longer rides (less on an eBike: lower intensity)
+  const gph = hrs<1 ? 0 : (hrs>2.5?60:40)*(isAc()?1:0.7), carbs=Math.round(gph*hrs);
+  if(carbs>0){
+    let rest=carbs; const bars=Math.max(0,Math.floor(carbs*0.5/40)); rest-=bars*40;
+    const ban=Math.min(2,Math.max(0,Math.floor(rest*0.5/25))); rest-=ban*25; const gels=Math.max(0,Math.ceil(rest/25));
+    const it=[bars&&`${bars}× baton (~40 g)`, ban&&`${ban}× banan`, gels&&`${gels}× żel`].filter(Boolean).join(', ');
+    L.push(`🍫 Węglowodany: <b>~${carbs} g</b> (~${Math.round(gph)} g/h): ${it}`);
+  } else L.push('🍫 Krótka trasa: wystarczy woda, ewentualnie 1 baton na zapas');
+  if(hrs>3) L.push('🥪 Posiłek w połowie: kanapka/drożdżówka albo obiad po drodze');
+  // places to eat/refill along the route (from the corridor search)
+  if(hrs>2 && $('chAuto') && corr.sig===routeSig()){
+    const eat=corr.list.filter(c=>c.s.kind==='hut'||c.s.kind==='food').sort((a,b)=>a.km-b.km);
+    if(eat.length){ const mid=window.__baseHrs?eat.reduce((b,c)=>Math.abs(c.km-(+$('sDist').textContent)/2)<Math.abs(b.km-(+$('sDist').textContent)/2)?c:b):eat[0];
+      L.push(`🍲 Po drodze: <b>${esc(mid.s.name)}</b> (km ${mid.km.toFixed(1)}) – jedzenie i uzupełnienie wody`); }
+  } else if(hrs>2) loadCorridor();
+  L.push('🆘 Zapas: 1 żel + 0,25 L wody więcej, niż planujesz');
+  $('foodList').innerHTML=L.map(x=>`<li>${x}</li>`).join('');
+}
 
 // ---------- eBike battery model ----------
 const num = (id,d) => { const v = parseFloat(String($(id).value).replace(',','.')); return isFinite(v)?v:d; };
 // stops: [{km, name}] sorted by km; battery is topped up there just enough to reach the next stop / finish with the reserve
 function battEst(supPct, stops=[]){
-  const m = num('ebRider',85)+num('ebBike',24.5), g=9.81, P=Math.max(30,num('ebPow',150)), crr=+$('ebCrr').value;
+  const m = num('ebRider',85)+num('ebBike',24.5), g=9.81, P=Math.max(30,num('ebPow',150)), crr=+$('ebCrr').value; // battery model is eBike-only
   const capWh = num('ebCap',700), have = capWh*num('ebStart',100)/100, cal=+$('ebCal').value;
   const resWh = capWh*num('ebRes',10)/100, rate = Math.max(20,num('ebRate',160));
   const A = supPct/100*4.1, Pm = Math.min(A*P,565), f = Pm/(Pm+P);
@@ -709,7 +819,7 @@ function battEst(supPct, stops=[]){
 }
 let batt=null;
 function updBattery(){
-  const on=$('ebOn').checked; $('battBox').hidden=!on; batt=null;
+  const on=$('ebOn').checked && !isAc(); $('battBox').hidden=!on; batt=null;
   if(!on) return;
   if(!elev){ $('bPct').textContent='–'; $('bLbl').textContent=pts.length<2?'battery used':'battery: waiting for elevation'; $('bFill').style.width='0'; $('bModes').textContent=''; return; }
   const manual = chargeStops(), sup=num('ebSup',60);
@@ -749,7 +859,7 @@ function updBattery(){
   $('bOptApply').hidden = best===null || String(best)===$('ebSup').value;
   $('bOptApply').onclick = ()=>{ $('ebSup').value=best; LS.set('ebSup',String(best)); $('ebMode').value=['35','60','100'].includes(String(best))?String(best):'c'; render(); };
 }
-['ebOn','ebRider','ebBike','ebCap','ebStart','ebRes','ebPow','ebCrr','ebSup','ebRate','chDet','stPush','stDown'].forEach(id=>{
+['ebOn','ebRider','ebBike','acBike','ebCap','ebStart','ebRes','ebPow','ebCrr','ebSup','ebRate','chDet','stPush','stDown'].forEach(id=>{
   const v=LS.get(id,null); if(v!==null){ if($(id).type==='checkbox') $(id).checked=v; else $(id).value=v; }
   $(id).addEventListener('change',()=>{ LS.set(id,$(id).type==='checkbox'?$(id).checked:$(id).value); if(id==='ebSup') $('ebMode').value=['35','60','100'].includes($('ebSup').value)?$('ebSup').value:'c'; render(); });
 });
@@ -1666,9 +1776,10 @@ function syncTb(){
   $('tbMapy').hidden=!has; if(has) $('tbMapy').href=mapyRouteUrl();
   // route summary chip
   const sum=$('tbSum'); sum.hidden=!has;
-  if(has){ const bp=$('ebOn').checked&&batt?` · 🔋 ${Math.max(0,Math.round(batt.left))}%`+(batt.stops.length?` · ⚡${batt.stops.length}`:''):'';
+  if(has){ const bp=!isAc()&&$('ebOn').checked&&batt?` · 🔋 ${Math.max(0,Math.round(batt.left))}%`+(batt.stops.length?` · ⚡${batt.stops.length}`:''):'';
     const push=steep.filter(x=>x.kind==='push').length;
-    sum.innerHTML=`<b>${$('sDist').textContent} km</b> · ↑ ${$('sUp').textContent} m · ⏱ ${$('sTime').textContent}${bp}${push?` · 🚶${push}`:''}`; }
+    const kc=window.__eff?` · 🔥 ${window.__eff.kcal.toLocaleString('pl-PL')} kcal`:'';
+    sum.innerHTML=`<b>${$('sDist').textContent} km</b> · ↑ ${$('sUp').textContent} m · ⏱ ${$('sTime').textContent}${bp}${kc}${push?` · 🚶${push}`:''}`; }
 }
 { const _u=updHistBtns; updHistBtns=function(){ _u(); syncTb(); }; }
 { const _s=setAddMode; setAddMode=function(on){ _s(on); syncTb(); }; }
