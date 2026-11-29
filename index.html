@@ -22,7 +22,7 @@
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html,body{margin:0;height:100%;font:15px/1.5 'DM Sans',system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:var(--ink);background:var(--bg)}
-#app{display:grid;grid-template-columns:340px 1fr;height:100%}
+#app{display:grid;grid-template-columns:var(--pw,340px) 1fr;height:100%}
 #panel{overflow:auto;border-right:1px solid var(--line);padding:14px 16px 24px}
 #map{height:100%;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 h1{font-size:20px;margin:0 0 12px;font-weight:700;letter-spacing:-.01em;display:flex;align-items:center;gap:8px}
@@ -81,6 +81,15 @@ button.on{background:var(--acc2);border-color:var(--acc2);color:#fff}
 details summary{cursor:pointer;font-size:13px;color:var(--mut);margin-top:6px}
 .wp{width:14px;height:14px;border-radius:50%;background:var(--route);border:2px solid #fff;box-shadow:0 0 0 1px #0006}
 .wp.s{background:#2f9e44}.wp.e{background:#c92a2a}
+.wp.n{width:26px;height:26px;display:flex;align-items:center;justify-content:center;color:#fff;font:700 13px/1 system-ui,sans-serif;border-width:2.5px;box-shadow:0 1px 4px #0007}
+.wp.n.w2{font-size:11px}
+.wpHit{width:44px;height:44px;display:flex;align-items:center;justify-content:center}
+#split{position:absolute;z-index:1200;touch-action:none;display:flex;align-items:flex-end;padding-bottom:18vh;box-sizing:border-box;justify-content:center;top:0;bottom:0;left:calc(var(--pw,340px) - 11px);width:16px;cursor:col-resize}
+#split::after{content:'';width:6px;height:64px;border-radius:4px;background:var(--mut);opacity:.55;box-shadow:0 0 0 2px var(--card)}
+#split:hover::after,#split.drag::after{opacity:1;background:var(--acc2,#e8590c)}
+#app.max{grid-template-columns:1fr}
+#app.max #mapCol{grid-column:1/-1;grid-row:1/-1}
+#app.max #panel,#app.max #panelForest,#app.max #split{display:none}
 #toggle{display:none}
 .batt{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:8px;margin-top:6px}
 .bhead{display:flex;align-items:baseline;gap:8px}.bhead b{font-size:20px}.bhead span{font-size:13px;color:var(--mut)}
@@ -192,8 +201,12 @@ body:not(.acoustic) .acOnly{display:none!important}
 .opt button{min-height:32px;padding:4px 10px}
 @media(max-width:760px){
   #app{grid-template-columns:1fr;grid-template-rows:1fr auto}
-  #panel{grid-row:2;max-height:46vh;border-right:0;border-top:1px solid var(--line)}
-  #panel.min{max-height:118px}
+  #app.max{grid-template-rows:1fr}
+  #panel{grid-row:2;height:var(--ph,46vh);max-height:var(--ph,46vh);border-right:0;border-top:1px solid var(--line)}
+  #panel.min{height:118px;max-height:118px}
+  #split{left:0;right:0;width:auto;top:auto;bottom:calc(var(--ph,46vh) - 11px);height:22px;padding:0;align-items:center;cursor:row-resize}
+  #split::after{width:64px;height:6px}
+  #app:has(#panel.min) #split{display:none}
   #toggle{display:inline-block;float:right}
   #prof{height:130px}
   #mapCol{grid-row:1}
@@ -217,6 +230,7 @@ body:not(.acoustic) .acOnly{display:none!important}
 </div>
 <div id="app">
 <canvas id="panelForest" aria-hidden="true"></canvas>
+<div id="split" role="separator" aria-label="Przeciągnij, aby zmienić podział mapa/panel (dwuklik = reset)" title="Przeciągnij: podział mapa/panel · dwuklik: reset"></div>
 <aside id="panel">
   <button id="toggle">▾</button>
   <div class="phead"><h1 id="appTitle" title="Strona startowa">Outrider</h1></div>
@@ -600,9 +614,9 @@ function drawMarkers(){
   markers.clearLayers();
   pts.forEach((p,i)=>{
     const isS=i===0, isF=i===pts.length-1 && i>0, loop=isF && map.distance([p.lat,p.lng],[pts[0].lat,pts[0].lng])<30;
-    const cls = (p.charge?'wp c':isS?'wp s flag':isF?'wp e flag':'wp')+(i===moveIdx?' mv':'')+(loop?' loop':''), sz=p.charge?20:(isS||isF)?28:14;
-    const ic = p.charge?'⚡':isS?'<svg viewBox="0 0 24 24" width="14" height="14"><path d="M7 4l13 8-13 8z" fill="#fff"/></svg>':isF?'🏁':'';
-    const m = L.marker([p.lat,p.lng],{draggable:true,zIndexOffset:p.charge?500:isS?700:isF?650:0,title:p.name||(isS?'Start':isF?'Meta':''),icon:L.divIcon({className:'',html:`<div class="${cls}">${ic}</div>`,iconSize:[sz,sz],iconAnchor:[sz/2,sz/2]})});
+    const cls = (p.charge?'wp c':isS?'wp s flag':isF?'wp e flag':'wp n'+(i>99?' w2':''))+(i===moveIdx?' mv':'')+(loop?' loop':''), sz=44;
+    const ic = p.charge?'⚡':isS?'<svg viewBox="0 0 24 24" width="14" height="14"><path d="M7 4l13 8-13 8z" fill="#fff"/></svg>':isF?'🏁':String(i);
+    const m = L.marker([p.lat,p.lng],{draggable:true,zIndexOffset:p.charge?500:isS?700:isF?650:0,title:p.name||(isS?'Start':isF?'Meta':'Punkt '+i),icon:L.divIcon({className:'',html:`<div class="wpHit"><div class="${cls}">${ic}</div></div>`,iconSize:[sz,sz],iconAnchor:[sz/2,sz/2]})});
     m.on('dragstart',()=>commit());
     m.on('dragend',e=>{ const ll=e.target.getLatLng(); pts[i].lat=ll.lat; pts[i].lng=ll.lng; delete pts[i].track; if(pts[i].auto) delete pts[i].name; recompute(); nameLater(pts[i]); });
     m.on('click',()=>pointMenu(i));
@@ -2078,7 +2092,7 @@ const TB = L.Control.extend({options:{position:'topleft'},onAdd(){
   const d=L.DomUtil.create('div','tb');
   d.innerHTML=[
     ['tbUndo','↶','Cofnij (Ctrl+Z)'],['tbRedo','↷','Ponów (Ctrl+Shift+Z)'],['tbRev','⇄','Odwróć kierunek'],['tbLoop','⟲','Zamknij pętlę – powrót do startu'],
-    ['tbSnap','〰','Prowadzenie po szlakach / prosta linia'],['tbSlide','🧲','Strava Slide: dopasuj proste odcinki do heatmapy'],['tbAdd','⚡','Dodaj miejsce ładowania'],['tbFit','⤢','Pokaż całą trasę'],['tbLoc','◎','Moja lokalizacja'],['tbClr','✕','Wyczyść trasę']
+    ['tbSnap','〰','Prowadzenie po szlakach / prosta linia'],['tbSlide','🧲','Strava Slide: dopasuj proste odcinki do heatmapy'],['tbAdd','⚡','Dodaj miejsce ładowania'],['tbFit','⤢','Pokaż całą trasę'],['tbLoc','◎','Moja lokalizacja'],['tbMax','⛶','Maksymalizuj mapę (M)'],['tbClr','✕','Wyczyść trasę']
   ].map(([id,ic,t])=>`<button id="${id}" title="${t}" aria-label="${t}">${ic}</button>`).join('');
   L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d);
   return d; }});
@@ -2103,6 +2117,30 @@ $('lyrPanel').addEventListener('change',e=>{
 $('lyrSeg').onclick=()=>{ $('lyrPanel').hidden=true; if(!$('stvOn').checked){ $('stvOn').checked=true; $('stvOn').dispatchEvent(new Event('change')); } loadSegments(); };
 map.on('click',()=>{ $('lyrPanel').hidden=true; });
 $('tbUndo').onclick=undo; $('tbRedo').onclick=redo;
+// ---- map maximise + draggable split view ----
+function setMax(on){ $('app').classList.toggle('max',on); $('tbMax').classList.toggle('on',on); $('tbMax').textContent=on?'🗗':'⛶'; $('tbMax').title=on?'Przywróć panel (M)':'Maksymalizuj mapę (M)'; LS.set('mapMax',on); setTimeout(()=>{ map.invalidateSize(); placePanelBg(); },60); }
+$('tbMax').onclick=()=>setMax(!$('app').classList.contains('max'));
+addEventListener('keydown',e=>{ if((e.key==='m'||e.key==='M') && !e.ctrlKey && !e.metaKey && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) $('tbMax').click(); });
+(function(){
+  const app=$('app'), sp=$('split'), narrow=()=>matchMedia('(max-width:760px)').matches;
+  const apply=()=>{ const pw=LS.get('pw',0), ph=LS.get('ph',0);
+    if(pw) app.style.setProperty('--pw',pw+'px'); else app.style.removeProperty('--pw');
+    if(ph) app.style.setProperty('--ph',ph+'px'); else app.style.removeProperty('--ph'); };
+  apply();
+  let drag=null;
+  sp.addEventListener('pointerdown',e=>{ e.preventDefault(); sp.setPointerCapture(e.pointerId); const r=app.getBoundingClientRect(); drag={r,n:narrow()}; sp.classList.add('drag'); });
+  sp.addEventListener('pointermove',e=>{ if(!drag) return; const {r,n}=drag;
+    if(n){ const ph=Math.round(r.bottom-e.clientY); app.style.setProperty('--ph',Math.max(60,Math.min(r.height-80,ph))+'px'); drag.v=ph; drag.lim=r.height; }
+    else { const pw=Math.round(e.clientX-r.left); app.style.setProperty('--pw',Math.max(120,Math.min(r.width-160,pw))+'px'); drag.v=pw; drag.lim=r.width; }
+    map.invalidateSize({pan:false}); });
+  const end=()=>{ if(!drag) return; const {n,v,lim}=drag; drag=null; sp.classList.remove('drag');
+    if(v===undefined) return;
+    if(v<90){ LS.set(n?'ph':'pw',0); apply(); setMax(true); return; }   // dragged (almost) off the edge → full map
+    const val=Math.max(n?60:220,Math.min(lim-(n?80:160),v)); LS.set(n?'ph':'pw',val); apply(); setTimeout(()=>{ map.invalidateSize(); placePanelBg(); },30); };
+  sp.addEventListener('pointerup',end); sp.addEventListener('pointercancel',end);
+  sp.addEventListener('dblclick',()=>{ LS.set('pw',0); LS.set('ph',0); apply(); setTimeout(()=>map.invalidateSize(),30); });
+  if(LS.get('mapMax',false)) setMax(true);
+})();
 $('tbRev').onclick=()=>$('rev').click(); $('tbLoop').onclick=()=>$('loop').click(); $('tbClr').onclick=()=>$('clear').click();
 $('tbGpx').onclick=()=>$('gpx').click();
 $('tbAdd').onclick=()=>setAddMode(!addMode);
@@ -2163,6 +2201,7 @@ function makeForest(cv, o={}){
     return true;
   }
   function frame(now){
+    if(rows<8||cols<10) return;   // hidden or tiny canvas (map maximised)
     const t=(now-t0)/1000;
     const grid=[0,1,2,3].map(()=>Array.from({length:rows},()=>Array(cols).fill(' ')));
     const hz=Math.round(rows*(o.horizon||.6));
