@@ -1,4 +1,4 @@
-# Wyrypa
+# Outrider
 
 MTB / eMTB route planner.
 

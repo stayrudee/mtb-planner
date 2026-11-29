@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Wyrypa</title>
-<meta name="apple-mobile-web-app-title" content="Wyrypa">
-<meta name="application-name" content="Wyrypa">
+<title>Outrider</title>
+<meta name="apple-mobile-web-app-title" content="Outrider">
+<meta name="application-name" content="Outrider">
 <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
 <meta name="theme-color" content="#7c9082">
@@ -202,7 +202,7 @@ body:not(.acoustic) .acOnly{display:none!important}
   <canvas id="forest" aria-hidden="true"></canvas>
   <div class="sp-card">
     <img src="assets/logo.svg" alt="" width="84" height="84">
-    <h2 class="sp-title">Wyrypa</h2>
+    <h2 class="sp-title">Outrider</h2>
     <p class="sp-tag">Planer tras MTB, gravel i e-bike: single z trudnością, zasięg baterii, ładowanie po drodze, kalorie, wypych i strome zjazdy.</p>
     <div class="seg2 bikeSeg sp-seg"><button data-v="ebike">⚡ eBike</button><button data-v="acoustic">🦵 Acoustic</button></div>
     <button class="pri sp-go" id="spGo">Planuj trasę →</button>
@@ -216,7 +216,7 @@ body:not(.acoustic) .acOnly{display:none!important}
 <canvas id="panelForest" aria-hidden="true"></canvas>
 <aside id="panel">
   <button id="toggle">▾</button>
-  <div class="phead"><h1 id="appTitle" title="Strona startowa">Wyrypa</h1></div>
+  <div class="phead"><h1 id="appTitle" title="Strona startowa">Outrider</h1></div>
   <div class="card2 profw" id="profW" hidden>
     <div class="hint" id="profHint" hidden><b>Korzystanie z wykresu</b><button id="profHintX" aria-label="Zamknij">✕</button>
       <span>Przytrzymaj palec na wykresie profilu, żeby zobaczyć dane punktu i jego miejsce na mapie. Rozsuń dwa palce (albo kręć kółkiem myszy), żeby powiększyć wykres.</span></div>
@@ -1597,7 +1597,7 @@ function setWm(){
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));}
 $('gpx').onclick = ()=>{
   const cs = allCoords(); if(cs.length<2){ msg('Nothing to export yet.',true); return; }
-  const name = 'Wyrypa '+new Date().toISOString().slice(0,10);
+  const name = 'Outrider '+new Date().toISOString().slice(0,10);
   const withEle = elev && elev.ll; // elevation per track point helps Garmin's ClimbPro
   const eleAt = i => { if(!withEle) return ''; const km=cum[i]/1000; let k=elev.d.findIndex(x=>x>=km); if(k<0) k=elev.d.length-1; return `<ele>${elev.h[k].toFixed(1)}</ele>`; };
   const cum=[0]; for(let i=1;i<cs.length;i++) cum.push(cum[i-1]+map.distance(cs[i-1],cs[i]));
@@ -1609,7 +1609,7 @@ $('gpx').onclick = ()=>{
   if(batt) batt.stops.forEach((st,i)=>{ const c=st.spot?snap(st.spot.lat,st.spot.lng):atKm(st.km); wpts.push([c,`⚡${i+1} ${st.name||'Ladowanie'}`,st.add>1?`Laduj ~${Math.ceil(st.min/5)*5} min`:'Postoj','Restroom']); });
   steep.forEach(x=>{ const c=atKm(x.from); wpts.push([c, x.kind==='push'?`Wypych ${Math.round(x.len)} m`:`Uwaga piec ${Math.round(x.max*100)}%`, steepText(x), 'Danger Area']); });
   const wx = wpts.map(([c,n,d,sym])=>`<wpt lat="${c[0].toFixed(6)}" lon="${c[1].toFixed(6)}"><name>${esc(n)}</name><desc>${esc(d)}</desc><sym>${sym}</sym></wpt>`).join('\n');
-  const gpx = `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Wyrypa" xmlns="http://www.topografix.com/GPX/1/1">\n<metadata><name>${esc(name)}</name></metadata>\n${wx}\n<trk><name>${esc(name)}</name><trkseg>\n${body}\n</trkseg></trk>\n</gpx>`;
+  const gpx = `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Outrider" xmlns="http://www.topografix.com/GPX/1/1">\n<metadata><name>${esc(name)}</name></metadata>\n${wx}\n<trk><name>${esc(name)}</name><trkseg>\n${body}\n</trkseg></trk>\n</gpx>`;
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([gpx],{type:'application/gpx+xml'}));
   a.download = name.replace(/\s+/g,'_')+'.gpx'; document.body.appendChild(a); a.click(); a.remove();
