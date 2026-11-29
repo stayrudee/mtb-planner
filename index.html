@@ -587,7 +587,7 @@ function drawMarkers(){
     const isS=i===0, isF=i===pts.length-1 && i>0, loop=isF && map.distance([p.lat,p.lng],[pts[0].lat,pts[0].lng])<30;
     const cls = (p.charge?'wp c':isS?'wp s flag':isF?'wp e flag':'wp n'+(i>99?' w2':''))+(i===moveIdx?' mv':'')+(loop?' loop':''), sz=44;
     const ic = p.charge?'⚡':isS?'<svg viewBox="0 0 24 24" width="14" height="14"><path d="M7 4l13 8-13 8z" fill="#fff"/></svg>':isF?'🏁':String(i);
-    const m = L.marker([p.lat,p.lng],{draggable:true,zIndexOffset:p.charge?500:isS?700:isF?650:0,title:p.name||(isS?'Start':isF?'Meta':'Punkt '+i),icon:L.divIcon({className:'',html:`<div class="wpHit"><div class="${cls}">${ic}</div></div>`,iconSize:[sz,sz],iconAnchor:[sz/2,sz/2]})});
+    const m = L.marker([p.lat,p.lng],{draggable:true,zIndexOffset:p.charge?1500:isS?1700:isF?1650:1600,title:p.name||(isS?'Start':isF?'Meta':'Punkt '+i),icon:L.divIcon({className:'',html:`<div class="wpHit"><div class="${cls}">${ic}</div></div>`,iconSize:[sz,sz],iconAnchor:[sz/2,sz/2]})});
     m.on('dragstart',()=>commit());
     m.on('dragend',e=>{ const ll=e.target.getLatLng(); pts[i].lat=ll.lat; pts[i].lng=ll.lng; delete pts[i].track; if(pts[i].auto) delete pts[i].name; recompute(); nameLater(pts[i]); });
     m.on('click',()=>pointMenu(i));
@@ -702,7 +702,7 @@ function toast(t){ const el=$('toast'); el.textContent=t; el.classList.add('on')
 {
   const mc=map.getContainer(); let rd=null;
   const band=L.polyline([],{color:'#e8590c',weight:3,dashArray:'6 6',opacity:.9,interactive:false});
-  const dot=L.marker([0,0],{interactive:false,zIndexOffset:950,icon:L.divIcon({className:'',html:'<div class="wp mv" style="width:18px;height:18px"></div>',iconSize:[18,18],iconAnchor:[9,9]})});
+  const dot=L.marker([0,0],{interactive:false,zIndexOffset:2000,icon:L.divIcon({className:'',html:'<div class="wp mv" style="width:18px;height:18px"></div>',iconSize:[18,18],iconAnchor:[9,9]})});
   mc.addEventListener('pointerdown',e=>{
     if(rd || pts.length<2 || moveIdx!==null || addMode || e.button>0) return;
     if(e.target.closest('.leaflet-control,.leaflet-popup,.leaflet-marker-icon')) return;
@@ -836,11 +836,10 @@ function render(){
   if(cs.length>1){ const ri=routeIndex(); ptKm=pts.map(p=>nearestOnRoute(ri,p.lat,p.lng).km); ptKm[0]=0; ptKm[pts.length-1]=km; } else ptKm=[];
   renderList();
   drawGrade();
-  drawGradLabels();
-  drawArrows();
   drawMidHandles();
   drawSteep();
   updBattery();
+  layoutRouteIcons();
   const ef=updEffort(); window.__eff=ef;
   $('profW').hidden = pts.length<2;
   drawProfile();
@@ -1164,10 +1163,10 @@ async function slideLegs(ks){
 }
 
 // ---------- gradient % labels along the track ----------
-window.__wyDbg = { elev:()=>elev, steep:()=>steep };   // read-only hook for automated tests
+window.__wyDbg = { elev:()=>elev, steep:()=>steep, pts:()=>pts, occ:()=>occ, setSteepIcons:a=>{steepIcons=a;}, layout:()=>layoutRouteIcons() };   // read-only hook for automated tests
 const gradLabLayer = L.layerGroup().addTo(map);
 function drawGradLabels(){
-  gradLabLayer.clearLayers();
+  gradLabLayer.clearLayers(); occ=occ.filter(o=>!o.lab);
   if(!$('gpOn').checked || !elev || !elev.ll || pts.length<2 || map.getZoom()<12) return;
   const vb=map.getBounds().pad(0.05), placed=[];
   const items=runsByClass().map(r=>{
@@ -1176,13 +1175,14 @@ function drawGradLabels(){
   }).filter(x=>Math.abs(x.g)>=0.03 && x.px>=45 && vb.contains(x.ll));
   // steepest first, keep labels ~46 px apart, at most 70 on screen
   items.sort((a,b)=>Math.abs(b.g)-Math.abs(a.g)||b.px-a.px).forEach(x=>{
-    if(placed.length>=70) return; const p=map.latLngToLayerPoint(x.ll); if(placed.some(q=>q.distanceTo(p)<46)) return; placed.push(p);
+    if(placed.length>=70) return; const p=map.latLngToLayerPoint(x.ll); if(placed.some(q=>q.distanceTo(p)<46) || !freeAt(p,20)) return; placed.push(p);
+    occ.push({p,r:20,lab:true});
     const bg=GRADE_CLS[x.r.c][1], fg=[4,6,7].includes(x.r.c)?'#1a1f2e':'#fff';
     gradLabLayer.addLayer(L.marker(x.ll,{interactive:false,keyboard:false,zIndexOffset:150,icon:L.divIcon({className:'',iconSize:[0,0],
       html:`<span class="gpl" style="background:${bg};color:${fg}">${x.g>0?'↗':'↘'}${Math.round(Math.abs(x.g)*100)}%</span>`})}));
   });
 }
-map.on('zoomend moveend',drawGradLabels);
+
 { const v=LS.get('gpOn',null); if(v!==null) $('gpOn').checked=v; }
 $('gpOn').onchange=()=>{ LS.set('gpOn',$('gpOn').checked); drawGradLabels(); };
 
@@ -1198,7 +1198,7 @@ function drawArrows(){
     while(seg>0 && acc<=seg){
       const f=acc/seg, x=prev.x+(cur.x-prev.x)*f, y=prev.y+(cur.y-prev.y)*f;
       const ll=map.layerPointToLatLng(L.point(x,y));
-      if(vb.contains(ll)){ const ang=Math.atan2(cur.y-prev.y,cur.x-prev.x)*180/Math.PI;
+      if(vb.contains(ll) && freeAt(L.point(x,y),7)){ const ang=Math.atan2(cur.y-prev.y,cur.x-prev.x)*180/Math.PI;
         arrowLayer.addLayer(L.marker(ll,{interactive:false,keyboard:false,zIndexOffset:-50,icon:L.divIcon({className:'',iconSize:[12,12],iconAnchor:[6,6],
           html:`<div class="arr" style="transform:rotate(${ang.toFixed(0)}deg)"></div>`})})); }
       acc+=SP;
@@ -1206,7 +1206,22 @@ function drawArrows(){
     acc-=seg; prev=cur;
   }
 }
-map.on('zoomend moveend',drawArrows);
+// ---------- declutter: route points win, then charging stops, steep icons, % labels, arrows ----------
+let occ=[];   // occupied spots in layer px: {p, r}
+const freeAt=(p,r)=>!occ.some(o=>o.p.distanceTo(p)<o.r+r);
+function layoutRouteIcons(){
+  occ=pts.map(p=>({p:map.latLngToLayerPoint([p.lat,p.lng]), r:p.charge?14:(pts.indexOf(p)===0||pts.indexOf(p)===pts.length-1)?18:17}));
+  planLayer.eachLayer(m=>{ if(m.getLatLng) occ.push({p:map.latLngToLayerPoint(m.getLatLng()), r:16}); });
+  // steep icons slide along their own section to a free spot; hidden if there is none
+  steepIcons.forEach(({m,ll})=>{
+    let best=null;
+    for(const f of [.5,.38,.62,.26,.74,.15,.85,.05,.95]){ const c=ll[Math.min(ll.length-1,Math.round(f*(ll.length-1)))], p=map.latLngToLayerPoint(c); if(freeAt(p,15)){ best={c,p}; break; } }
+    if(best){ m.setLatLng(best.c); m.setOpacity(1); occ.push({p:best.p,r:15}); } else m.setOpacity(0);
+    const el=m.getElement&&m.getElement(); if(el) el.style.pointerEvents=best?'':'none';
+  });
+  drawGradLabels(); drawArrows();
+}
+map.on('zoomend',layoutRouteIcons); map.on('moveend',()=>{ drawGradLabels(); drawArrows(); });
 
 // ---------- steep sections (wypych / stromy zjazd) ----------
 let steep=[];
@@ -1241,16 +1256,18 @@ function steepText(x){
     ? `Uwaga: wypych · ${Math.round(x.len)} m, śr. ${Math.round(x.avg*100)}%, max ${Math.round(x.max*100)}%, +${Math.round(x.dh)} m`
     : `Uwaga piec · ${Math.round(x.len)} m, śr. ${Math.round(x.avg*100)}%, max ${Math.round(x.max*100)}%`;
 }
+let steepIcons=[];
 function drawSteep(){
-  steepLayer.clearLayers();
+  steepLayer.clearLayers(); steepIcons=[];
   const box=$('steepList');
   if(!steep.length){ box.innerHTML = elev?'<div class="note">No sections steeper than your limits.</div>':''; return; }
   steep.forEach((x,i)=>{
     const col=x.kind==='push'?'#c92a2a':'#7048e8';
     steepLayer.addLayer(L.polyline(x.ll,{interactive:false,color:col,weight:11,opacity:.45,lineCap:'butt'}));
     const mid=x.ll[Math.floor(x.ll.length/2)];
-    steepLayer.addLayer(L.marker(mid,{zIndexOffset:400,icon:L.divIcon({className:'',html:`<div class="stp ${x.kind}">${x.kind==='push'?'🚶':'⚠️'}</div>`,iconSize:[26,26],iconAnchor:[13,13]})})
-      .bindPopup(`<div class="pop"><b>${x.kind==='push'?'🚶 Wypych':'⚠️ Uwaga piec'}</b><div>${esc(steepText(x))}</div><div class="k">km ${x.from.toFixed(2)}–${x.to.toFixed(2)}</div></div>`));
+    const sm=L.marker(mid,{zIndexOffset:400,icon:L.divIcon({className:'',html:`<div class="stp ${x.kind}">${x.kind==='push'?'🚶':'⚠️'}</div>`,iconSize:[26,26],iconAnchor:[13,13]})})
+      .bindPopup(`<div class="pop"><b>${x.kind==='push'?'🚶 Wypych':'⚠️ Uwaga piec'}</b><div>${esc(steepText(x))}</div><div class="k">km ${x.from.toFixed(2)}–${x.to.toFixed(2)}</div></div>`);
+    steepLayer.addLayer(sm); steepIcons.push({m:sm,ll:x.ll});
   });
   const nPush=steep.filter(x=>x.kind==='push'), pushM=nPush.reduce((a,x)=>a+x.len,0);
   box.innerHTML = (nPush.length?`<div class="note"><b>Wypych łącznie: ${Math.round(pushM)} m</b> w ${nPush.length===1?'1 miejscu':nPush.length+' miejscach'}</div>`:'') +
@@ -1331,7 +1348,7 @@ function drawProfile(){
     tip.innerHTML=`<b>${elev.d[i].toFixed(2).replace('.',',')} km</b> · ${Math.round(elev.h[i])} m n.p.m.<br>${gr>=0?'↗':'↘'} ${Math.abs(Math.round(gr*100))} %`+(tmin!=null?` · ⏱ ${Math.floor(tmin/60)}:${String(tmin%60).padStart(2,'0')}`:'')+(batt?` · 🔋 ${Math.max(0,Math.round(batt.rem[i]/batt.capWh*100))} %`:'')+(st?`<br>${st.kind==='push'?'🚶 wypych':'⚠️ uwaga piec'}`:'');
     const tw=tip.offsetWidth, bw=sv.clientWidth; tip.style.left=Math.max(0,Math.min(bw-tw,x-tw/2))+'px'; tip.style.top='26px';
     if(elev.ll){ const ll=elev.ll[i];
-      if(!hoverM) hoverM=L.marker(ll,{interactive:false,zIndexOffset:900,icon:L.divIcon({className:'',html:'<div class="hoverdot"></div>',iconSize:[16,16],iconAnchor:[8,8]})}).addTo(map); else hoverM.setLatLng(ll);
+      if(!hoverM) hoverM=L.marker(ll,{interactive:false,zIndexOffset:1900,icon:L.divIcon({className:'',html:'<div class="hoverdot"></div>',iconSize:[16,16],iconAnchor:[8,8]})}).addTo(map); else hoverM.setLatLng(ll);
       if(!map.getBounds().pad(-0.1).contains(ll)) map.panTo(ll,{animate:false}); }
   }
   function hide(){ const X_=$('pX'); if(X_) X_.setAttribute('visibility','hidden'); $('profTip').hidden=true; if(hoverM){ map.removeLayer(hoverM); hoverM=null; } }
