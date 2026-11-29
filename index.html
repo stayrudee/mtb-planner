@@ -88,6 +88,11 @@ h2 span{font-weight:400}
 .wp.mv{outline:3px solid #228be6;outline-offset:3px;animation:pulse 1s infinite alternate}
 @keyframes pulse{to{outline-color:#74c0fc}}
 @media(prefers-reduced-motion:reduce){.wp.mv{animation:none}}
+.wp.flag{width:28px;height:28px;display:flex;align-items:center;justify-content:center;border-width:3px;box-shadow:0 1px 4px #0006}
+.wp.e.flag{background:#fff;border-color:#212529;font-size:15px}
+.wp.s.flag svg{margin-left:2px}
+.wp.e.loop{transform:translate(14px,-14px)} /* loop: keep the finish flag visible next to the start */
+.wpr .n.e{background:#fff;border:2px solid #212529}
 .legend{font-size:12px;color:var(--mut);display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;margin:2px 0 4px 26px}
 .legend i{display:inline-block;width:14px;height:4px;border-radius:2px;margin-right:-6px}
 .wp.c{width:20px;height:20px;background:#fab005;color:#000;font-size:12px;line-height:16px;text-align:center}
@@ -363,8 +368,10 @@ const markers = L.layerGroup().addTo(map);
 function drawMarkers(){
   markers.clearLayers();
   pts.forEach((p,i)=>{
-    const cls = (p.charge?'wp c':i===0?'wp s':(i===pts.length-1?'wp e':'wp'))+(i===moveIdx?' mv':''), sz=p.charge?20:14;
-    const m = L.marker([p.lat,p.lng],{draggable:true,zIndexOffset:p.charge?500:0,title:p.name||'',icon:L.divIcon({className:'',html:`<div class="${cls}">${p.charge?'⚡':''}</div>`,iconSize:[sz,sz],iconAnchor:[sz/2,sz/2]})});
+    const isS=i===0, isF=i===pts.length-1 && i>0, loop=isF && map.distance([p.lat,p.lng],[pts[0].lat,pts[0].lng])<30;
+    const cls = (p.charge?'wp c':isS?'wp s flag':isF?'wp e flag':'wp')+(i===moveIdx?' mv':'')+(loop?' loop':''), sz=p.charge?20:(isS||isF)?28:14;
+    const ic = p.charge?'⚡':isS?'<svg viewBox="0 0 24 24" width="14" height="14"><path d="M7 4l13 8-13 8z" fill="#fff"/></svg>':isF?'🏁':'';
+    const m = L.marker([p.lat,p.lng],{draggable:true,zIndexOffset:p.charge?500:isS?700:isF?650:0,title:p.name||(isS?'Start':isF?'Meta':''),icon:L.divIcon({className:'',html:`<div class="${cls}">${ic}</div>`,iconSize:[sz,sz],iconAnchor:[sz/2,sz/2]})});
     m.on('dragstart',()=>commit());
     m.on('dragend',e=>{ const ll=e.target.getLatLng(); pts[i].lat=ll.lat; pts[i].lng=ll.lng; delete pts[i].track; if(pts[i].auto) delete pts[i].name; recompute(); nameLater(pts[i]); });
     m.on('click',()=>pointMenu(i));
@@ -376,7 +383,7 @@ function drawMarkers(){
 let moveIdx=null;
 function startMove(i){
   moveIdx=i; document.body.classList.add('adding');
-  msg(`✋ Stuknij na mapie nowe miejsce dla punktu ${i===0?'S':i===pts.length-1?'F':i}. (Esc / ✕ w komunikacie = anuluj)`);
+  msg(`✋ Stuknij na mapie nowe miejsce dla punktu ${i===0?'Start':i===pts.length-1?'Meta':i}. (Esc / ✕ w komunikacie = anuluj)`);
   $('msg').insertAdjacentHTML('beforeend',' <button id="mvCancel" style="min-height:28px;padding:2px 8px">✕</button>');
   $('mvCancel').onclick=cancelMove; drawMarkers();
 }
@@ -834,7 +841,7 @@ function renderList(){
   if(!pts.length){ L_.innerHTML=''; return; }
   L_.innerHTML = pts.map((p,i)=>{
     const last=i===pts.length-1, cls=p.charge?'c':i===0?'s':last?'e':'';
-    const lab=p.charge?'⚡':i===0?'S':last?'F':i;
+    const lab=p.charge?'⚡':i===0?'▶':last?'🏁':i;
     const how = i===0?'start':p.track?'GPX track':p.snap?(p.rt&&LEVEL[p.rt]?`${LEVEL[p.rt].i} ${LEVEL[p.rt].n}`:'routed'):'straight line';
     const km = ptKm[i]!=null?`km ${ptKm[i].toFixed(1)} · `:'';
     return `<div class="wpr" data-i="${i}"><div class="n ${cls}">${lab}</div>
@@ -857,7 +864,7 @@ $('wpList').addEventListener('click',e=>{
 function pointMenu(i){
   const p=pts[i]; if(!p) return;
   const d=document.createElement('div'); d.className='pop';
-  d.innerHTML=`<b>Point ${i===0?'S':i===pts.length-1?'F':i}</b><input id="pmName" value="${esc(p.name||'')}" placeholder="Name">
+  d.innerHTML=`<b>${i===0?'▶ Start':i===pts.length-1?'🏁 Meta':'Punkt '+i}</b><input id="pmName" value="${esc(p.name||'')}" placeholder="Name">
     ${i>0?`<select id="pmHow"><option value="snap">Route along trails</option><option value="line">Straight line to here</option>${p.track?'<option value="track">GPX track</option>':''}</select>
     <label style="font-size:12px;margin-top:6px;display:block">Ten odcinek (do tego punktu):</label>
     <select id="pmLvl"><option value="">jak cała trasa (${LEVEL[$('rtype').value]?.n||''})</option>${Object.entries(LEVEL).map(([k,v])=>`<option value="${k}">${v.i} ${v.n}</option>`).join('')}</select>`:''}
