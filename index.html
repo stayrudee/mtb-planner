@@ -42,6 +42,19 @@ details summary{cursor:pointer;font-size:13px;color:var(--mut);margin-top:6px}
 .bmodes{font-size:12px;color:var(--mut)}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 8px}
 .warn b{color:#c92a2a}
+.tlabel span{position:absolute;white-space:nowrap;font:600 12px/1 system-ui,sans-serif;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 2px #fff;pointer-events:none}
+.wplist{margin-top:6px;border:1px solid var(--line);border-radius:6px;max-height:300px;overflow:auto}
+.wplist:empty{display:none}
+.wpr{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:6px;align-items:center;padding:5px 6px;border-bottom:1px solid var(--line);font-size:13px}
+.wpr:last-child{border-bottom:0}
+.wpr .n{width:24px;height:24px;border-radius:50%;background:var(--acc);color:#fff;font-weight:700;font-size:11px;display:flex;align-items:center;justify-content:center}
+.wpr .n.s{background:#2f9e44}.wpr .n.e{background:#c92a2a}.wpr .n.c{background:#fab005;color:#000}
+.wpr .t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}
+.wpr .t small{display:block;color:var(--mut)}
+.wpr .b{display:flex;gap:2px}
+.wpr .b button{min-height:30px;min-width:30px;padding:2px 6px;font-size:13px}
+.wpr input{font-size:15px;padding:4px}
+h2 span{font-weight:400}
 .legend{font-size:12px;color:var(--mut);display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;margin:2px 0 4px 26px}
 .legend i{display:inline-block;width:14px;height:4px;border-radius:2px;margin-right:-6px}
 .wp.c{width:20px;height:20px;background:#fab005;color:#000;font-size:12px;line-height:16px;text-align:center}
@@ -107,17 +120,24 @@ details summary{cursor:pointer;font-size:13px;color:var(--mut);margin-top:6px}
   </select>
   <label class="chk"><input type="checkbox" id="snap" checked> Snap to trails (off = straight line for next points)</label>
   <div class="row">
-    <button id="undo">Undo</button>
-    <button id="rev">Reverse</button>
-    <button id="loop">Close loop</button>
+    <button id="undo" title="Ctrl+Z">↶ Undo</button>
+    <button id="redo" title="Ctrl+Shift+Z">↷ Redo</button>
+    <button id="rev">⇄ Reverse</button>
+    <button id="loop">⟲ Close loop</button>
     <button id="clear">Clear</button>
   </div>
+  <h2>Waypoints <span id="wpCount"></span></h2>
+  <div id="wpList" class="wplist"></div>
   <div class="row">
     <button class="pri" id="gpx">Export GPX</button>
     <button id="imp">Import GPX</button>
     <input type="file" id="impf" accept=".gpx" hidden>
   </div>
-  <p class="note">Click the map to add points. Drag points to move them, click a point to delete it.</p>
+  <p class="note">Tap the map to add a point at the end. Tap the orange route to insert a point in between. Drag points to move them; tap a point for options.</p>
+  <h2>Saved routes</h2>
+  <div class="row" style="flex-wrap:nowrap"><input type="text" id="rtName" placeholder="Route name"><button id="rtSave">Save</button></div>
+  <div class="row"><button id="rtShare">Copy share link</button></div>
+  <div id="rtList" class="wplist"></div>
 
   <h2>Charging spots</h2>
   <label class="chk"><input type="checkbox" id="chOn" checked> Show huts &amp; chargers</label>
@@ -157,7 +177,8 @@ details summary{cursor:pointer;font-size:13px;color:var(--mut);margin-top:6px}
 
   <h2>Trails</h2>
   <label class="chk"><input type="checkbox" id="osmTr" checked> MTB singletracks by difficulty (OpenStreetMap, zoom 13+)</label>
-  <div class="legend"><i style="background:#2f9e44"></i>S0 <i style="background:#1c7ed6"></i>S1 <i style="background:#e03131"></i>S2 <i style="background:#212529"></i>S3 <i style="background:#9c36b5"></i>S4+ <i style="background:#868e96"></i>path</div>
+  <div class="legend"><i style="background:#2f9e44"></i>easy <i style="background:#1c7ed6"></i>medium <i style="background:#e03131"></i>difficult <i style="background:#212529"></i>very difficult <i style="background:#9c36b5"></i>extreme <i style="background:#868e96"></i>no grade</div>
+  <p class="note" style="margin-left:26px">Names show at zoom 14+. Grades from OSM mtb:scale (S0–S4+) or IMBA trail-centre colours.</p>
   <label class="chk"><input type="checkbox" id="wmOn"> Signed MTB routes (Waymarked Trails)</label>
   <label class="chk"><input type="checkbox" id="tfOn"> Trailforks heat lines (unofficial, may not load)</label>
   <details><summary>Use a different Trailforks tile URL</summary>
@@ -265,7 +286,8 @@ function updLinks(){
 map.on('moveend',updLinks);
 
 // ---------- route drawing ----------
-const routeLine = L.polyline([], {color:'#e8590c',weight:5,opacity:.95}).addTo(map);
+const routeLine = L.polyline([], {color:'#e8590c',weight:6,opacity:.95,bubblingMouseEvents:false}).addTo(map);
+routeLine.on('click',e=>{ if(addMode){ spotForm(e.latlng); return; } insertPoint(e.latlng); });
 const markers = L.layerGroup().addTo(map);
 
 function drawMarkers(){
@@ -273,16 +295,18 @@ function drawMarkers(){
   pts.forEach((p,i)=>{
     const cls = p.charge?'wp c':i===0?'wp s':(i===pts.length-1?'wp e':'wp'), sz=p.charge?20:14;
     const m = L.marker([p.lat,p.lng],{draggable:true,zIndexOffset:p.charge?500:0,title:p.name||'',icon:L.divIcon({className:'',html:`<div class="${cls}">${p.charge?'⚡':''}</div>`,iconSize:[sz,sz],iconAnchor:[sz/2,sz/2]})});
-    m.on('dragend',e=>{ const ll=e.target.getLatLng(); pts[i].lat=ll.lat; pts[i].lng=ll.lng; recompute(); });
-    m.on('click',()=>{ pts.splice(i,1); recompute(); });
+    m.on('dragstart',()=>commit());
+    m.on('dragend',e=>{ const ll=e.target.getLatLng(); pts[i].lat=ll.lat; pts[i].lng=ll.lng; delete pts[i].track; if(pts[i].auto) delete pts[i].name; recompute(); nameLater(pts[i]); });
+    m.on('click',()=>pointMenu(i));
     markers.addLayer(m);
   });
 }
 
 function onMapClick(e){
   if(addMode){ spotForm(e.latlng); return; }
-  pts.push({lat:e.latlng.lat,lng:e.latlng.lng,snap:$('snap').checked});
-  recompute();
+  commit();
+  const p={lat:e.latlng.lat,lng:e.latlng.lng,snap:$('snap').checked};
+  pts.push(p); recompute(); nameLater(p);
 }
 map.on('click',onMapClick);
 
@@ -300,7 +324,7 @@ async function routeChunk(chunk, rt){
 }
 
 async function recompute(){
-  drawMarkers();
+  drawMarkers(); updHistBtns(); renderList(); LS.set('pts',pts);
   const my = ++reqId;
   if(pts.length<2){ legs=[]; elev=null; render(); return; }
   if(!key && pts.slice(1).some(p=>p.snap)){ msg('Add a Mapy.com API key to snap to trails. Drawing straight lines for now.',true); }
@@ -310,9 +334,10 @@ async function recompute(){
   let i = 0;
   try{
     while(i < pts.length-1){
+      if(pts[i+1].track){ out.push(pts[i+1].track); i++; continue; }
       if(!pts[i+1].snap || !key){ out.push([[pts[i].lat,pts[i].lng],[pts[i+1].lat,pts[i+1].lng]]); i++; continue; }
       let j = i+1;
-      while(j+1 < pts.length && pts[j+1].snap && j-i < 16) j++;
+      while(j+1 < pts.length && pts[j+1].snap && !pts[j+1].track && j-i < 16) j++;
       msg('Routing…');
       const coords = await routeChunk(pts.slice(i,j+1), rt);
       if(my!==reqId) return;
@@ -342,6 +367,8 @@ function render(){
     const hrs = km/14 + up/600; // ~14 km/h on trail, +1 h per 600 m climbing
     $('sTime').textContent = Math.floor(hrs)+':'+String(Math.round(hrs%1*60)).padStart(2,'0');
   } else { $('sUp').textContent='–'; $('sTime').textContent = km? (km/14).toFixed(1)+' h':'–'; }
+  if(cs.length>1){ const ri=routeIndex(); ptKm=pts.map(p=>nearestOnRoute(ri,p.lat,p.lng).km); ptKm[0]=0; ptKm[pts.length-1]=km; } else ptKm=[];
+  renderList();
   updBattery();
   drawProfile();
   LS.set('pts',pts);
@@ -463,6 +490,131 @@ function drawProfile(){
     batt.stops.forEach(st=>{ s.innerHTML+=`<line x1="${X(st.km)}" x2="${X(st.km)}" y1="0" y2="${H-16}" stroke="#fab005" stroke-width="2"/><text x="${X(st.km)+3}" y="22" font-size="11" fill="#e67700">⚡</text>`; });
     if(batt.empty!==null) s.innerHTML+=`<line x1="${X(batt.empty)}" x2="${X(batt.empty)}" y1="0" y2="${H-16}" stroke="#c92a2a" stroke-width="2"/>`;
   }
+}
+
+// ---------- history (undo / redo) ----------
+let hist=[], fut=[];
+function commit(){ hist.push(JSON.stringify(pts)); if(hist.length>100) hist.shift(); fut=[]; updHistBtns(); }
+function undo(){ if(!hist.length) return; fut.push(JSON.stringify(pts)); pts=JSON.parse(hist.pop()); updHistBtns(); recompute(); }
+function redo(){ if(!fut.length) return; hist.push(JSON.stringify(pts)); pts=JSON.parse(fut.pop()); updHistBtns(); recompute(); }
+function updHistBtns(){ $('undo').disabled=!hist.length; $('redo').disabled=!fut.length; }
+document.addEventListener('keydown',e=>{
+  if(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+  const mod=e.ctrlKey||e.metaKey, k=e.key.toLowerCase();
+  if(mod && k==='z' && !e.shiftKey){ e.preventDefault(); undo(); }
+  else if(mod && (k==='y' || (k==='z' && e.shiftKey))){ e.preventDefault(); redo(); }
+  else if(k==='escape' && addMode) setAddMode(false);
+});
+
+// ---------- waypoint list ----------
+let ptKm=[];
+function renderList(){
+  const L_=$('wpList'); $('wpCount').textContent = pts.length?`(${pts.length})`:'';
+  if(!pts.length){ L_.innerHTML=''; return; }
+  L_.innerHTML = pts.map((p,i)=>{
+    const last=i===pts.length-1, cls=p.charge?'c':i===0?'s':last?'e':'';
+    const lab=p.charge?'⚡':i===0?'S':last?'F':i;
+    const how = i===0?'start':p.track?'GPX track':p.snap?'routed':'straight line';
+    const km = ptKm[i]!=null?`km ${ptKm[i].toFixed(1)} · `:'';
+    return `<div class="wpr" data-i="${i}"><div class="n ${cls}">${lab}</div>
+      <div class="t" data-a="go">${esc(p.name||`${p.lat.toFixed(4)}, ${p.lng.toFixed(4)}`)}<small>${km}${how}</small></div>
+      <div class="b"><button data-a="up" title="Move up" ${i===0?'disabled':''}>↑</button><button data-a="dn" title="Move down" ${last?'disabled':''}>↓</button><button data-a="menu" title="More">⋯</button><button data-a="del" title="Delete">✕</button></div></div>`;
+  }).join('');
+}
+$('wpList').addEventListener('click',e=>{
+  const row=e.target.closest('.wpr'), a=e.target.closest('[data-a]')?.dataset.a; if(!row||!a) return;
+  const i=+row.dataset.i;
+  if(a==='go'){ map.setView([pts[i].lat,pts[i].lng],Math.max(map.getZoom(),15)); pointMenu(i); return; }
+  if(a==='menu'){ pointMenu(i); return; }
+  commit();
+  if(a==='del') pts.splice(i,1);
+  if(a==='up' && i>0){ [pts[i-1],pts[i]]=[pts[i],pts[i-1]]; delete pts[i].track; delete pts[i-1].track; }
+  if(a==='dn' && i<pts.length-1){ [pts[i+1],pts[i]]=[pts[i],pts[i+1]]; delete pts[i].track; delete pts[i+1].track; }
+  if(a==='del' && pts[i]) delete pts[i].track;
+  recompute();
+});
+function pointMenu(i){
+  const p=pts[i]; if(!p) return;
+  const d=document.createElement('div'); d.className='pop';
+  d.innerHTML=`<b>Point ${i===0?'S':i===pts.length-1?'F':i}</b><input id="pmName" value="${esc(p.name||'')}" placeholder="Name">
+    ${i>0?`<select id="pmHow"><option value="snap">Route along trails</option><option value="line">Straight line to here</option>${p.track?'<option value="track">GPX track</option>':''}</select>`:''}
+    <button data-a="chg">${p.charge?'Remove charging stop':'⚡ Charging stop here'}</button>
+    <button data-a="dup">Ride back here later (add as last point)</button>
+    <button data-a="del">✕ Delete point</button>`;
+  const how=d.querySelector('#pmHow'); if(how) how.value=p.track?'track':p.snap?'snap':'line';
+  const pop=L.popup({autoPan:true}).setLatLng([p.lat,p.lng]).setContent(d).openOn(map);
+  d.querySelector('#pmName').onchange=e=>{ commit(); p.name=e.target.value.trim(); delete p.auto; render(); };
+  if(how) how.onchange=()=>{ commit(); if(how.value!=='track') delete p.track; p.snap=how.value==='snap'; recompute(); };
+  d.querySelector('[data-a=chg]').onclick=()=>{ commit(); p.charge=!p.charge; map.closePopup(pop); recompute(); };
+  d.querySelector('[data-a=dup]').onclick=()=>{ commit(); pts.push({lat:p.lat,lng:p.lng,snap:$('snap').checked,name:p.name}); map.closePopup(pop); recompute(); };
+  d.querySelector('[data-a=del]').onclick=()=>{ commit(); pts.splice(i,1); if(pts[i]) delete pts[i].track; map.closePopup(pop); recompute(); };
+}
+function insertPoint(ll){
+  if(pts.length<2){ onMapClick({latlng:ll}); return; }
+  const ri=routeIndex(), at=nearestOnRoute(ri,ll.lat,ll.lng).km;
+  let idx=pts.length-1;
+  for(let i=1;i<pts.length;i++){ if((ptKm[i]??nearestOnRoute(ri,pts[i].lat,pts[i].lng).km) >= at){ idx=i; break; } }
+  commit();
+  const p={lat:ll.lat,lng:ll.lng,snap:pts[idx].snap!==false};
+  if(pts[idx].track) delete pts[idx].track; // splitting a GPX leg: both halves get routed
+  pts.splice(idx,0,p); recompute(); nameLater(p);
+}
+// place names via Mapy.com reverse geocoding (needs "Reverse geocoding" allowed on the API key; silently skipped otherwise)
+let rgOff=false;
+async function nameLater(p){
+  if(!key || rgOff || p.name) return;
+  try{
+    const r=await fetch('https://api.mapy.com/v1/rgeocode?'+new URLSearchParams({lon:p.lng.toFixed(6),lat:p.lat.toFixed(6),lang:'pl',apikey:key}));
+    if(r.status===401||r.status===403){ rgOff=true; return; }
+    if(!r.ok) return;
+    const it=(await r.json()).items?.[0]; if(!it||p.name) return;
+    p.name = it.name + (it.location && it.location!==it.name ? ', '+String(it.location).split(',')[0] : ''); p.auto=true;
+    renderList(); LS.set('pts',pts);
+  }catch(e){}
+}
+
+// ---------- saved routes & share link ----------
+function renderSaved(){
+  const list=LS.get('routes',[]);
+  $('rtList').innerHTML=list.map((r,i)=>`<div class="wpr" data-i="${i}"><div class="n">${i+1}</div><div class="t" data-a="load">${esc(r.name)}<small>${r.km?r.km.toFixed(1)+' km · ':''}${r.up?r.up+' m · ':''}${new Date(r.t).toLocaleDateString()}</small></div><div class="b"><button data-a="load">Open</button><button data-a="del">✕</button></div></div>`).join('');
+}
+$('rtSave').onclick=()=>{
+  if(pts.length<2){ msg('Draw a route first.',true); return; }
+  const name=$('rtName').value.trim()||('Route '+new Date().toLocaleDateString());
+  const list=LS.get('routes',[]).filter(r=>r.name!==name);
+  list.unshift({name,pts,rtype:$('rtype').value,t:Date.now(),km:+$('sDist').textContent||0,up:parseInt($('sUp').textContent)||0});
+  LS.set('routes',list.slice(0,50)); renderSaved(); msg(`Saved "${name}" on this device.`);
+};
+$('rtList').addEventListener('click',e=>{
+  const row=e.target.closest('.wpr'), a=e.target.closest('[data-a]')?.dataset.a; if(!row||!a) return;
+  const list=LS.get('routes',[]), r=list[+row.dataset.i]; if(!r) return;
+  if(a==='del'){ list.splice(+row.dataset.i,1); LS.set('routes',list); renderSaved(); return; }
+  commit(); pts=JSON.parse(JSON.stringify(r.pts)); if(r.rtype) $('rtype').value=r.rtype; $('rtName').value=r.name;
+  recompute().then(()=>{ if(routeLine.getLatLngs().length) map.fitBounds(routeLine.getBounds(),{padding:[30,30]}); });
+});
+// share link: #route-<base64 of compact points>; GPX tracks are not included (too long for a link)
+function encodeRoute(){
+  return pts.map(p=>[p.lat.toFixed(5),p.lng.toFixed(5),(p.snap?1:0)+(p.charge?2:0),(p.name||'').replace(/[|~]/g,' ')].join('~')).join('|');
+}
+$('rtShare').onclick=async()=>{
+  if(pts.length<2){ msg('Draw a route first.',true); return; }
+  const b64=btoa(unescape(encodeURIComponent(encodeRoute()))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+  const url=location.origin+location.pathname+'#route-'+b64;
+  try{ await navigator.clipboard.writeText(url); msg('Share link copied. Anyone who opens it sees this route.'); }
+  catch(e){ msg('Copy this link: '+url); }
+};
+function loadFromHash(){
+  const h=location.hash; if(!h.startsWith('#route-')) return false;
+  try{
+    const s=decodeURIComponent(escape(atob(h.slice(7).replace(/-/g,'+').replace(/_/g,'/'))));
+    const np=s.split('|').map(x=>{ const [la,ln,f,n]=x.split('~'); return {lat:+la,lng:+ln,snap:!!(+f&1),charge:!!(+f&2),...(n?{name:n}:{})}; }).filter(p=>isFinite(p.lat)&&isFinite(p.lng));
+    if(np.length<2) return false;
+    if(pts.length) commit();
+    pts=np; history.replaceState(null,'',location.pathname);
+    recompute().then(()=>{ if(routeLine.getLatLngs().length) map.fitBounds(routeLine.getBounds(),{padding:[30,30]}); });
+    msg('Opened a shared route.');
+    return true;
+  }catch(e){ return false; }
 }
 
 // ---------- along-route helpers ----------
@@ -596,6 +748,7 @@ function insertChargeStop(s){
   const ri=routeIndex(), at=nearestOnRoute(ri,s.lat,s.lng).km;
   let idx=pts.length-1;
   for(let i=1;i<pts.length;i++){ if(nearestOnRoute(ri,pts[i].lat,pts[i].lng).km > at){ idx=i; break; } }
+  commit();
   pts.splice(idx,0,{lat:s.lat,lng:s.lng,snap:!!key,charge:true,name:s.name});
   msg(`Charging stop added: ${s.name} (km ${at.toFixed(1)}).`);
   recompute();
@@ -626,20 +779,43 @@ async function planCharge(){
 $('chPlan').onclick=planCharge;
 
 // ---------- trail overlays ----------
-const MTB_COL = ['#2f9e44','#1c7ed6','#e03131','#212529','#9c36b5','#9c36b5','#9c36b5'];
+// difficulty level 0..4: easy, intermediate, difficult, very difficult, extreme
+const DIFF_COL = ['#2f9e44','#1c7ed6','#e03131','#212529','#9c36b5'];
+const DIFF_NAME = ['easy','intermediate','difficult','very difficult','extreme'];
+function trailLevel(t){
+  const imba=parseInt(t['mtb:scale:imba']); // used by many Polish trail centres: 0 white,1 green,2 blue,3 black,4 double black
+  if(isFinite(imba)) return [0,0,1,3,4][Math.min(4,Math.max(0,imba))];
+  const sc=parseInt(t['mtb:scale']);        // singletrail scale S0..S6
+  if(isFinite(sc)) return Math.min(4,Math.max(0,sc));
+  return null;
+}
 const trailLayer = L.layerGroup().addTo(map);
 const trailWays = new Map(); const loadedTrailBounds=[];
 let wmLayer=null, trailTimer=null;
 function drawTrails(){
   trailLayer.clearLayers();
   if(!$('osmTr').checked || map.getZoom()<13) return;
-  const vb=map.getBounds().pad(0.2);
+  const vb=map.getBounds().pad(0.2), z=map.getZoom(), named=new Map();
   for(const w of trailWays.values()){
     if(!vb.intersects(w.b)) continue;
-    const sc=parseInt(w.t['mtb:scale']), has=isFinite(sc);
+    const lv=trailLevel(w.t), has=lv!==null;
     // non-interactive so a tap on a trail adds a route point instead of opening a popup
-    trailLayer.addLayer(L.polyline(w.c,{interactive:false,color:has?MTB_COL[Math.min(6,Math.max(0,sc))]:'#868e96',weight:has?4:2.5,opacity:has?.85:.7,dashArray:has?null:'4 5'}));
+    trailLayer.addLayer(L.polyline(w.c,{interactive:false,color:has?DIFF_COL[lv]:'#868e96',weight:has?(z>=15?5:4):2.5,opacity:has?.9:.7,dashArray:has?null:'4 5'}));
+    const nm=w.t.name||w.t['mtb:name']||w.t.ref;
+    if(nm && z>=14 && w.c.length>1 && map.getBounds().intersects(w.b)){
+      let px=0; for(let i=1;i<w.c.length;i++) px+=map.latLngToLayerPoint(w.c[i]).distanceTo(map.latLngToLayerPoint(w.c[i-1]));
+      if(px>60 && (!named.has(nm) || named.get(nm).px<px)) named.set(nm,{w,px,lv});
+    }
   }
+  // one label per trail name, on its longest visible piece, rotated along the line
+  [...named.entries()].sort((a,b)=>b[1].px-a[1].px).slice(0,80).forEach(([nm,{w,lv}])=>{
+    const m=Math.floor(w.c.length/2), a=map.latLngToLayerPoint(w.c[Math.max(0,m-1)]), b=map.latLngToLayerPoint(w.c[Math.min(w.c.length-1,m+1)]);
+    let ang=Math.atan2(b.y-a.y,b.x-a.x)*180/Math.PI; if(ang>90) ang-=180; if(ang<-90) ang+=180;
+    const mid = w.c.length%2 ? L.latLng(w.c[m]) : L.latLng((w.c[m-1][0]+w.c[m][0])/2,(w.c[m-1][1]+w.c[m][1])/2);
+    const col = lv===null?'#495057':DIFF_COL[lv];
+    trailLayer.addLayer(L.marker(mid,{interactive:false,keyboard:false,zIndexOffset:-100,icon:L.divIcon({className:'tlabel',iconSize:[0,0],
+      html:`<span style="color:${col};transform:translate(-50%,-50%) rotate(${ang.toFixed(0)}deg)">${esc(nm)}${lv!==null&&z>=15?' · '+DIFF_NAME[lv]:''}</span>`})}));
+  });
 }
 function refreshTrails(){
   clearTimeout(trailTimer);
@@ -649,7 +825,7 @@ function refreshTrails(){
     if(!loadedTrailBounds.some(x=>x.contains(b))){
       const bb=bboxStr(b);
       try{
-        const els=await overpass(`[out:json][timeout:25];(way["mtb:scale"](${bb});way["highway"="path"]["bicycle"~"yes|designated|permissive"](${bb});way["highway"="path"]["mtb"~"yes|designated"](${bb}););out geom tags;`);
+        const els=await overpass(`[out:json][timeout:25];(way["mtb:scale"](${bb});way["mtb:scale:imba"](${bb});way["highway"="path"]["bicycle"~"yes|designated|permissive"](${bb});way["highway"="path"]["mtb"~"yes|designated"](${bb}););out geom tags;`);
         els.forEach(e=>{ if(!e.geometry) return; const c=e.geometry.map(g=>[g.lat,g.lon]); trailWays.set(e.id,{id:e.id,t:e.tags||{},c,b:L.latLngBounds(c)}); });
         loadedTrailBounds.push(b);
       }catch(e){ msg('MTB trails from OpenStreetMap could not load right now.',true); }
@@ -682,17 +858,23 @@ $('impf').onchange = async e=>{
   const doc = new DOMParser().parseFromString(await f.text(),'application/xml');
   const tp=[...doc.querySelectorAll('trkpt,rtept')].map(n=>[+n.getAttribute('lat'),+n.getAttribute('lon')]).filter(c=>isFinite(c[0])&&isFinite(c[1]));
   if(tp.length<2){ msg('No track points in that GPX.',true); return; }
-  reqId++; pts=[{lat:tp[0][0],lng:tp[0][1],snap:false},{lat:tp[tp.length-1][0],lng:tp[tp.length-1][1],snap:false}];
-  legs=[tp]; drawMarkers(); render(); map.fitBounds(L.latLngBounds(tp),{padding:[30,30]}); fetchElevation(reqId);
+  commit();
+  pts=[{lat:tp[0][0],lng:tp[0][1],snap:false,name:'Start (GPX)'},{lat:tp[tp.length-1][0],lng:tp[tp.length-1][1],snap:false,track:tp,name:f.name.replace(/\.gpx$/i,'')}];
+  recompute(); map.fitBounds(L.latLngBounds(tp),{padding:[30,30]});
   msg('Imported '+tp.length+' points. Adding points continues from the end.');
   e.target.value='';
 };
 
 // ---------- controls ----------
-$('undo').onclick = ()=>{ pts.pop(); recompute(); };
-$('clear').onclick = ()=>{ pts=[]; recompute(); };
-$('rev').onclick = ()=>{ pts.reverse(); recompute(); };
-$('loop').onclick = ()=>{ if(pts.length>1){ pts.push({lat:pts[0].lat,lng:pts[0].lng,snap:$('snap').checked}); recompute(); } };
+$('undo').onclick = undo;
+$('redo').onclick = redo;
+$('clear').onclick = ()=>{ if(!pts.length) return; commit(); pts=[]; recompute(); msg('Route cleared. Undo brings it back.'); };
+$('rev').onclick = ()=>{ if(pts.length<2) return; commit();
+  // a fixed GPX leg belongs to the point it ends at; after reversing it ends at the previous point
+  const tr=pts.map(p=>p.track); pts.forEach(p=>delete p.track);
+  for(let i=1;i<tr.length;i++) if(tr[i]) pts[i-1].track=[...tr[i]].reverse();
+  pts.reverse(); if(pts[0].track) delete pts[0].track; recompute(); };
+$('loop').onclick = ()=>{ if(pts.length>1){ commit(); pts.push({lat:pts[0].lat,lng:pts[0].lng,snap:$('snap').checked}); recompute(); } };
 $('rtype').onchange = ()=>{ LS.set('rtype',$('rtype').value); recompute(); };
 $('base').onchange = ()=>{ LS.set('base',$('base').value); setBase(); };
 $('key').onchange = ()=>{ key=$('key').value.trim(); LS.set('key',key); setBase(); recompute(); };
@@ -705,7 +887,10 @@ new ResizeObserver(()=>{ map.invalidateSize(); drawProfile(); }).observe($('map'
 
 // ---------- init ----------
 setBase(); setStrava(); setTf(); setWm(); updLinks(); refreshSpots(); refreshTrails();
-pts = LS.get('pts',[]); recompute();
+pts = LS.get('pts',[]);
+if(!loadFromHash()) recompute();
+window.addEventListener('hashchange',loadFromHash);
+renderSaved();
 if(!key) msg('Paste a Mapy.com API key (bottom of the panel) to get Mapy maps, trail routing and elevation.');
 }
 </script>
