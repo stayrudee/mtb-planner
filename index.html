@@ -59,6 +59,7 @@ h2 span{font-weight:400}
 .stp.down{border-color:#7048e8}
 .wplist.steep{max-height:180px}
 .wpr .n.d{background:#7048e8}
+.legend.grl{margin:4px 0 0}
 .legend{font-size:12px;color:var(--mut);display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;margin:2px 0 4px 26px}
 .legend i{display:inline-block;width:14px;height:4px;border-radius:2px;margin-right:-6px}
 .wp.c{width:20px;height:20px;background:#fab005;color:#000;font-size:12px;line-height:16px;text-align:center}
@@ -96,6 +97,8 @@ h2 span{font-weight:400}
     <div class="opt" id="bOpt" hidden><span id="bOptTxt"></span> <button id="bOptApply">Use it</button></div>
   </div>
   <svg id="prof" preserveAspectRatio="none"></svg>
+  <div class="legend grl" id="grLegend" hidden></div>
+  <label class="chk"><input type="checkbox" id="grOn" checked> Colour route by gradient (ClimbPro style)</label>
   <div id="msg"></div>
   <div id="steepList" class="wplist steep"></div>
 
@@ -382,6 +385,7 @@ function render(){
   } else { steep=[]; $('sUp').textContent='–'; $('sTime').textContent = km? (km/14).toFixed(1)+' h':'–'; }
   if(cs.length>1){ const ri=routeIndex(); ptKm=pts.map(p=>nearestOnRoute(ri,p.lat,p.lng).km); ptKm[0]=0; ptKm[pts.length-1]=km; } else ptKm=[];
   renderList();
+  drawGrade();
   drawSteep();
   updBattery();
   drawProfile();
@@ -489,6 +493,31 @@ async function fetchElevation(my){
   }catch(e){}
 }
 
+// ---------- gradient colours (like Garmin ClimbPro) ----------
+const GRADE_CLS = [ // [min grade %, colour, label]
+  [-Infinity,'#4dabf7','downhill'],[-3,'#2f9e44','0–3%'],[3,'#fcc419','3–6%'],[6,'#fd7e14','6–9%'],[9,'#f03e3e','9–12%'],[12,'#a61e1e','12–18%'],[18,'#3b0a0a','18%+']];
+const gradeCls = g => { let c=0; for(let k=0;k<GRADE_CLS.length;k++) if(g*100>=GRADE_CLS[k][0]) c=k; return c; };
+const gradLayer = L.layerGroup().addTo(map);
+function gradeArray(){ // grade at each sample, measured over ~100 m centred on it
+  const {d,h}=elev, n=d.length, g=new Float32Array(n);
+  for(let i=0;i<n;i++){ let a=i,b=i; while(a>0 && d[i]-d[a]<0.05) a--; while(b<n-1 && d[b]-d[i]<0.05) b++;
+    const run=(d[b]-d[a])*1000; g[i]=run>5?(h[b]-h[a])/run:0; }
+  return g;
+}
+function runsByClass(){ // [{c, a, b}] consecutive samples of the same colour
+  const g=gradeArray(), out=[]; let a=0, c=gradeCls(g[0]);
+  for(let i=1;i<g.length;i++){ const ci=gradeCls(g[i]); if(ci!==c){ out.push({c,a,b:i}); a=i; c=ci; } }
+  out.push({c,a,b:g.length-1}); return out;
+}
+function drawGrade(){
+  gradLayer.clearLayers();
+  const on=$('grOn').checked && elev && elev.ll;
+  routeLine.setStyle(on?{color:'#fff',weight:9,opacity:.9}:{color:'#e8590c',weight:6,opacity:.95});
+  $('grLegend').hidden=!on;
+  if(!on) return;
+  runsByClass().forEach(r=>gradLayer.addLayer(L.polyline(elev.ll.slice(r.a,r.b+1),{interactive:false,color:GRADE_CLS[r.c][1],weight:5,opacity:1,lineCap:'round'})));
+}
+
 // ---------- steep sections (wypych / stromy zjazd) ----------
 let steep=[];
 const steepLayer = L.layerGroup().addTo(map);
@@ -547,8 +576,12 @@ function drawProfile(){
   const {d,h}=elev, mn=Math.min(...h), mx=Math.max(...h), rng=Math.max(20,mx-mn), D=d[d.length-1]||1;
   const X=v=>v/D*(W-2)+1, Y=v=>H-16-(v-mn)/rng*(H-28);
   const line=d.map((v,i)=>`${X(v).toFixed(1)},${Y(h[i]).toFixed(1)}`).join(' ');
-  s.innerHTML=`<polygon points="1,${H-16} ${line} ${W-1},${H-16}" fill="#e8590c" opacity=".18"/>
-   <polyline points="${line}" fill="none" stroke="#e8590c" stroke-width="2"/>
+  const grOn=$('grOn').checked && elev.ll;
+  const fill = grOn ? runsByClass().map(r=>{ const xs=[]; for(let i=r.a;i<=r.b;i++) xs.push(`${X(d[i]).toFixed(1)},${Y(h[i]).toFixed(1)}`);
+      return `<polygon points="${X(d[r.a]).toFixed(1)},${H-16} ${xs.join(' ')} ${X(d[r.b]).toFixed(1)},${H-16}" fill="${GRADE_CLS[r.c][1]}" opacity=".85"/>`; }).join('')
+    : `<polygon points="1,${H-16} ${line} ${W-1},${H-16}" fill="#e8590c" opacity=".18"/>`;
+  s.innerHTML=`${fill}
+   <polyline points="${line}" fill="none" stroke="${grOn?'#212529':'#e8590c'}" stroke-width="${grOn?1.2:2}"/>
    <text x="3" y="11" font-size="11" fill="currentColor">${Math.round(mx)} m</text>
    <text x="3" y="${H-3}" font-size="11" fill="currentColor">${Math.round(mn)} m</text>
    <text x="${W-3}" y="${H-3}" font-size="11" text-anchor="end" fill="currentColor">${D.toFixed(1)} km</text>`;
@@ -956,6 +989,9 @@ $('tfOp').oninput = ()=>{ LS.set('tfOp',$('tfOp').value); tfLayer&&tfLayer.setOp
 $('toggle').onclick = ()=>{ $('panel').classList.toggle('min'); $('toggle').textContent=$('panel').classList.contains('min')?'▴':'▾'; setTimeout(()=>map.invalidateSize(),50); };
 new ResizeObserver(()=>{ map.invalidateSize(); drawProfile(); }).observe($('map'));
 
+$('grLegend').innerHTML=GRADE_CLS.map(c=>`<i style="background:${c[1]}"></i>${c[2]}`).join(' ');
+{ const v=LS.get('grOn',null); if(v!==null) $('grOn').checked=v; }
+$('grOn').onchange=()=>{ LS.set('grOn',$('grOn').checked); render(); };
 // ---------- init ----------
 setBase(); setStrava(); setTf(); setWm(); updLinks(); refreshSpots(); refreshTrails();
 pts = LS.get('pts',[]);
