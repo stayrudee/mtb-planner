@@ -383,7 +383,7 @@ body:not(.acoustic) .acOnly{display:none!important}
     <a class="wbtn" href="https://apps.apple.com/app/id1463298887" target="_blank" rel="noopener"><b>1</b> Pobierz <b>Userscripts</b> (App Store, za darmo) i otwórz ją raz</a>
     <div class="note" style="margin:2px 0 6px 30px">Potem: Ustawienia → Aplikacje → Safari → Rozszerzenia → Userscripts → włącz, „Zezwalaj” dla wszystkich witryn.</div>
     <a class="wbtn" id="brInstall" href="tools/outrider-strava.user.js" target="_blank" rel="noopener"><b>2</b> Zainstaluj mostek Outrider → w Safari stuknij ikonę Userscripts → <b>Install</b></a>
-    <a class="wbtn" href="https://www.strava.com/maps/global-heatmap" target="_blank" rel="noopener"><b>3</b> Zaloguj się w Stravie (otwiera heatmapę), wróć tu i odśwież stronę</a>
+    <a class="wbtn" href="https://www.strava.com/maps/global-heatmap" target="_blank" rel="noopener"><b>3</b> Otwórz heatmapę Stravy (zaloguj się, przybliż mapę) – pojawi się „Outrider: dostęp zapisany ✓”. Wróć i odśwież</a>
     <div class="note" id="brState"></div>
   </div>
   <button id="brTest">🔍 Sprawdź połączenie z heatmapą</button>
@@ -502,7 +502,7 @@ function setBase(){
 const bridge={ready:false, seq:0, wait:new Map()};
 window.addEventListener('message',e=>{
   const d=e.data; if(!d || typeof d!=='object') return;   // no e.source check: Safari userscripts post from another world
-  if(d.type==='outrider-heat-ready'){ bridge.v=d.v; const was=bridge.ready; bridge.ready=!!d.ok; updBridgeInfo();
+  if(d.type==='outrider-heat-ready'){ bridge.v=d.v; bridge.pass=d.pass; bridge.miss=d.miss; const was=bridge.ready; bridge.ready=!!d.ok; updBridgeInfo();
     if(!was && bridge.ready){ if(!LS.get('brSeen',false)){ LS.set('brSeen',true); $('stSrc').value='bridge'; LS.set('stSrc','bridge'); $('stOn').checked=true; LS.set('stOn',true); toast('🧩 Heatmapa Stravy połączona'); } if($('stSrc').value==='bridge') setStrava(); } }
   if(d.type==='outrider-heat-res' && bridge.wait.has(d.id)){ const f=bridge.wait.get(d.id); bridge.wait.delete(d.id); f(d); }
 });
@@ -1857,6 +1857,8 @@ $('brTest').onclick=async()=>{
   const out=[], el=$('brDiag'); el.textContent='Sprawdzam…';
   out.push('Źródło: '+$('stSrc').selectedOptions[0].textContent);
   out.push(bridge.ready ? `✅ Mostek (userscript) odpowiada${bridge.v?' – wersja '+bridge.v:''}` : '❌ Mostek nie odpowiada: userscript nie działa na tej stronie (krok 1–2, zezwolenie dla stayrudee.github.io).');
+  if(bridge.ready && (bridge.v||1)<1.2) out.push('⚠️ Stara wersja skryptu – zainstaluj ponownie (krok 2), potrzebna 1.2.');
+  if(bridge.ready && (bridge.v||1)>=1.2) out.push(bridge.pass!=null ? `🎫 Przepustka heatmapy zapisana ${bridge.pass} h temu${bridge.pass>20?' – pewnie wygasła, otwórz heatmapę Stravy ponownie':''}` : (bridge.miss ? `❌ Safari ukrywa przepustkę Stravy (brak: ${bridge.miss})` : '🎫 Brak przepustki: otwórz w Safari strava.com/maps/global-heatmap (przycisk 3) i przybliż mapę'));
   if(bridge.ready){
     for(const [name,url] of [['nowy format (v20)',grayUrl('all',8,141,87)],['stary format (v19)',legacyUrl('all','hot',8,141,87)]]){
       try{ const b=await bridgeFetch(url); out.push(`✅ Kafel ${name}: OK (${b.byteLength} B)`); }
