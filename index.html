@@ -98,7 +98,7 @@ h2 span{font-weight:400}
 .wp.c{width:20px;height:20px;background:#fab005;color:#000;font-size:12px;line-height:16px;text-align:center}
 .chg{width:22px;height:22px;border-radius:6px;background:#fab005;border:2px solid #fff;box-shadow:0 0 0 1px #0007;font-size:13px;line-height:18px;text-align:center}
 .arr{width:12px;height:12px;display:flex;align-items:center;justify-content:center}
-.arr::before{content:'';border-left:7px solid #fff;border-top:4px solid transparent;border-bottom:4px solid transparent;filter:drop-shadow(0 0 1px #000) drop-shadow(0 0 1px #000)}
+.arr::before{content:'';width:6px;height:6px;margin-left:-3px;border-top:2.5px solid #fff;border-right:2.5px solid #fff;transform:rotate(45deg);filter:drop-shadow(0 0 1px #000a)} /* Garmin-style chevron › */
 .chg.plan{width:30px;height:24px;background:#fab005;font-weight:700;font-size:12px;line-height:20px;border-radius:12px}
 .chg.hut{background:#f08c00}.chg.mine{background:#20c997}
 .pop b{display:block;font-size:14px}.pop .k{color:#666;font-size:12px}.pop button,.pop input,.pop select{margin-top:6px;width:100%;font-size:15px;min-height:34px}
@@ -731,7 +731,7 @@ const arrowLayer = L.layerGroup().addTo(map);
 function drawArrows(){
   arrowLayer.clearLayers();
   const cs=routeLine.getLatLngs(); if(cs.length<2) return;
-  const SP=90, vb=map.getBounds().pad(0.1); let acc=SP/2;
+  const SP=map.getZoom()>=15?45:55, vb=map.getBounds().pad(0.1); let acc=SP/2;
   let prev=map.latLngToLayerPoint(cs[0]);
   for(let i=1;i<cs.length;i++){
     const cur=map.latLngToLayerPoint(cs[i]), seg=prev.distanceTo(cur);
