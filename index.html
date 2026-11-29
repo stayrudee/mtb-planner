@@ -6,6 +6,9 @@
 <title>Outsider</title>
 <meta name="apple-mobile-web-app-title" content="Outsider">
 <meta name="application-name" content="Outsider">
+<link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<meta name="theme-color" content="#7c9082">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&display=swap">
@@ -17,12 +20,17 @@
 @media(prefers-color-scheme:dark){:root{--bg:#0a0a0a;--card:#121212;--ink:#f5f5f5;--mut:#a0a0a0;--line:#2a2a2a;--muted:#1a1a1a;--sec:#1a1a1a;--accent:#36443a;
   --acc-fg:#000;--danger:#ef4444;--sh:0 1px 2px #0008,0 2px 10px #0008}}
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 html,body{margin:0;height:100%;font:15px/1.5 'DM Sans',system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:var(--ink);background:var(--bg)}
 #app{display:grid;grid-template-columns:340px 1fr;height:100%}
 #panel{overflow:auto;border-right:1px solid var(--line);padding:14px 16px 24px}
 #map{height:100%;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 h1{font-size:20px;margin:0 0 12px;font-weight:700;letter-spacing:-.01em;display:flex;align-items:center;gap:8px}
-h1::before{content:'';width:22px;height:22px;border-radius:var(--r);background:var(--acc) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 18l6-9 4 6 3-4 5 7z'/%3E%3C/svg%3E") center/16px no-repeat}
+h1::before{content:'';width:26px;height:26px;background:url(assets/logo.svg) center/contain no-repeat;flex:none}
+h1{cursor:pointer;position:relative}
+.phead{position:relative;margin:-14px -16px 0;padding:14px 16px 2px;overflow:hidden}
+.phead canvas{position:absolute;inset:0;width:100%;height:100%;opacity:.38;pointer-events:none}
+.phead>*{position:relative}
 #panel{background:var(--bg)}
 .stats b{letter-spacing:-.02em}
 .note{line-height:1.45}
@@ -117,6 +125,22 @@ h2 span{font-weight:400}
 .wp.s.flag svg{margin-left:2px}
 .wp.e.loop{transform:translate(14px,-14px)} /* loop: keep the finish flag visible next to the start */
 .wpr .n.e{background:#fff;border:2px solid #212529}
+#splash{position:fixed;inset:0;z-index:5000;display:flex;align-items:center;justify-content:center;background:var(--bg);transition:opacity .45s}
+#splash[hidden]{display:none}
+#splash.out{opacity:0;pointer-events:none}
+#forest{position:absolute;inset:0;width:100%;height:100%}
+.sp-card{position:relative;width:min(420px,calc(100% - 32px));padding:28px 26px 18px;text-align:center;background:color-mix(in srgb,var(--card) 82%,transparent);
+  backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);border:1px solid var(--line);border-radius:calc(var(--r)*3);box-shadow:var(--sh)}
+.sp-card img{display:block;margin:0 auto 10px;border-radius:18px;box-shadow:var(--sh)}
+.sp-title{font-size:44px;line-height:1.05;margin:0 0 8px;border:0;padding:0;color:var(--ink);letter-spacing:-.03em;font-weight:700}
+.sp-tag{color:var(--mut);margin:0 auto 18px;max-width:34ch;text-wrap:balance}
+.sp-card button{display:block;width:100%;margin-top:8px;min-height:46px;font-size:16px}
+.sp-card button[hidden]{display:none}
+.sp-chk{justify-content:center;margin-top:14px;font-size:13px;color:var(--mut)}
+.sp-foot{font-size:11px;color:var(--mut);margin:10px 0 0}
+#toast{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%) scale(.9);background:color-mix(in srgb,var(--ink) 86%,transparent);color:var(--bg);
+  padding:10px 18px;border-radius:calc(var(--r)*3);font-weight:600;font-size:16px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:4000}
+#toast.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
 .legend{font-size:12px;color:var(--mut);display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;margin:2px 0 4px 26px}
 .legend i{display:inline-block;width:14px;height:4px;border-radius:2px;margin-right:-6px}
 .wp.c{width:20px;height:20px;background:#fab005;color:#000;font-size:12px;line-height:16px;text-align:center}
@@ -140,10 +164,23 @@ h2 span{font-weight:400}
 </style>
 </head>
 <body>
+<div id="splash" hidden>
+  <canvas id="forest" aria-hidden="true"></canvas>
+  <div class="sp-card">
+    <img src="assets/logo.svg" alt="" width="84" height="84">
+    <h2 class="sp-title">Outsider</h2>
+    <p class="sp-tag">Planer tras MTB i eMTB: single z trudnością, bateria Kenevo, ładowanie po drodze, wypych i strome zjazdy.</p>
+    <button class="pri sp-go" id="spGo">Planuj trasę →</button>
+    <button id="spLast" hidden></button>
+    <button id="spSaved" hidden></button>
+    <label class="chk sp-chk"><input type="checkbox" id="spOff"> Nie pokazuj przy starcie</label>
+    <p class="sp-foot">Mapy © Seznam.cz · dane © OpenStreetMap</p>
+  </div>
+</div>
 <div id="app">
 <aside id="panel">
   <button id="toggle">▾</button>
-  <h1>Outsider</h1>
+  <div class="phead"><canvas id="headForest" aria-hidden="true"></canvas><h1 id="appTitle" title="Strona startowa">Outsider</h1></div>
 
   <div class="stats">
     <div><b id="sDist">0</b><span>km</span></div>
@@ -209,7 +246,7 @@ h2 span{font-weight:400}
     <button id="imp">Import GPX</button>
     <input type="file" id="impf" accept=".gpx" hidden>
   </div>
-  <p class="note"><b>Tap</b> the map: info about the place. <b>Press and hold</b>: add a point (on the route: insert it there). Drag the white <b>+</b> in the middle of a leg to add a point in between. Right-click does the same on a computer. Drag points to move them; tap a point for options.</p>
+  <p class="note"><b>Tap</b> the map: info about the place. <b>Press and hold</b>: add a point (on the route: insert it there). Drag the white <b>+</b> in the middle of a leg to add a point in between. Right-click does the same on a computer. <b>Two-finger tap</b>: undo, <b>three-finger tap</b>: redo. Drag points to move them; tap a point for options.</p>
   <h2>Saved routes</h2>
   <div class="row" style="flex-wrap:nowrap"><input type="text" id="rtName" placeholder="Route name"><button id="rtSave">Save</button></div>
   <div class="row"><button id="rtShare">Copy share link</button></div>
@@ -291,6 +328,7 @@ h2 span{font-weight:400}
   <p class="note">Free key at developer.mapy.com → My Account. Stored only in this browser.</p>
 </aside>
 <div id="map"></div>
+<div id="toast" role="status" aria-live="polite"></div>
 </div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -489,7 +527,26 @@ let lpTimer=null, lpStart=null, lpFired=0; const lpPtrs=new Set();
   mc.addEventListener('pointermove',e=>{ if(lpStart && Math.hypot(e.clientX-lpStart.x,e.clientY-lpStart.y)>10){ clearTimeout(lpTimer); lpStart=null; } });
   ['pointerup','pointercancel','pointerleave'].forEach(t=>mc.addEventListener(t,e=>{ lpPtrs.delete(e.pointerId); clearTimeout(lpTimer); lpStart=null; }));
   map.on('contextmenu',e=>{ if(Date.now()-lpFired<1200) return; lpFired=Date.now(); longPress(e.latlng); }); // desktop right-click
+  // two-finger tap = undo, three-finger tap = redo (a pinch moves the fingers, so it is not a tap)
+  let tg=null;
+  mc.addEventListener('touchstart',e=>{
+    if(e.target.closest('.leaflet-control,.leaflet-popup')) return;
+    if(!tg) tg={t:Date.now(),max:0,moved:false,start:{}};
+    tg.max=Math.max(tg.max,e.touches.length);
+    for(const t of e.changedTouches) tg.start[t.identifier]=[t.clientX,t.clientY];
+    if(e.touches.length>1){ clearTimeout(lpTimer); lpStart=null; }
+  },{passive:true});
+  mc.addEventListener('touchmove',e=>{ if(!tg) return; for(const t of e.changedTouches){ const s0=tg.start[t.identifier]; if(s0 && Math.hypot(t.clientX-s0[0],t.clientY-s0[1])>14) tg.moved=true; } },{passive:true});
+  const tEnd=e=>{ if(!tg || e.touches.length) return;
+    const g=tg; tg=null;
+    if(g.moved || Date.now()-g.t>400) return;
+    if(g.max===2){ if(hist.length){ undo(); toast('↶ Cofnięto'); } else toast('Nie ma czego cofnąć'); }
+    else if(g.max===3){ if(fut.length){ redo(); toast('↷ Ponowiono'); } else toast('Nie ma czego ponowić'); }
+  };
+  mc.addEventListener('touchend',tEnd); mc.addEventListener('touchcancel',()=>{ tg=null; });
 }
+let toastT=0;
+function toast(t){ const el=$('toast'); el.textContent=t; el.classList.add('on'); clearTimeout(toastT); toastT=setTimeout(()=>el.classList.remove('on'),1100); }
 let infoReq=0;
 function showInfo(ll, onRoute){
   const my=++infoReq, d=document.createElement('div'); d.className='pop';
@@ -829,7 +886,7 @@ $('steepList').addEventListener('click',e=>{ const row=e.target.closest('.wpr');
 function drawProfile(){
   const s=$('prof'); const W=s.clientWidth||300, H=s.clientHeight||110;
   s.setAttribute('viewBox',`0 0 ${W} ${H}`);
-  if(!elev){ s.innerHTML = `<text x="${W/2}" y="${H/2}" text-anchor="middle" font-size="12" fill="currentColor" opacity=".5">${pts.length<2?'Click the map to start':'Elevation profile needs an API key'}</text>`; return; }
+  if(!elev){ s.innerHTML = `<text x="${W/2}" y="${H/2}" text-anchor="middle" font-size="12" fill="currentColor" opacity=".5">${pts.length<2?'Przytrzymaj palec na mapie, żeby zacząć':'Profil wysokości wymaga klucza API'}</text>`; return; }
   const {d,h}=elev, mn=Math.min(...h), mx=Math.max(...h), rng=Math.max(20,mx-mn), D=d[d.length-1]||1;
   const X=v=>v/D*(W-2)+1, Y=v=>H-16-(v-mn)/rng*(H-28);
   const line=d.map((v,i)=>`${X(v).toFixed(1)},${Y(h[i]).toFixed(1)}`).join(' ');
@@ -1615,6 +1672,94 @@ function syncTb(){
 }
 { const _u=updHistBtns; updHistBtns=function(){ _u(); syncTb(); }; }
 { const _s=setAddMode; setAddMode=function(on){ _s(on); syncTb(); }; }
+
+// ---------- ASCII forest (start page background + panel header) ----------
+function makeForest(cv, o={}){
+  const ctx=cv.getContext('2d'), dark=matchMedia('(prefers-color-scheme: dark)').matches;
+  const COL = dark ? ['#26302a','#4d5e52','#8fa394','#e8590c'] : ['#d4dacb','#9aab9e','#4f6155','#e8590c'];
+  const FS=o.fs||14; let W,H,cw,chh,cols,rows,trees=[],raf=0,t0=performance.now(),running=false;
+  const rnd=(a,b)=>a+Math.random()*(b-a);
+  function layout(){
+    const dpr=Math.min(2,devicePixelRatio||1); W=cv.clientWidth; H=cv.clientHeight; if(!W||!H) return false;
+    cv.width=W*dpr; cv.height=H*dpr; ctx.setTransform(dpr,0,0,dpr,0,0);
+    ctx.font=`${FS}px ui-monospace,Menlo,Consolas,monospace`; ctx.textBaseline='top';
+    cw=ctx.measureText('M').width; chh=Math.round(FS*1.15); cols=Math.ceil(W/cw)+1; rows=Math.ceil(H/chh)+1;
+    const hz=Math.round(rows*(o.horizon||.6)); trees=[];
+    // far, mid, near layers: [count per 100 cols, height range, base row, speed]
+    [[22,[3,6],hz,0.25],[12,[6,11],hz+Math.round(rows*.08),0.6],[5,[12,22],rows-1,1.3]].forEach(([n,[a,b],base,sp],L)=>{
+      const k=Math.max(2,Math.round(n*cols/100));
+      for(let i=0;i<k;i++){ let x=rnd(0,cols); if(L===2 && x>cols*.3 && x<cols*.7) x = x<cols/2 ? rnd(0,cols*.28) : rnd(cols*.72,cols);
+        trees.push({L,x,h:Math.round(rnd(a,b)),base,sp,ph:rnd(0,6)}); }
+    });
+    return true;
+  }
+  function frame(now){
+    const t=(now-t0)/1000;
+    const grid=[0,1,2,3].map(()=>Array.from({length:rows},()=>Array(cols).fill(' ')));
+    const hz=Math.round(rows*(o.horizon||.6));
+    // ground texture + winding trail toward the viewer
+    for(let r=hz;r<rows;r++){ const d=(r-hz)/(rows-hz||1);
+      for(let c=0;c<cols;c++){ const v=Math.sin(c*12.9898+r*78.233)*43758.5453%1; if(Math.abs(v)<.05*(1-d*.5)) grid[0][r][c]=v>0?'.':','; }
+      const cx=cols/2+Math.sin(r*.22-t*.8)*cols*.12*(1-d*.3), w=1+d*cols*.07;
+      const L1=Math.round(cx-w), R1=Math.round(cx+w);
+      if(L1>=0&&L1<cols) grid[3][r][L1]=((r+Math.floor(t*5))%2)?':':'.';
+      if(R1>=0&&R1<cols) grid[3][r][R1]=((r+Math.floor(t*5))%2)?':':'.';
+    }
+    // distant mountain ridges (two ranges, slow parallax) + sparse drifting mist
+    for(let c=0;c<cols;c++){
+      const x1=c+t*.12, x2=c+t*.3;
+      const r1=Math.round(hz - rows*(.24+.12*Math.sin(x1*.045)+.06*Math.sin(x1*.13+1.7)));
+      const r2=Math.round(hz - rows*(.08+.06*Math.sin(x2*.07+2.1)+.03*Math.sin(x2*.21)));
+      for(let r=Math.max(0,r1);r<hz;r++){ const e=r===r1; grid[0][r][c]= e ? (Math.sin(x1*.045+.06)>Math.sin(x1*.045)?'/':'\\'.slice(0,1)) : ((c*7+r*3)%11===0?'.':' '); }
+      for(let r=Math.max(0,r2);r<hz;r++){ if(r===r2) grid[1][r][c]= Math.sin((x2+1)*.07+2.1)>Math.sin(x2*.07+2.1)?'/':'\\'.slice(0,1); else if((c*5+r)%7===0) grid[0][r][c]=':'; }
+    }
+    for(let r=2;r<hz;r+=3) for(let c=0;c<cols;c++){ const v=Math.sin((c+t*2)*.08+r)*Math.sin(r*.5-t*.15); if(v>.985) grid[0][r][c]='~'; }
+    // trees (drifting = walking through the forest)
+    trees.forEach(tr=>{
+      let x=(tr.x - t*tr.sp*(o.speed??1)) % (cols+20); if(x<-10) x+=cols+20;
+      const sway=Math.sin(t*.9+tr.ph)*(tr.L===2?.6:.3), g=grid[Math.min(2,tr.L)];
+      const top=tr.base-tr.h;
+      for(let r=Math.max(0,top);r<=Math.min(rows-1,tr.base);r++){
+        const k=r-top, trunk=k>tr.h-Math.max(1,Math.round(tr.h*.15));
+        if(trunk){ const c=Math.round(x); if(c>=0&&c<cols) g[r][c]='|'; continue; }
+        const tier=k%Math.max(2,Math.round(tr.h/4)), half=(k*.55+.3)*(1-tier*.12)+ (k>0?.4:0);
+        const xl=Math.round(x-half+sway*k/tr.h), xr=Math.round(x+half+sway*k/tr.h);
+        for(let c=Math.max(0,xl);c<=Math.min(cols-1,xr);c++) g[r][c] = k===0?'^' : c===xl?'/' : c===xr?'\\' : ((c+r)%3?'*':'^');
+      }
+    });
+    ctx.clearRect(0,0,W,H);
+    for(let L=0;L<4;L++){ ctx.fillStyle=COL[L]; for(let r=0;r<rows;r++) ctx.fillText(grid[L][r].join(''),0,r*chh); }
+  }
+  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let last=0;
+  function loop(now){ if(!running) return; if(now-last>(o.fpsMs||50)){ last=now; frame(now); } raf=requestAnimationFrame(loop); }
+  return {
+    start(){ if(!layout()) return; if(reduce){ frame(performance.now()+8000); return; } if(running) return; running=true; raf=requestAnimationFrame(loop); },
+    stop(){ running=false; cancelAnimationFrame(raf); },
+    resize(){ if(layout() && (reduce||!running)) frame(performance.now()); }
+  };
+}
+const forest=makeForest($('forest'),{fs:15});
+const headForest=makeForest($('headForest'),{fs:9,horizon:.55,speed:.6,fpsMs:90});
+addEventListener('resize',()=>{ forest.resize(); headForest.resize(); });
+function showSplash(){
+  const saved=LS.get('routes',[]), last=LS.get('pts',[]);
+  $('spLast').hidden=last.length<2; $('spLast').textContent=`↺ Kontynuuj ostatnią trasę (${last.length} pkt)`;
+  $('spSaved').hidden=!saved.length; $('spSaved').textContent=`📁 Zapisane trasy (${saved.length})`;
+  $('spOff').checked=!!LS.get('noSplash',false);
+  $('splash').hidden=false; $('splash').classList.remove('out'); forest.start();
+}
+function hideSplash(then){
+  $('splash').classList.add('out');
+  setTimeout(()=>{ $('splash').hidden=true; forest.stop(); map.invalidateSize(); if(then) then(); },450);
+}
+$('spGo').onclick=()=>hideSplash(()=>{ if(!pts.length) msg('Przytrzymaj palec na mapie, żeby dodać start. Stuknięcie pokazuje informacje o miejscu.'); });
+$('spLast').onclick=()=>hideSplash(()=>$('tbFit').click());
+$('spSaved').onclick=()=>hideSplash(()=>{ $('panel').classList.remove('min'); $('rtList').scrollIntoView({behavior:'smooth',block:'center'}); });
+$('spOff').onchange=()=>LS.set('noSplash',$('spOff').checked);
+$('appTitle').onclick=showSplash;
+headForest.start();
+if(!location.hash.startsWith('#route-') && !LS.get('noSplash',false)) showSplash();
 
 // ---------- init ----------
 setBase(); setStrava(); setWm(); updLinks(); refreshSpots(); refreshTrails();
