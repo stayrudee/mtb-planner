@@ -1,4 +1,4 @@
-# Outsider
+# Wyrypa
 
 MTB / eMTB route planner.
 
