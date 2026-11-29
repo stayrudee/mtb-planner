@@ -12,7 +12,7 @@
 html,body{margin:0;height:100%;font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:var(--ink);background:var(--bg)}
 #app{display:grid;grid-template-columns:340px 1fr;height:100%}
 #panel{overflow:auto;border-right:1px solid var(--line);padding:14px 16px 24px}
-#map{height:100%}
+#map{height:100%;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 h1{font-size:19px;margin:0 0 10px}
 h2{font-size:13px;margin:18px 0 6px;color:var(--mut);font-weight:600}
 label{display:block;font-size:13px;margin:6px 0 2px;color:var(--mut)}
@@ -73,6 +73,17 @@ h2 span{font-weight:400}
 .gpxb{border:0;border-radius:10px;box-shadow:0 1px 6px #0004;min-height:34px;font-size:13px;font-weight:600;background:var(--acc);color:#fff}
 .me{width:18px;height:18px;border-radius:50%;background:#228be6;border:3px solid #fff;box-shadow:0 0 0 6px #228be633}
 @media(max-width:760px){.seg button span{display:none}.sum{max-width:180px;font-size:12px}}
+.lyr{position:relative;display:flex;flex-direction:column;align-items:flex-end}
+#lyrBtn{border:0;border-radius:10px;box-shadow:0 1px 6px #0004;min-height:40px;padding:0 12px;font-size:17px;background:var(--bg);color:var(--ink);display:flex;align-items:center;gap:6px}
+#lyrBtn span{font-size:13px;font-weight:600}
+#lyrPanel{margin-top:6px;background:var(--bg);color:var(--ink);border-radius:10px;box-shadow:0 2px 12px #0005;padding:8px 12px;width:250px;max-height:70vh;overflow:auto;font-size:14px}
+#lyrPanel label{display:flex;align-items:center;gap:8px;padding:6px 0;cursor:pointer}
+#lyrPanel .lh{font-size:12px;color:var(--mut);font-weight:600;margin:8px 0 2px}
+#lyrPanel select{width:100%;font-size:15px;padding:6px}
+#lyrPanel button{width:100%;margin-top:10px;font-size:14px}
+.segend{width:14px;height:14px;display:flex;align-items:center;justify-content:center}
+.segend::before{content:'';border-left:9px solid #fc4c02;border-top:6px solid transparent;border-bottom:6px solid transparent;filter:drop-shadow(0 0 1px #fff)}
+@media(max-width:760px){#lyrBtn span{display:none}}
 .legend{font-size:12px;color:var(--mut);display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;margin:2px 0 4px 26px}
 .legend i{display:inline-block;width:14px;height:4px;border-radius:2px;margin-right:-6px}
 .wp.c{width:20px;height:20px;background:#fab005;color:#000;font-size:12px;line-height:16px;text-align:center}
@@ -141,7 +152,7 @@ h2 span{font-weight:400}
   <select id="rtype">
     <option value="bike_road">🚴 Gravel – drogi i szlaki rowerowe, spokojne drogi</option>
     <option value="bike_mountain" selected>🚵 MTB – leśne drogi i ścieżki</option>
-    <option value="foot_hiking">🥾 Hardcore – jak trasy piesze, po szlakach turystycznych</option>
+    <option value="foot_hiking">🤘🚵 Hardcore – jak trasy piesze, po szlakach turystycznych</option>
   </select>
   <p class="note">Mapy.com has no gravel profile, so Gravel uses its bike routing. Any single leg can use a different level: tap the point at its end → “Ten odcinek”.</p>
   <label class="chk"><input type="checkbox" id="snap" checked> Snap to trails (off = straight line for next points)</label>
@@ -165,7 +176,7 @@ h2 span{font-weight:400}
     <button id="imp">Import GPX</button>
     <input type="file" id="impf" accept=".gpx" hidden>
   </div>
-  <p class="note">Tap the map to add a point at the end. Tap the orange route to insert a point in between. Drag points to move them; tap a point for options.</p>
+  <p class="note"><b>Tap</b> the map: info about the place. <b>Press and hold</b>: add a point (on the route: insert it there). Right-click does the same on a computer. Drag points to move them; tap a point for options.</p>
   <h2>Saved routes</h2>
   <div class="row" style="flex-wrap:nowrap"><input type="text" id="rtName" placeholder="Route name"><button id="rtSave">Save</button></div>
   <div class="row"><button id="rtShare">Copy share link</button></div>
@@ -195,17 +206,36 @@ h2 span{font-weight:400}
   <h2>Strava heatmap</h2>
   <label class="chk"><input type="checkbox" id="stOn" checked> Show heatmap</label>
   <div class="row" style="flex-wrap:nowrap">
-    <select id="stAct"><option value="ride">Ride</option><option value="all">All</option><option value="run">Run</option><option value="winter">Winter</option></select>
+    <select id="stAct">
+      <option value="ride">🚲 All bikes</option><option value="sport_MountainBikeRide">🚵 MTB</option><option value="sport_EMountainBikeRide">⚡🚵 eMTB</option>
+      <option value="sport_EBikeRide">⚡🚲 eBike</option><option value="sport_GravelRide">🚴 Gravel</option><option value="sport_Ride">🚴 Road</option>
+      <option value="all">All sports</option><option value="run">Foot</option><option value="winter">Winter</option></select>
     <select id="stCol"><option value="hot">Hot</option><option value="blue">Blue</option><option value="bluered">Blue-red</option><option value="purple">Purple</option><option value="gray">Gray</option></select>
   </div>
   <label>Source</label>
   <select id="stSrc">
+    <option value="proxy">Proxy nakarte.me (works on iPad, no login)</option>
     <option value="auth">Logged-in (high zoom, needs strava.com cookies)</option>
     <option value="pub">Public (low zoom only)</option>
     <option value="custom">Custom URL template</option>
   </select>
   <input type="text" id="stUrl" placeholder="https://…/{z}/{x}/{y}.png" hidden>
   <label>Opacity</label><input type="range" id="stOp" min="0" max="1" step="0.05" value="0.7">
+
+  <h2>Strava segments</h2>
+  <label class="chk"><input type="checkbox" id="stvOn" checked> Show segments</label>
+  <div class="row"><button id="stvConn">Connect Strava</button><button id="stvLoad" class="pri">Load segments in view</button></div>
+  <div id="stvInfo" class="note"></div>
+  <details><summary>Setup (one time, 3 min)</summary>
+    <ol class="note" style="padding-left:18px">
+      <li>Open <a href="https://www.strava.com/settings/api" target="_blank" rel="noopener">strava.com/settings/api</a> and create an app (any name, website: https://stayrudee.github.io).</li>
+      <li>Set <b>Authorization Callback Domain</b> to <b>stayrudee.github.io</b>.</li>
+      <li>Paste Client ID and Client Secret below, then tap Connect Strava.</li>
+    </ol>
+    <div class="grid2"><div><label>Client ID</label><input type="text" id="stvId" inputmode="numeric"></div><div><label>Client Secret</label><input type="password" id="stvSec"></div></div>
+    <label>…or paste an access token (from the same page, valid 6 h)</label><input type="password" id="stvTok">
+    <p class="note">Stored only in this browser. Strava's API returns at most 10 segments per area, so the view is split into 9 parts (9 requests). It cannot filter e-bike segments; for e-bike use the eMTB / eBike heatmap above.</p>
+  </details>
 
   <h2>Trails</h2>
   <label class="chk"><input type="checkbox" id="osmTr" checked> MTB singletracks by difficulty (OpenStreetMap, zoom 13+)</label>
@@ -250,6 +280,8 @@ let reqId = 0;
 
 $('key').value = key;
 ['rtype','base','stAct','stCol','stSrc','stUrl','tfUrl'].forEach(id => { const v = LS.get(id,null); if(v!==null) $(id).value = v; });
+if(LS.get('stSrc',null)===null && /iPad|iPhone|Macintosh/.test(navigator.userAgent) && 'ontouchend' in document) $('stSrc').value='proxy';
+if(!$('stAct').value) $('stAct').value='ride';
 ['stOn','tfOn'].forEach(id => { const v = LS.get(id,null); if(v!==null) $(id).checked = v; });
 ['stOp','tfOp'].forEach(id => { const v = LS.get(id,null); if(v!==null) $(id).value = v; });
 
@@ -287,6 +319,7 @@ function setBase(){
 function stravaUrl(){
   const a=$('stAct').value, c=$('stCol').value, src=$('stSrc').value;
   if(src==='custom') return {u:$('stUrl').value.trim(), mz:15};
+  if(src==='proxy') return {u:`https://proxy.nakarte.me/https/content-a.strava.com/identified/globalheat/${a}/${c}/{z}/{x}/{y}.png?px=512`, mz:15};
   if(src==='pub') return {u:`https://heatmap-external-{s}.strava.com/tiles/${a}/${c}/{z}/{x}/{y}.png?v=19`, mz:11, s:'abc'};
   return {u:`https://content-a.strava.com/identified/globalheat/${a}/${c}/{z}/{x}/{y}.png?v=19`, mz:15};
 }
@@ -298,7 +331,7 @@ function setStrava(){
   stLayer = L.tileLayer(o.u,{maxNativeZoom:o.mz,maxZoom:19,opacity:+$('stOp').value,subdomains:o.s||'abc',zIndex:5,
     attribution:'Heatmap &copy; <a href="https://www.strava.com/maps/global-heatmap" target="_blank">Strava</a>'}).addTo(map);
   let fails=0; stLayer.on('tileerror',()=>{ if(++fails===6) msg(/iPad|iPhone|Macintosh/.test(navigator.userAgent)&&'ontouchend' in document
-    ? 'Strava heatmap is blocked: Safari does not send your Strava login to other sites. Try Settings → Apps → Safari → turn off "Prevent Cross-Site Tracking", log in at strava.com/maps/global-heatmap, then reload. Use "Open this view in → Strava heatmap" as a fallback.'
+    ? 'Strava heatmap is blocked: switch Source to "Proxy nakarte.me". (Safari does not send your Strava login to other sites.) Try Settings → Apps → Safari → turn off "Prevent Cross-Site Tracking", log in at strava.com/maps/global-heatmap, then reload. Use "Open this view in → Strava heatmap" as a fallback.'
     : 'Strava tiles are not loading. Log in at strava.com/maps/global-heatmap in this browser and reload, or switch the source to Public.',true); });
 }
 function setTf(){
@@ -320,7 +353,7 @@ map.on('moveend',updLinks);
 
 // ---------- route drawing ----------
 const routeLine = L.polyline([], {color:'#e8590c',weight:6,opacity:.95,bubblingMouseEvents:false}).addTo(map);
-routeLine.on('click',e=>{ if(addMode){ spotForm(e.latlng); return; } insertPoint(e.latlng); });
+routeLine.on('click',e=>{ if(Date.now()-lpFired<900) return; if(addMode){ spotForm(e.latlng); return; } showInfo(e.latlng,true); });
 const markers = L.layerGroup().addTo(map);
 
 function drawMarkers(){
@@ -335,13 +368,79 @@ function drawMarkers(){
   });
 }
 
-function onMapClick(e){
-  if(addMode){ spotForm(e.latlng); return; }
+// short tap = info about the place, long press = add to the route (on the route itself: insert)
+function appendPoint(ll){
   commit();
-  const p={lat:e.latlng.lat,lng:e.latlng.lng,snap:$('snap').checked};
+  const p={lat:ll.lat,lng:ll.lng,snap:$('snap').checked};
   pts.push(p); recompute(); nameLater(p);
 }
+function onMapClick(e){
+  if(Date.now()-lpFired<900) return;          // the click that ends a long press
+  if(addMode){ spotForm(e.latlng); return; }
+  showInfo(e.latlng,false);
+}
 map.on('click',onMapClick);
+function nearRoute(ll, px=18){
+  const cs=routeLine.getLatLngs(); if(cs.length<2) return false;
+  const p=map.latLngToLayerPoint(ll); let prev=map.latLngToLayerPoint(cs[0]);
+  for(let i=1;i<cs.length;i++){ const cur=map.latLngToLayerPoint(cs[i]); if(L.LineUtil.pointToSegmentDistance(p,prev,cur)<px) return true; prev=cur; }
+  return false;
+}
+function longPress(ll){
+  map.closePopup();
+  if(addMode){ spotForm(ll); return; }
+  if(pts.length>=2 && nearRoute(ll)) insertPoint(ll); else appendPoint(ll);
+  if(navigator.vibrate) try{ navigator.vibrate(25); }catch(e){}
+}
+let lpTimer=null, lpStart=null, lpFired=0; const lpPtrs=new Set();
+{
+  const mc=map.getContainer();
+  mc.addEventListener('pointerdown',e=>{
+    lpPtrs.add(e.pointerId);
+    if(lpPtrs.size>1 || e.button>0 || e.target.closest('.leaflet-control,.leaflet-popup,.leaflet-marker-icon')){ clearTimeout(lpTimer); lpStart=null; return; }
+    lpStart={x:e.clientX,y:e.clientY}; clearTimeout(lpTimer);
+    const ll=map.mouseEventToLatLng(e);
+    lpTimer=setTimeout(()=>{ lpFired=Date.now(); lpStart=null; longPress(ll); },550);
+  });
+  mc.addEventListener('pointermove',e=>{ if(lpStart && Math.hypot(e.clientX-lpStart.x,e.clientY-lpStart.y)>10){ clearTimeout(lpTimer); lpStart=null; } });
+  ['pointerup','pointercancel','pointerleave'].forEach(t=>mc.addEventListener(t,e=>{ lpPtrs.delete(e.pointerId); clearTimeout(lpTimer); lpStart=null; }));
+  map.on('contextmenu',e=>{ if(Date.now()-lpFired<1200) return; lpFired=Date.now(); longPress(e.latlng); }); // desktop right-click
+}
+let infoReq=0;
+function showInfo(ll, onRoute){
+  const my=++infoReq, d=document.createElement('div'); d.className='pop';
+  const lines=[];
+  // route data at this place
+  if(pts.length>=2 && (onRoute || nearRoute(ll,14))){
+    const ri=routeIndex(), at=nearestOnRoute(ri,ll.lat,ll.lng).km; onRoute=true;
+    let t=`🧭 Trasa: km ${at.toFixed(1)}`;
+    if(elev){ let i=elev.d.findIndex(x=>x>=at); if(i<0) i=elev.d.length-1;
+      const g=gradeArray()[i]; t+=` · ${Math.round(elev.h[i])} m · ${g>=0?'↗':'↘'} ${Math.abs(Math.round(g*100))}%`;
+      if(batt) t+=` · 🔋 ${Math.max(0,Math.round(batt.rem[i]/batt.capWh*100))}%`;
+      const st=steep.find(x=>at>=x.from&&at<=x.to); if(st) t+=st.kind==='push'?' · 🚶 wypych':' · ⚠️ uwaga piec'; }
+    lines.push(t);
+  }
+  // nearest singletrack
+  if(map.getZoom()>=13){ const P=map.latLngToLayerPoint(ll); let best=null, bd=20;
+    for(const w of trailWays.values()){ if(!w.b.pad(0.01).contains(ll)) continue; let prev=map.latLngToLayerPoint(w.c[0]);
+      for(let i=1;i<w.c.length;i++){ const cur=map.latLngToLayerPoint(w.c[i]), dd=L.LineUtil.pointToSegmentDistance(P,prev,cur); if(dd<bd){ bd=dd; best=w; } prev=cur; } }
+    if(best){ const lv=trailLevel(best.t); lines.push(`🚵 ${esc(best.t.name||best.t['mtb:name']||'ścieżka')}${lv!==null?` · <span style="color:${DIFF_COL[lv]};font-weight:700">${DIFF_NAME[lv]}</span>`:''}${best.t.surface?' · '+esc(best.t.surface):''}`); } }
+  d.innerHTML=`<b id="ifName">📍 …</b><div class="k">${ll.lat.toFixed(5)}, ${ll.lng.toFixed(5)} <span id="ifEle"></span></div>${lines.map(x=>`<div>${x}</div>`).join('')}
+    ${onRoute?'<button data-a="ins">📍 Wstaw punkt tutaj</button>':''}<button data-a="add">➕ Dodaj do trasy${pts.length?' (na koniec)':''}</button>
+    ${pts.length?'<button data-a="start">🏁 Start tutaj</button>':''}<button data-a="spot">⚡ Miejsce ładowania tutaj</button>
+    <a href="https://mapy.com/fnc/v1/showmap?mapset=outdoor&center=${ll.lng.toFixed(6)},${ll.lat.toFixed(6)}&zoom=17&marker=true" target="_blank" rel="noopener">Otwórz w Mapy.com</a>
+    <div class="k" style="margin-top:4px">Przytrzymaj palec na mapie, żeby od razu dodać punkt.</div>`;
+  const pop=L.popup({autoPan:true}).setLatLng(ll).setContent(d).openOn(map);
+  const on=(a,f)=>{ const b=d.querySelector(`[data-a=${a}]`); if(b) b.onclick=()=>{ map.closePopup(pop); f(); }; };
+  on('ins',()=>insertPoint(ll)); on('add',()=>appendPoint(ll)); on('spot',()=>spotForm(ll));
+  on('start',()=>{ commit(); const p={lat:ll.lat,lng:ll.lng,snap:false}; if(pts[0]) pts[0].snap=$('snap').checked; pts.unshift(p); recompute(); nameLater(p); });
+  if(!key) return;
+  fetch('https://api.mapy.com/v1/elevation?'+new URLSearchParams({positions:`${ll.lng.toFixed(6)},${ll.lat.toFixed(6)}`,lang:'pl',apikey:key}))
+    .then(r=>r.ok?r.json():null).then(j=>{ if(my===infoReq && j?.items?.[0]) d.querySelector('#ifEle').textContent=`· ${Math.round(j.items[0].elevation)} m n.p.m.`; }).catch(()=>{});
+  fetch('https://api.mapy.com/v1/rgeocode?'+new URLSearchParams({lon:ll.lng.toFixed(6),lat:ll.lat.toFixed(6),lang:'pl',apikey:key}))
+    .then(r=>r.ok?r.json():null).then(j=>{ const it=j?.items?.[0]; d.querySelector('#ifName').textContent='📍 '+(it?it.name+(it.location&&it.location!==it.name?', '+String(it.location).split(',')[0]:''):'Miejsce na mapie'); })
+    .catch(()=>{ d.querySelector('#ifName').textContent='📍 Miejsce na mapie'; });
+}
 
 const fmtLL = p => `${p.lng.toFixed(6)},${p.lat.toFixed(6)}`;
 
@@ -420,7 +519,7 @@ function render(){
 const LEVEL = { // v = typical moving speed on an eBike (km/h), crr = rolling resistance for the battery model
   bike_road:    {n:'Gravel',   i:'🚴', v:18, crr:'0.015'},
   bike_mountain:{n:'MTB',      i:'🚵', v:14, crr:'0.025'},
-  foot_hiking:  {n:'Hardcore', i:'🥾', v:9,  crr:'0.035'}};
+  foot_hiking:  {n:'Hardcore', i:'🤘🚵', v:9,  crr:'0.035'}};
 
 // ---------- eBike battery model ----------
 const num = (id,d) => { const v = parseFloat(String($(id).value).replace(',','.')); return isFinite(v)?v:d; };
@@ -1143,6 +1242,102 @@ new ResizeObserver(()=>{ map.invalidateSize(); drawProfile(); }).observe($('map'
 $('grLegend').innerHTML=GRADE_CLS.map(c=>`<i style="background:${c[1]}"></i>${c[2]}`).join(' ');
 { const v=LS.get('grOn',null); if(v!==null) $('grOn').checked=v; }
 $('grOn').onchange=()=>{ LS.set('grOn',$('grOn').checked); render(); };
+// ---------- Strava segments ----------
+const segs = new Map(); const segLayer = L.layerGroup().addTo(map);
+function decodePolyline(str){ let i=0,lat=0,lng=0; const out=[];
+  while(i<str.length){ let b,sh=0,r=0; do{ b=str.charCodeAt(i++)-63; r|=(b&31)<<sh; sh+=5; }while(b>=32); lat+=(r&1)?~(r>>1):(r>>1);
+    sh=0; r=0; do{ b=str.charCodeAt(i++)-63; r|=(b&31)<<sh; sh+=5; }while(b>=32); lng+=(r&1)?~(r>>1):(r>>1); out.push([lat/1e5,lng/1e5]); }
+  return out; }
+const stvInfo = t => { $('stvInfo').textContent=t; };
+async function stvToken(){
+  const tok=$('stvTok').value.trim(); if(tok) return tok;
+  const a=LS.get('stvAuth',null); if(!a) return null;
+  if(a.expires_at*1000 > Date.now()+60000) return a.access_token;
+  try{ // refresh
+    const r=await fetch('https://www.strava.com/oauth/token',{method:'POST',body:new URLSearchParams({client_id:$('stvId').value.trim(),client_secret:$('stvSec').value.trim(),grant_type:'refresh_token',refresh_token:a.refresh_token})});
+    if(!r.ok) throw 0; const j=await r.json(); LS.set('stvAuth',{access_token:j.access_token,refresh_token:j.refresh_token,expires_at:j.expires_at}); return j.access_token;
+  }catch(e){ return null; }
+}
+function stvUpdBtn(){ const c=!!(LS.get('stvAuth',null)||$('stvTok').value.trim()); $('stvConn').textContent=c?'✓ Strava connected':'Connect Strava'; }
+['stvId','stvSec','stvTok'].forEach(id=>{ const v=LS.get(id,null); if(v!==null) $(id).value=v; $(id).onchange=()=>{ LS.set(id,$(id).value.trim()); stvUpdBtn(); }; });
+$('stvConn').onclick=()=>{
+  const id=$('stvId').value.trim();
+  if(!id){ $('stvConn').closest('aside').querySelector('#stvInfo').textContent='Najpierw jednorazowa konfiguracja: rozwiń „Setup” poniżej.'; document.querySelector('#stvInfo + details').open=true; return; }
+  location.href='https://www.strava.com/oauth/authorize?'+new URLSearchParams({client_id:id,redirect_uri:location.origin+location.pathname,response_type:'code',approval_prompt:'auto',scope:'read',state:'strava'});
+};
+async function stvHandleReturn(){
+  const q=new URLSearchParams(location.search); if(q.get('state')!=='strava') return;
+  history.replaceState(null,'',location.pathname+location.hash);
+  if(q.get('error')){ stvInfo('Strava: odmowa dostępu.'); return; }
+  try{
+    const r=await fetch('https://www.strava.com/oauth/token',{method:'POST',body:new URLSearchParams({client_id:$('stvId').value.trim(),client_secret:$('stvSec').value.trim(),code:q.get('code'),grant_type:'authorization_code'})});
+    if(!r.ok) throw new Error('HTTP '+r.status);
+    const j=await r.json(); LS.set('stvAuth',{access_token:j.access_token,refresh_token:j.refresh_token,expires_at:j.expires_at});
+    stvInfo('Połączono ze Stravą ✓'); stvUpdBtn();
+  }catch(e){ stvInfo('Strava nie pozwoliła dokończyć logowania z przeglądarki ('+e.message+'). Wklej access token w „Setup”.'); }
+}
+async function loadSegments(){
+  const tok=await stvToken();
+  if(!tok){ stvInfo('Połącz Stravę albo wklej access token (rozwiń „Setup”).'); document.querySelector('#stvInfo + details').open=true; return; }
+  const b=map.getBounds(), N=3, dLat=(b.getNorth()-b.getSouth())/N, dLng=(b.getEast()-b.getWest())/N, jobs=[];
+  for(let i=0;i<N;i++) for(let j=0;j<N;j++){
+    const s_=b.getSouth()+i*dLat, w=b.getWest()+j*dLng;
+    jobs.push(fetch('https://www.strava.com/api/v3/segments/explore?'+new URLSearchParams({bounds:[s_,w,s_+dLat,w+dLng].map(x=>x.toFixed(5)).join(','),activity_type:'riding'}),{headers:{Authorization:'Bearer '+tok}})
+      .then(r=>{ if(r.status===401) throw new Error('token wygasł – połącz ponownie'); if(r.status===429) throw new Error('limit zapytań Stravy, spróbuj za 15 min'); if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); }));
+  }
+  stvInfo('Ładuję segmenty…');
+  const res=await Promise.allSettled(jobs); let n=0, err=null;
+  res.forEach(r=>{ if(r.status==='rejected'){ err=r.reason; return; } (r.value.segments||[]).forEach(sg=>{ if(!segs.has(sg.id)){ n++; segs.set(sg.id,{...sg, c:decodePolyline(sg.points||'')}); } }); });
+  stvInfo(err&&!n ? 'Strava: '+(err.message||'błąd') : `Nowe segmenty: ${n} (razem ${segs.size}). Stuknij segment, żeby dodać go do trasy.`);
+  drawSegments();
+}
+function drawSegments(){
+  segLayer.clearLayers(); if(!$('stvOn').checked) return;
+  const z=map.getZoom();
+  for(const sg of segs.values()){ if(sg.c.length<2) continue;
+    const line=L.polyline(sg.c,{color:'#fc4c02',weight:z>=14?6:4,opacity:.9,bubblingMouseEvents:false});
+    line.bindPopup(()=>{ const d=document.createElement('div'); d.className='pop';
+      d.innerHTML=`<b>🟧 ${esc(sg.name)}</b><div class="k">${(sg.distance/1000).toFixed(2)} km · śr. ${(+sg.avg_grade).toFixed(1)}% · ${sg.elev_difference>0?'+':''}${Math.round(sg.elev_difference)} m${sg.climb_category>0?' · kat. '+esc(sg.climb_category_desc||sg.climb_category):''}</div>
+        <a href="https://www.strava.com/segments/${+sg.id}" target="_blank" rel="noopener">Otwórz w Stravie</a><button data-a="add">➕ Dodaj segment do trasy</button>`;
+      d.querySelector('[data-a=add]').onclick=()=>{ map.closePopup(); addSegmentToRoute(sg); }; return d; });
+    segLayer.addLayer(line);
+    const e=sg.c[sg.c.length-1], p=sg.c[sg.c.length-2], a=map.latLngToLayerPoint(p), bb=map.latLngToLayerPoint(e);
+    segLayer.addLayer(L.marker(e,{interactive:false,icon:L.divIcon({className:'',iconSize:[14,14],iconAnchor:[7,7],html:`<div class="segend" style="transform:rotate(${(Math.atan2(bb.y-a.y,bb.x-a.x)*180/Math.PI).toFixed(0)}deg)"></div>`})}));
+    if(z>=14){ const m=sg.c[Math.floor(sg.c.length/2)];
+      segLayer.addLayer(L.marker(m,{interactive:false,icon:L.divIcon({className:'tlabel',iconSize:[0,0],html:`<span style="color:#d9480f;transform:translate(-50%,-140%)">${esc(sg.name)}</span>`})})); }
+  }
+}
+function addSegmentToRoute(sg){
+  commit();
+  const st=sg.c[0], en=sg.c[sg.c.length-1];
+  if(!pts.length) pts.push({lat:st[0],lng:st[1],snap:false,name:'Start: '+sg.name});
+  else pts.push({lat:st[0],lng:st[1],snap:$('snap').checked,name:'▶ '+sg.name});
+  pts.push({lat:en[0],lng:en[1],snap:false,track:sg.c,name:'🟧 '+sg.name});
+  msg(`Dodano segment „${sg.name}”. Dodaj kolejny segment – planer połączy je trasą.`);
+  recompute();
+}
+$('stvLoad').onclick=loadSegments;
+$('stvOn').onchange=()=>{ LS.set('stvOn',$('stvOn').checked); drawSegments(); };
+{ const v=LS.get('stvOn',null); if(v!==null) $('stvOn').checked=v; }
+map.on('zoomend',drawSegments);
+stvUpdBtn(); stvHandleReturn();
+
+// ---------- layer switcher ----------
+const LAYERS_BASE=[['outdoor','🥾 Turystyczna'],['basic','🗺️ Podstawowa'],['aerial','🛰️ Satelitarna'],['winter','❄️ Zimowa']];
+const LAYERS_OVR=[['stOn','🔥 Strava heatmapa'],['osmTr','🚵 Single (trudność + nazwy)'],['stvOn','🟧 Segmenty Strava'],['wmOn','🪧 Szlaki MTB oznakowane'],['grOn','🌈 Kolory nachylenia'],['chOn','⚡ Miejsca ładowania'],['tfOn','Trailforks (nieoficjalne)']];
+const LayerCtl=L.Control.extend({options:{position:'topright'},onAdd(){
+  const d=L.DomUtil.create('div','lyr');
+  d.innerHTML=`<button id="lyrBtn" title="Warstwy mapy">🗂️<span>Warstwy</span></button><div id="lyrPanel" hidden>
+    <div class="lh">Mapa</div>${LAYERS_BASE.map(([v,t])=>`<label><input type="radio" name="lyrBase" value="${v}"> ${t}</label>`).join('')}
+    <div class="lh">Nakładki</div>${LAYERS_OVR.map(([id,t])=>`<label><input type="checkbox" data-src="${id}"> ${t}</label>`).join('')}
+    <div class="lh">Heatmapa Strava – sport</div><select id="lyrSport">${$('stAct').innerHTML}</select>
+    <button id="lyrSeg">🟧 Załaduj segmenty Strava tutaj</button></div>`;
+  L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d); return d; }});
+function syncLyr(){
+  document.querySelectorAll('[name=lyrBase]').forEach(r=>r.checked=r.value===$('base').value);
+  document.querySelectorAll('[data-src]').forEach(c=>c.checked=$(c.dataset.src).checked);
+  $('lyrSport').value=$('stAct').value;
+}
 // ---------- on-map planning buttons (like Mapy.com) ----------
 const TB = L.Control.extend({options:{position:'topleft'},onAdd(){
   const d=L.DomUtil.create('div','tb');
@@ -1155,12 +1350,22 @@ const TB = L.Control.extend({options:{position:'topleft'},onAdd(){
 const TR = L.Control.extend({options:{position:'topright'},onAdd(){
   const d=L.DomUtil.create('div','tr');
   d.innerHTML=`<div class="seg" id="tbType">
-      <button data-v="bike_road" title="Gravel – drogi i szlaki rowerowe">🚴<span>Gravel</span></button><button data-v="bike_mountain" title="MTB – leśne drogi i ścieżki">🚵<span>MTB</span></button><button data-v="foot_hiking" title="Hardcore – jak trasy piesze">🥾<span>Hardcore</span></button></div>
+      <button data-v="bike_road" title="Gravel – drogi i szlaki rowerowe">🚴<span>Gravel</span></button><button data-v="bike_mountain" title="MTB – leśne drogi i ścieżki">🚵<span>MTB</span></button><button data-v="foot_hiking" title="Hardcore – jak trasy piesze">🤘🚵<span>Hardcore</span></button></div>
     <div class="sum" id="tbSum" hidden></div>
     <button class="gpxb" id="tbGpx" title="Eksport GPX">⤓ GPX</button>`;
   L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d);
   return d; }});
-new TB().addTo(map); new TR().addTo(map);
+new TB().addTo(map); new LayerCtl().addTo(map); new TR().addTo(map);
+$('lyrBtn').onclick=()=>{ $('lyrPanel').hidden=!$('lyrPanel').hidden; syncLyr(); };
+$('lyrPanel').addEventListener('change',e=>{
+  const t=e.target;
+  if(t.name==='lyrBase'){ $('base').value=t.value; $('base').dispatchEvent(new Event('change')); }
+  else if(t.dataset.src){ const src=$(t.dataset.src); src.checked=t.checked; src.dispatchEvent(new Event('change')); }
+  else if(t.id==='lyrSport'){ $('stAct').value=t.value; $('stAct').dispatchEvent(new Event('change')); if(!$('stOn').checked){ $('stOn').checked=true; $('stOn').dispatchEvent(new Event('change')); } }
+  syncLyr();
+});
+$('lyrSeg').onclick=()=>{ $('lyrPanel').hidden=true; if(!$('stvOn').checked){ $('stvOn').checked=true; $('stvOn').dispatchEvent(new Event('change')); } loadSegments(); };
+map.on('click',()=>{ $('lyrPanel').hidden=true; });
 $('tbUndo').onclick=undo; $('tbRedo').onclick=redo;
 $('tbRev').onclick=()=>$('rev').click(); $('tbLoop').onclick=()=>$('loop').click(); $('tbClr').onclick=()=>$('clear').click();
 $('tbGpx').onclick=()=>$('gpx').click();
