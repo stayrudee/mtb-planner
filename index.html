@@ -105,7 +105,17 @@ details summary{cursor:pointer;font-size:13px;color:var(--mut);margin-top:6px}
 #bkMenu{border-top:1px solid var(--line)}
 #bkMenu button{display:flex;align-items:center;gap:8px;width:100%;border:0;border-radius:0;background:none;color:inherit;padding:5px 10px;font-size:13px;text-align:left;min-height:34px}
 #bkMenu button.on{background:var(--acc);color:var(--acc-fg)}
-@media(max-width:760px){ .bkc{min-width:0;max-width:260px} .bkc .bks{white-space:normal} #app.max .leaflet-bottom.leaflet-right{margin-bottom:28px} }
+/* right column: mode switch, bike, summary and export share one width */
+@media(min-width:761px){
+  .tr{width:304px;align-items:stretch}
+  .tr>*{width:100%;box-sizing:border-box;align-self:stretch}
+  .tr .seg{display:flex}.tr .seg button{flex:1;white-space:nowrap;padding-left:6px;padding-right:6px}
+  .tr .exrow>*{white-space:nowrap}
+  .tr .sum{max-width:none;text-align:left}
+  .tr .exrow>*{flex:1;justify-content:center}
+  .bkc{min-width:0;max-width:none}
+}
+@media(max-width:760px){ .bkc{min-width:0;max-width:220px} .bkc .bks{white-space:normal} .bkc svg{width:52px;height:32px} }
 .batt{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:8px;margin-top:6px}
 .bhead{display:flex;align-items:baseline;gap:8px}.bhead b{font-size:20px}.bhead span{font-size:13px;color:var(--mut)}
 .bbar{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin:6px 0}
@@ -207,6 +217,18 @@ body:not(.acoustic) .acOnly{display:none!important}
 .arr{width:12px;height:12px;display:flex;align-items:center;justify-content:center}
 .arr::before{content:'';width:6px;height:6px;margin-left:-3px;border-top:2.5px solid #fff;border-right:2.5px solid #fff;transform:rotate(45deg);filter:drop-shadow(0 0 1px #000a)} /* Garmin-style chevron › */
 .chg.plan{width:30px;height:24px;background:#fab005;font-weight:700;font-size:12px;line-height:20px;border-radius:12px}
+.chgP{position:absolute;transform:translate(-18px,-50%);display:flex;align-items:center;gap:5px;white-space:nowrap;background:#fab005;color:#1a1a1a;border:2.5px solid #fff;border-radius:16px;padding:3px 9px 3px 3px;font:700 12px/1.15 'DM Sans',system-ui,sans-serif;box-shadow:0 2px 8px #0007}
+.chgP .ci{width:26px;height:26px;border-radius:50%;background:#1a1a1a;color:#fab005;display:flex;align-items:center;justify-content:center;font-size:14px;flex:none;animation:chgPulse 1.6s infinite}
+.chgP small{display:block;font-weight:500;font-size:10.5px}
+@keyframes chgPulse{0%{box-shadow:0 0 0 0 #fab005cc}70%{box-shadow:0 0 0 10px #fab00500}100%{box-shadow:0 0 0 0 #fab00500}}
+.foodP{position:absolute;transform:translate(-13px,-50%);display:flex;align-items:center;gap:4px;white-space:nowrap;background:#fff;color:#1a1a1a;border:2px solid #2f9e44;border-radius:14px;padding:2px 8px 2px 2px;font:700 11px/1.15 'DM Sans',system-ui,sans-serif;box-shadow:0 1px 5px #0006}
+.foodP .fi{width:22px;height:22px;border-radius:50%;background:#2f9e44;display:flex;align-items:center;justify-content:center;font-size:12px;flex:none}
+.foodP.hut{border-color:#8f5a2b}.foodP.hut .fi{background:#8f5a2b}
+.foodP.mini{padding:2px}
+.foodP small{display:block;font-weight:500;font-size:10px;color:#555}
+.supP{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;font:800 11px/1 'DM Sans',system-ui,sans-serif;padding:4px 7px;border-radius:7px;color:#fff;border:1.5px solid #fff;box-shadow:0 1px 4px #0007}
+.supP.eco{background:#2f9e44}.supP.trail{background:#e67700}.supP.turbo{background:#c92a2a}
+@media(prefers-reduced-motion:reduce){.chgP .ci{animation:none}}
 .chg.hut{background:#f08c00}.chg.mine{background:#20c997}
 .pop b{display:block;font-size:14px}.pop .k{color:#666;font-size:12px}.pop button,.pop input,.pop select{margin-top:6px;width:100%;font-size:15px;min-height:34px}
 .pop textarea{width:100%;font-size:15px;margin-top:6px}
@@ -371,7 +393,7 @@ body:not(.acoustic) .acOnly{display:none!important}
     <div><label>Charger speed (Wh/h)</label><input type="text" inputmode="numeric" id="ebRate" value="160"></div>
     <div><label>Max detour (km)</label><input type="text" inputmode="numeric" id="chDet" value="2"></div>
   </div>
-  <p class="note">When the battery won't last, the planner searches a corridor along the route for huts (schroniska), e-bike chargers, restaurants, cafés and guesthouses, picks the stops and works out charging time. Spots added by riders are included. Carry your charger!</p>
+  <p class="note">When the battery won't last, the planner searches a corridor along the route for tourist mountain huts (schroniska turystyczne / PTTK), e-bike chargers, restaurants, cafés and guesthouses, picks the stops and works out charging time. Spots added by riders are included. Carry your charger!</p>
   <div id="chInfo" class="note"></div>
 
   </div>
@@ -851,7 +873,9 @@ function render(){
   drawMidHandles();
   drawSteep();
   updBattery();
+  findClimbs();
   layoutRouteIcons();
+  if(pts.length>1 && elev){ clearTimeout(window.__corrT); window.__corrT=setTimeout(loadCorridor,1500); }
   const ef=updEffort(); window.__eff=ef;
   if(typeof updBikeCard==='function') updBikeCard();
   $('profW').hidden = pts.length<2;
@@ -1176,7 +1200,7 @@ async function slideLegs(ks){
 }
 
 // ---------- gradient % labels along the track ----------
-window.__wyDbg = { elev:()=>elev, steep:()=>steep, pts:()=>pts, occ:()=>occ, setSteepIcons:a=>{steepIcons=a;}, layout:()=>layoutRouteIcons() };   // read-only hook for automated tests
+window.__wyDbg = { elev:()=>elev, steep:()=>steep, pts:()=>pts, occ:()=>occ, setSteepIcons:a=>{steepIcons=a;}, layout:()=>layoutRouteIcons(), climbs:()=>climbs, corr:()=>corr, zoom:()=>map.getZoom() };   // read-only hook for automated tests
 const gradLabLayer = L.layerGroup().addTo(map);
 function drawGradLabels(){
   gradLabLayer.clearLayers(); occ=occ.filter(o=>!o.lab);
@@ -1219,12 +1243,68 @@ function drawArrows(){
     acc-=seg; prev=cur;
   }
 }
+// ---------- recommended assist on climbs + food stops along the route ----------
+function kmToLatLng(ri,km){ const k=ri.km||ri.cum; if(!k) return null; let i=k.findIndex(v=>v>=km); if(i<=0) i=Math.max(1,i===-1?k.length-1:1);
+  const a=ri.cs[i-1], b=ri.cs[i], t=(km-k[i-1])/Math.max(1e-9,k[i]-k[i-1]); return L.latLng(a[0]+(b[0]-a[0])*t, a[1]+(b[1]-a[1])*t); }
+let climbs=[];
+function findClimbs(){
+  climbs=[]; if(!elev || !elev.ll || elev.h.length<3) return;
+  const h=elev.h, d=elev.d, H=8; let lo=0, hi=0, up=false;
+  const push=(a,b)=>{ const gain=h[b]-h[a], len=(d[b]-d[a])*1000; if(gain>=20 && len>0 && gain/len>=0.035) climbs.push({a,b,gain,len,avg:gain/len}); };
+  for(let i=1;i<h.length;i++){
+    if(!up){ if(h[i]<h[lo]) lo=i; else if(h[i]-h[lo]>=H){ up=true; hi=i; } }
+    else { if(h[i]>h[hi]) hi=i; else if(h[hi]-h[i]>=H){ push(lo,hi); up=false; lo=i; } }
+  }
+  if(up) push(lo,hi);
+}
+function supportFor(c){
+  // more help on steeper and longer climbs; hold back when the battery is tight
+  let sup = 18 + c.avg*100*4.2 + Math.min(25,c.gain/12);
+  if(batt && batt.left < num('ebRes',10)+8) sup*=0.8;
+  sup=Math.round(Math.max(20,Math.min(100,sup))/5)*5;
+  return {sup, mode: sup<=40?'eco':sup<=75?'trail':'turbo'};
+}
+const supLayer=L.layerGroup().addTo(map), foodLayer=L.layerGroup().addTo(map);
+function drawSupport(){
+  supLayer.clearLayers();
+  if(isAc() || !climbs.length || map.getZoom()<12 || !$('ebOn').checked) return;
+  const vb=map.getBounds().pad(0.1);
+  climbs.forEach(c=>{
+    const i=Math.min(c.b-1, c.a+Math.max(1,Math.round((c.b-c.a)*0.15))), ll=L.latLng(elev.ll[i]), ll2=L.latLng(elev.ll[Math.min(c.b,i+2)]);
+    if(!vb.contains(ll)) return;
+    const p=map.latLngToLayerPoint(ll), q=map.latLngToLayerPoint(ll2), dx=q.x-p.x, dy=q.y-p.y, n=Math.hypot(dx,dy)||1;
+    const {sup,mode}=supportFor(c), name={eco:'Eco',trail:'Trail',turbo:'Turbo'}[mode];
+    // to the right of the riding direction, then the left side if that is taken
+    let pos=null; for(const side of [1,-1]){ const o=L.point(p.x-dy/n*30*side, p.y+dx/n*30*side); if(freeAt(o,22)){ pos=o; break; } }
+    if(!pos) return; occ.push({p:pos,r:22});
+    supLayer.addLayer(L.marker(map.layerPointToLatLng(pos),{zIndexOffset:1300,icon:L.divIcon({className:'',iconSize:[0,0],
+      html:`<span class="supP ${mode}" title="Podjazd +${Math.round(c.gain)} m, śr. ${(c.avg*100).toFixed(1)}%">⚡ ${name} ${sup}%</span>`})})
+      .bindPopup(`<div class="pop"><b>⚡ Zalecane wsparcie: ${name} ${sup}%</b><div>Podjazd ${(c.len/1000).toFixed(1)} km, +${Math.round(c.gain)} m, śr. ${(c.avg*100).toFixed(1)}%</div><div class="k">km ${elev.d[c.a].toFixed(1)}–${elev.d[c.b].toFixed(1)} · im dłuższy i bardziej stromy, tym mocniej</div></div>`));
+  });
+}
+function drawFood(){
+  foodLayer.clearLayers();
+  if(pts.length<2 || map.getZoom()<11 || corr.sig!==routeSig()) return;
+  const vb=map.getBounds().pad(0.05), planned=new Set((batt?batt.stops:[]).map(x=>x.spot&&x.spot.id));
+  corr.list.filter(c=>(c.s.kind==='food'||c.s.kind==='hut') && c.dist<=600 && !planned.has(c.s.id) && vb.contains(L.latLng(c.s.lat,c.s.lng)))
+    .sort((a,b)=>(a.s.kind==='hut'?0:1)-(b.s.kind==='hut'?0:1) || a.dist-b.dist).slice(0,25).forEach(c=>{
+      // the pill moves aside (with a thin leader line) when a route point or another icon sits on the spot
+      const p0=map.latLngToLayerPoint(L.latLng(c.s.lat,c.s.lng));
+      const R=map.getZoom()<13?13:20; const p=[[0,0],[0,-38],[0,38],[48,-26],[-48,-26],[48,26],[-48,26],[0,-64],[0,64]].map(([dx,dy])=>L.point(p0.x+dx,p0.y+dy)).find(q=>freeAt(q,R));
+      if(!p) return; occ.push({p,r:R});
+      const at=map.layerPointToLatLng(p), hut=c.s.kind==='hut';
+      if(p.distanceTo(p0)>1) foodLayer.addLayer(L.polyline([L.latLng(c.s.lat,c.s.lng),at],{interactive:false,color:hut?'#8f5a2b':'#2f9e44',weight:2,opacity:.9}));
+      foodLayer.addLayer(L.marker(at,{zIndexOffset:1200,icon:L.divIcon({className:'',iconSize:[0,0],
+        html:`<div class="foodP ${hut?'hut':''} ${map.getZoom()<13?'mini':''}"><span class="fi">${hut?'🛖':'🍴'}</span>${map.getZoom()<13?'':`<span>${esc((c.s.name||'').slice(0,24))}<small>${hut?'schronisko turystyczne':'jedzenie'} · km ${c.km.toFixed(1)}</small></span>`}</div>`})})
+        .bindPopup(`<div class="pop"><b>${hut?'🛖':'🍴'} ${esc(c.s.name||'')}</b><div class="k">${hut?'Schronisko turystyczne – jedzenie, woda, często gniazdko':'Jedzenie / napoje'} · km ${c.km.toFixed(1)} · ${Math.round(c.dist)} m od trasy</div>${c.s.note?`<div>${esc(c.s.note)}</div>`:''}</div>`));
+    });
+}
 // ---------- declutter: route points win, then charging stops, steep icons, % labels, arrows ----------
 let occ=[];   // occupied spots in layer px: {p, r}
 const freeAt=(p,r)=>!occ.some(o=>o.p.distanceTo(p)<o.r+r);
 function layoutRouteIcons(){
   occ=pts.map(p=>({p:map.latLngToLayerPoint([p.lat,p.lng]), r:p.charge?14:(pts.indexOf(p)===0||pts.indexOf(p)===pts.length-1)?18:17}));
-  planLayer.eachLayer(m=>{ if(m.getLatLng) occ.push({p:map.latLngToLayerPoint(m.getLatLng()), r:16}); });
+  planLayer.eachLayer(m=>{ if(m.getLatLng && !m.getLatLngs) occ.push({p:map.latLngToLayerPoint(m.getLatLng()), r:24}); });
   // steep icons slide along their own section to a free spot; hidden if there is none
   steepIcons.forEach(({m,ll})=>{
     let best=null;
@@ -1232,9 +1312,10 @@ function layoutRouteIcons(){
     if(best){ m.setLatLng(best.c); m.setOpacity(1); occ.push({p:best.p,r:15}); } else m.setOpacity(0);
     const el=m.getElement&&m.getElement(); if(el) el.style.pointerEvents=best?'':'none';
   });
+  drawSupport(); drawFood();
   drawGradLabels(); drawArrows();
 }
-map.on('zoomend',layoutRouteIcons); map.on('moveend',()=>{ drawGradLabels(); drawArrows(); });
+map.on('zoomend',layoutRouteIcons); map.on('moveend',()=>{ occ=occ.filter(o=>!o.lab); drawFood(); drawGradLabels(); drawArrows(); });
 
 // ---------- steep sections (wypych / stromy zjazd) ----------
 let steep=[];
@@ -1571,7 +1652,7 @@ const spots = new Map(); // id -> {id,lat,lng,name,kind,src,note,url}
 const spotLayer = L.layerGroup().addTo(map);
 const loadedSpotBounds = [];
 let addMode = false;
-const KIND_ICON = {hut:'🏠',charger:'⚡',food:'🍴',other:'🔌'};
+const KIND_ICON = {hut:'🛖',charger:'⚡',food:'🍴',other:'🔌'};
 
 function addSpot(s){ if(isFinite(s.lat)&&isFinite(s.lng)) spots.set(s.id,s); }
 function drawSpots(){
@@ -1583,7 +1664,7 @@ function drawSpots(){
     const srcTxt = s.src==='osm'?'OpenStreetMap':s.src==='community'?'Community':'Your spot (only on this device)';
     m.bindPopup(()=>{
       const d=document.createElement('div'); d.className='pop';
-      d.innerHTML=`<b>${esc(s.name||'Unnamed')}</b><div class="k">${esc(srcTxt)}${s.kind==='hut'?' · mountain hut':''}</div>`+
+      d.innerHTML=`<b>${esc(s.name||'Unnamed')}</b><div class="k">${esc(srcTxt)}${s.kind==='hut'?' · schronisko turystyczne (PTTK / górskie)':''}</div>`+
         (s.note?`<div>${esc(s.note)}</div>`:'')+(s.url?`<div><a href="${esc(s.url)}" target="_blank" rel="noopener">Details</a></div>`:'')+
         `<button data-a="stop">⚡ Add as charging stop</button>`+(s.src==='mine'?`<a href="${esc(shareUrl(s))}" target="_blank" rel="noopener"><button>Share with community</button></a><button data-a="del">Delete</button>`:'');
       d.querySelector('[data-a=stop]').onclick=()=>{ map.closePopup(); insertChargeStop(s); };
@@ -1627,13 +1708,13 @@ function parseIssue(is){
 }
 function shareUrl(s){
   const p = new URLSearchParams({template:'charger.yml', title:'[charger] '+(s.name||'Charging spot'), name:s.name||'', latitude:s.lat.toFixed(6), longitude:s.lng.toFixed(6),
-    type:({hut:'Mountain hut / schronisko',charger:'E-bike charging station',food:'Restaurant / bar',other:'Other socket'})[s.kind]||'', notes:s.note||''});
+    type:({hut:'Schronisko turystyczne (górskie / PTTK)',charger:'E-bike charging station',food:'Restaurant / bar',other:'Other socket'})[s.kind]||'', notes:s.note||''});
   return `https://github.com/${REPO}/issues/new?`+p;
 }
 function spotForm(ll){
   const d=document.createElement('div'); d.className='pop';
   d.innerHTML=`<b>New charging spot</b><input id="nsName" placeholder="Name, e.g. Schronisko na Turbaczu">
-    <select id="nsKind"><option value="hut">Mountain hut / schronisko</option><option value="food">Restaurant / bar</option><option value="charger">E-bike charging station</option><option value="other">Other socket</option></select>
+    <select id="nsKind"><option value="hut">🛖 Schronisko turystyczne (górskie / PTTK)</option><option value="food">Restaurant / bar</option><option value="charger">E-bike charging station</option><option value="other">Other socket</option></select>
     <textarea id="nsNote" rows="2" placeholder="Notes: where's the socket, ask staff, fee…"></textarea><button id="nsSave">Save</button>`;
   const pop = L.popup().setLatLng(ll).setContent(d).openOn(map);
   d.querySelector('#nsSave').onclick=()=>{
@@ -1675,7 +1756,7 @@ function insertChargeStop(s){
 
 // ---------- automatic charging plan (Tesla-style) ----------
 const KIND_PRI = {charger:0, hut:1, food:2, stay:3, other:4};
-const KIND_PL = {charger:'ładowarka e-bike', hut:'schronisko', food:'jedzenie', stay:'nocleg', other:'gniazdko'};
+const KIND_PL = {charger:'ładowarka e-bike', hut:'schronisko turystyczne', food:'restauracja / bar', stay:'nocleg', other:'gniazdko'};
 let corr = {sig:null, loading:null, list:[], err:false};
 function routeSig(){ const cs=allCoords(); if(cs.length<2) return null; const m=cs[Math.floor(cs.length/2)]; return [cs.length,cs[0],m,cs[cs.length-1],num('chDet',2)].join('|'); }
 function classify(t){
@@ -1743,7 +1824,9 @@ function drawPlan(){
     return `<div class="wpr" data-i="${i}"><div class="n c">${i+1}</div><div class="t" data-a="go">⚡ ${esc(s.name||'Postój')}<small>km ${s.km.toFixed(1)}${s.dist?` · ${Math.round(s.dist)} m od trasy`:''} · ${esc(kind)} · przyjazd ${Math.max(0,Math.round(s.arrive/batt.capWh*100))}% · ${t}</small></div>
       <div class="b">${s.auto?'<button data-a="pin" title="Add to route as waypoint">📌</button>':''}</div></div>`; }).join('');
   batt.stops.forEach((s,i)=>{ if(!s.spot) return;
-    planLayer.addLayer(L.marker([s.spot.lat,s.spot.lng],{zIndexOffset:600,icon:L.divIcon({className:'',html:`<div class="chg plan">⚡${i+1}</div>`,iconSize:[30,24],iconAnchor:[15,12]})})
+    if(s.dist>40){ const ri=routeIndex(), on=ri&&kmToLatLng(ri,s.km); if(on) planLayer.addLayer(L.polyline([on,[s.spot.lat,s.spot.lng]],{interactive:false,color:'#fab005',weight:4,opacity:.95,dashArray:'2 7',lineCap:'round'})); }
+    const chT = s.add>1 ? `ładuj ~${Math.ceil(s.min/5)*5} min` : 'postój';
+    planLayer.addLayer(L.marker([s.spot.lat,s.spot.lng],{zIndexOffset:1400,icon:L.divIcon({className:'',iconSize:[0,0],html:`<div class="chgP"><span class="ci">⚡</span><span>${i+1}. Ładowanie · ${chT}<small>${esc((s.name||'').slice(0,28))} · km ${s.km.toFixed(1)}</small></span></div>`})})
       .bindPopup(`<div class="pop"><b>⚡ ${i+1}. ${esc(s.name||'')}</b><div class="k">km ${s.km.toFixed(1)} · ${Math.round(s.dist||0)} m od trasy</div>${s.spot.note?`<div>${esc(s.spot.note)}</div>`:''}${s.spot.url?`<a href="${esc(s.spot.url)}" target="_blank" rel="noopener">Szczegóły</a>`:''}</div>`)); });
 }
 $('chargePlan').addEventListener('click',e=>{
@@ -2138,36 +2221,46 @@ map.on('click',()=>{ $('lyrPanel').hidden=true; });
 $('tbUndo').onclick=undo; $('tbRedo').onclick=redo;
 // ---- selected bike card (bottom right) – own line-art icons ----
 function bikeSvg(kind,ext){
-  const W=(x,y)=>`<circle cx="${x}" cy="${y}" r="10.5" fill="none" stroke="currentColor" stroke-width="2.4"/><circle cx="${x}" cy="${y}" r="1.6" fill="currentColor"/>`;
-  const acc='#e8590c';
-  if(kind==='kenevo2') return `<svg width="62" height="40" viewBox="0 0 62 40" aria-hidden="true">${W(12,28)}${W(50,28)}
-    <path d="M12 28 L24 16 L28 28 Z M24 16 L42 13 L50 28 M42 13 L40 8 M37 8h7 M24 16 L22 10 M19 10h6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
-    <path d="M28 27 L41 14" stroke="${acc}" stroke-width="6" stroke-linecap="round"/><circle cx="28" cy="28" r="3.2" fill="${acc}"/>
-    <path d="M24 16 L30 22" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>`;
-  if(kind==='levosl2') return `<svg width="62" height="40" viewBox="0 0 62 40" aria-hidden="true">${W(12,28)}${W(50,28)}
-    <path d="M12 28 L25 17 L28 28 Z M25 17 L42 14 L50 28 M28 28 L42 14 M42 14 L40 9 M37 9h7 M25 17 L23 10 M20 10h6" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
-    <path d="M29.5 26 L40 15.5" stroke="${acc}" stroke-width="3.4" stroke-linecap="round"/><circle cx="28" cy="28" r="2.4" fill="${acc}"/>
-    ${ext?`<rect x="31" y="15.5" width="4.4" height="9" rx="1.6" transform="rotate(45 33 20)" fill="${acc}" stroke="#fff" stroke-width=".8"/>`:''}</svg>`;
-  if(kind==='acoustic') return `<svg width="62" height="40" viewBox="0 0 62 40" aria-hidden="true">${W(12,28)}${W(50,28)}
-    <path d="M12 28 L25 17 L28 28 Z M25 17 L42 14 L50 28 M28 28 L42 14 M42 14 L40 9 M37 9h7 M25 17 L23 10 M20 10h6" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="28" cy="28" r="2" fill="currentColor"/></svg>`;
-  return `<svg width="62" height="40" viewBox="0 0 62 40" aria-hidden="true">${W(12,28)}${W(50,28)}
-    <path d="M12 28 L25 17 L28 28 Z M25 17 L42 14 L50 28 M28 28 L42 14 M42 14 L40 9 M37 9h7 M25 17 L23 10 M20 10h6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
-    <path d="M33 16l-3 5h3l-2 5" fill="none" stroke="${acc}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  // side-view illustration (own drawing): knobby tyres, fork, shock, dropper, motor, battery
+  const K={kenevo2:{f:'#3b4148',a:'#ff6a13',tt:4.2,dt:9,fork:1,shock:1,bat:1},
+           levosl2:{f:'#56705f',a:'#ffb020',tt:3.4,dt:5.6,fork:1,shock:1,bat:1},
+           acoustic:{f:'#4f6d8a',a:'#c9d3dc',tt:3.2,dt:4.2,fork:1,shock:0,bat:0},
+           custom:{f:'#5a5f66',a:'#e8590c',tt:3.6,dt:7,fork:1,shock:1,bat:1}}[kind]||{};
+  const R=(x,y)=>{ let knobs=''; for(let k=0;k<32;k++){ const a=k/32*Math.PI*2; knobs+=`<rect x="${(x+20.9*Math.cos(a)-1.1).toFixed(1)}" y="${(y+20.9*Math.sin(a)-1.1).toFixed(1)}" width="2.2" height="2.2" rx=".5" fill="#1d1f22" transform="rotate(${(a*180/Math.PI).toFixed(0)} ${(x+20.9*Math.cos(a)).toFixed(1)} ${(y+20.9*Math.sin(a)).toFixed(1)})"/>`; }
+    return `<circle cx="${x}" cy="${y}" r="18.6" fill="none" stroke="#1d1f22" stroke-width="4.6"/>${knobs}<circle cx="${x}" cy="${y}" r="15.2" fill="none" stroke="#8a9096" stroke-width="1.3"/><circle cx="${x}" cy="${y}" r="14.6" fill="none" stroke="#c3c8cc" stroke-width=".4" stroke-dasharray="1 2.2"/><circle cx="${x}" cy="${y}" r="2.6" fill="#2b2f33"/><circle cx="${x}" cy="${y}" r="6.5" fill="none" stroke="#9aa1a7" stroke-width="1.1"/>`; };
+  const rear=[23,50], front=[99,50], bb=[57,53], st=[49,22], ht=[83,22], hb=[86,32];
+  const tube=(a,b,w,c)=>`<path d="M${a[0]} ${a[1]} L${b[0]} ${b[1]}" stroke="${c}" stroke-width="${w}" stroke-linecap="round"/>`;
+  let g=R(rear[0],rear[1])+R(front[0],front[1]);
+  g+=`<circle cx="${rear[0]}" cy="${rear[1]}" r="7.5" fill="none" stroke="#7d848a" stroke-width="1.4"/>`;                    // rotor
+  g+=tube([bb[0],bb[1]],rear,3.2,K.f)+tube([49,31],rear,2.6,K.f);                                                              // stays
+  if(K.shock) g+=`<path d="M52 33 L64 27" stroke="#1d1f22" stroke-width="4.2" stroke-linecap="round"/><path d="M55 31.6 L61 28.6" stroke="${K.a}" stroke-width="2.6" stroke-linecap="round"/>`;
+  g+=tube(bb,st,K.tt+.4,K.f)+tube([52,26],[ht[0]-1,ht[1]+3],K.tt,K.f);                                                          // seat + top tube
+  g+=tube([bb[0]+2,bb[1]-3],hb,K.dt,K.f);                                                                                     // down tube
+  if(K.bat) g+=tube([bb[0]+6,bb[1]-7.5],[hb[0]-5,hb[1]+3.5],Math.max(1.6,K.dt-5),K.a);                                        // battery stripe
+  if(ext) g+=`<rect x="64.5" y="34" width="6" height="12" rx="2" transform="rotate(47 67.5 40)" fill="#2b2f33" stroke="${K.a}" stroke-width="1.6"/>`;
+  g+=tube([ht[0],ht[1]],hb,5.2,K.f);                                                                                          // head tube
+  g+=`<path d="M${hb[0]} ${hb[1]-2} L${front[0]} ${front[1]}" stroke="#2b2f33" stroke-width="4.4" stroke-linecap="round"/><path d="M${hb[0]+1} ${hb[1]} L${hb[0]+5} ${hb[1]+8}" stroke="#d9dde0" stroke-width="2.2" stroke-linecap="round"/>`; // fork
+  g+=`<path d="M${ht[0]} ${ht[1]} L${ht[0]+2} ${ht[1]-6} L${ht[0]+7} ${ht[1]-7}" fill="none" stroke="#2b2f33" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M${ht[0]-3} ${ht[1]-8.5} L${ht[0]+9} ${ht[1]-7.5}" stroke="#1d1f22" stroke-width="2.6" stroke-linecap="round"/>`; // stem + bar
+  g+=`<path d="M${st[0]} ${st[1]} L${st[0]-1.5} ${st[1]-7}" stroke="#2b2f33" stroke-width="3" stroke-linecap="round"/><path d="M${st[0]-9} ${st[1]-8.5} Q${st[0]-2} ${st[1]-11} ${st[0]+6} ${st[1]-8.5}" fill="none" stroke="#1d1f22" stroke-width="3.6" stroke-linecap="round"/>`; // dropper + saddle
+  if(K.bat) g+=`<circle cx="${bb[0]}" cy="${bb[1]}" r="7.2" fill="#2b2f33"/><circle cx="${bb[0]}" cy="${bb[1]}" r="7.2" fill="none" stroke="${K.a}" stroke-width="1.3"/>`; // motor
+  g+=`<circle cx="${bb[0]}" cy="${bb[1]}" r="4.6" fill="none" stroke="#9aa1a7" stroke-width="1.4"/><path d="M${bb[0]} ${bb[1]} L${bb[0]+5} ${bb[1]+7}" stroke="#2b2f33" stroke-width="2.6" stroke-linecap="round"/><path d="M${bb[0]+2.5} ${bb[1]+7.5}h5" stroke="#1d1f22" stroke-width="2.2" stroke-linecap="round"/>`; // crank
+  g+=`<path d="M${bb[0]-4} ${bb[1]+4} L${rear[0]+3} ${rear[1]+3} M${bb[0]-4} ${bb[1]-4} L${rear[0]+3} ${rear[1]-3}" stroke="#7d848a" stroke-width=".8"/>`; // chain
+  return `<svg width="72" height="44" viewBox="2 2 118 72" aria-hidden="true">${g}</svg>`;
 }
 const BIKE_NAMES={kenevo2:'Turbo Kenevo 2',levosl2:'Turbo Levo SL 2',custom:'Mój eBike'};
-const BikeCtl = L.Control.extend({options:{position:'bottomright'},onAdd(){
+function makeBikeCard(){
   const d=L.DomUtil.create('div','bkc'); d.id='bkCard';
   d.innerHTML=`<button class="bkh" id="bkHead" title="Zmień rower"><span id="bkIco"></span><span><b id="bkName"></b><span class="bks" id="bkStats"></span><span class="bkr" id="bkRoute"></span></span></button>
     <div id="bkMenu" hidden>
-      <button data-b="kenevo2">${bikeSvg('kenevo2').replace('width="62" height="40"','width="40" height="26"')}Turbo Kenevo 2</button>
-      <button data-b="levosl2">${bikeSvg('levosl2').replace('width="62" height="40"','width="40" height="26"')}Turbo Levo SL 2</button>
-      <button data-b="levosl2x">${bikeSvg('levosl2',1).replace('width="62" height="40"','width="40" height="26"')}Levo SL 2 + Extender</button>
-      <button data-b="acoustic">${bikeSvg('acoustic').replace('width="62" height="40"','width="40" height="26"')}Acoustic (bez silnika)</button>
+      <button data-b="kenevo2">${bikeSvg('kenevo2').replace('width="72" height="44"','width="44" height="27"')}Turbo Kenevo 2</button>
+      <button data-b="levosl2">${bikeSvg('levosl2').replace('width="72" height="44"','width="44" height="27"')}Turbo Levo SL 2</button>
+      <button data-b="levosl2x">${bikeSvg('levosl2',1).replace('width="72" height="44"','width="44" height="27"')}Levo SL 2 + Extender</button>
+      <button data-b="acoustic">${bikeSvg('acoustic').replace('width="72" height="44"','width="44" height="27"')}Acoustic (bez silnika)</button>
       <button data-b="custom">✏️ Inny rower – ustawienia…</button>
     </div>`;
   L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d);
-  return d; }});
-new BikeCtl().addTo(map);
+  return d; }
+{ const bk=makeBikeCard(); $('tbMapy').parentNode.before(bk); }   // sits in the right column, above Mapy.com / GPX
 function updBikeCard(){
   if(!$('bkCard')) return;
   const ac=isAc(), model=$('ebModel').value, ext=model==='levosl2' && $('ebExt').checked;
@@ -2176,7 +2269,7 @@ function updBikeCard(){
   $('bkStats').textContent = ac ? `${num('acBike',14)} kg · ${num('ebPow',150)} W Twojej mocy`
     : `🔋 ${num('ebCap',700)} Wh · ⚡ ${num('ebPeak',565)} W · ${String(num('ebBike',24.5)).replace('.',',')} kg`;
   const r=$('bkRoute'); r.classList.remove('warn');
-  if(!ac && batt && pts.length>1){ r.textContent=`Trasa: ${Math.round(batt.pct)}% baterii · ${Math.max(0,Math.round(batt.left))}% na mecie${batt.stops.length?` · ⚡×${batt.stops.length}`:''}`; r.classList.toggle('warn',batt.empty!==null); }
+  if(!ac && batt && pts.length>1){ r.textContent=`Trasa: ${Math.round(batt.pct)}% bat. · ${Math.max(0,Math.round(batt.left))}% na mecie${batt.stops.length?` · ⚡×${batt.stops.length}`:''}`; r.classList.toggle('warn',batt.empty!==null); }
   else if(ac && window.__eff && window.__eff.kcal) r.textContent=`Trasa: ~${Math.round(window.__eff.kcal)} kcal`;
   else r.textContent='';
   document.querySelectorAll('#bkMenu [data-b]').forEach(b=>{ const k=b.dataset.b; b.classList.toggle('on', ac ? k==='acoustic' : (k==='levosl2x'?ext:k===model&&!(k==='levosl2'&&ext))); });
