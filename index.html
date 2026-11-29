@@ -251,6 +251,8 @@ body:not(.acoustic) .acOnly{display:none!important}
 .arr{width:12px;height:12px;display:flex;align-items:center;justify-content:center}
 .arr::before{content:'';width:6px;height:6px;margin-left:-3px;border-top:2.5px solid #fff;border-right:2.5px solid #fff;transform:rotate(45deg);filter:drop-shadow(0 0 1px #000a)} /* Garmin-style chevron › */
 .chg.plan{width:30px;height:24px;background:#fab005;font-weight:700;font-size:12px;line-height:20px;border-radius:12px}
+.chgP.l{flex-direction:row-reverse;transform:translate(calc(-100% + 18px),-50%);padding:3px 3px 3px 9px}
+.chgP.mini{padding:3px}
 .chgP{position:absolute;transform:translate(-18px,-50%);display:flex;align-items:center;gap:5px;white-space:nowrap;background:#fab005;color:#1a1a1a;border:2.5px solid #fff;border-radius:16px;padding:3px 9px 3px 3px;font:700 12px/1.15 'DM Sans',system-ui,sans-serif;box-shadow:0 2px 8px #0007}
 .chgP .ci{width:26px;height:26px;border-radius:50%;background:#1a1a1a;color:#fab005;display:flex;align-items:center;justify-content:center;font-size:14px;flex:none;animation:chgPulse 1.6s infinite}
 .chgP small{display:block;font-weight:500;font-size:10.5px}
@@ -284,6 +286,20 @@ body:not(.acoustic) .acOnly{display:none!important}
   #prof{height:130px} body:not(.acoustic) #prof{height:166px}
   #mapCol{grid-row:1}
 }
+
+/* ===== motion & polish ===== */
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+@keyframes dropIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+.supP,.foodP,.chgP,.gpl,.stp,.arr,.chg{animation:fadeIn .28s cubic-bezier(.2,.8,.2,1) both}
+.supP,.foodP,.chgP,.gpl{box-shadow:0 1px 2px #0003,0 4px 12px #0002;letter-spacing:.01em}
+#lyrPanel:not([hidden]),#bkMenu:not([hidden]){animation:dropIn .2s cubic-bezier(.2,.8,.2,1) both}
+.tb button,.trh .seg button,.exrow>*,#bkMenu button,.bkc .bkh,#lyrBtn{transition:background-color .18s,color .18s,transform .12s}
+.tb button:active,.trh .seg button:active,.exrow>*:active,#bkMenu button:active{transform:scale(.94)}
+#app{transition:grid-template-columns .32s cubic-bezier(.2,.8,.2,1),grid-template-rows .32s cubic-bezier(.2,.8,.2,1)}
+#app.dragging{transition:none}
+.leaflet-fade-anim .leaflet-popup{transition:opacity .2s}
+.leaflet-popup-content-wrapper{border-radius:12px;box-shadow:0 6px 24px #0003}
+@media(prefers-reduced-motion:reduce){.supP,.foodP,.chgP,.gpl,.stp,.arr,.chg,#lyrPanel,#bkMenu{animation:none!important}#app{transition:none}}
 </style>
 </head>
 <body>
@@ -1270,14 +1286,14 @@ const gradLabLayer = L.layerGroup().addTo(map);
 function drawGradLabels(){
   gradLabLayer.clearLayers(); occ=occ.filter(o=>!o.lab);
   if(!$('gpOn').checked || !elev || !elev.ll || pts.length<2 || map.getZoom()<12) return;
-  const vb=map.getBounds().pad(0.05), placed=[];
+  const vb={contains:()=>true}, placed=[];
   const items=runsByClass().map(r=>{
     const lenM=(elev.d[r.b]-elev.d[r.a])*1000, g=lenM>0?(elev.h[r.b]-elev.h[r.a])/lenM:0, ll=L.latLng(elev.ll[Math.floor((r.a+r.b)/2)]);
     return {r,g,ll,px:map.latLngToLayerPoint(elev.ll[r.a]).distanceTo(map.latLngToLayerPoint(elev.ll[r.b]))};
   }).filter(x=>Math.abs(x.g)>=0.03 && x.px>=45 && vb.contains(x.ll));
   // steepest first, keep labels ~46 px apart, at most 70 on screen
   items.sort((a,b)=>Math.abs(b.g)-Math.abs(a.g)||b.px-a.px).forEach(x=>{
-    if(placed.length>=70) return; const p=map.latLngToLayerPoint(x.ll), bx=BOX(p.x,p.y,textW(Math.round(Math.abs(x.g)*100),7)+24,18); if(placed.some(q=>q.distanceTo(p)<46) || !freeBox(bx)) return; placed.push(p);
+    if(placed.length>=160) return; const p=map.latLngToLayerPoint(x.ll), bx=BOX(p.x,p.y,textW(Math.round(Math.abs(x.g)*100),7)+24,18); if(placed.some(q=>q.distanceTo(p)<46) || !freeBox(bx)) return; placed.push(p);
     occ.push({...bx,lab:true});
     const bg=GRADE_CLS[x.r.c][1], fg=[4,6,7].includes(x.r.c)?'#1a1f2e':'#fff';
     gradLabLayer.addLayer(L.marker(x.ll,{interactive:false,keyboard:false,zIndexOffset:150,icon:L.divIcon({className:'',iconSize:[0,0],
@@ -1293,7 +1309,7 @@ const arrowLayer = L.layerGroup().addTo(map);
 function drawArrows(){
   arrowLayer.clearLayers();
   const cs=routeLine.getLatLngs(); if(cs.length<2) return;
-  const SP=map.getZoom()>=15?45:55, vb=map.getBounds().pad(0.1); let acc=SP/2;
+  const SP=map.getZoom()>=15?45:55, vb={contains:()=>true}; let acc=SP/2; if(map.getZoom()<11) return;
   let prev=map.latLngToLayerPoint(cs[0]);
   for(let i=1;i<cs.length;i++){
     const cur=map.latLngToLayerPoint(cs[i]), seg=prev.distanceTo(cur);
@@ -1322,7 +1338,28 @@ function findClimbs(){
   }
   if(up) push(lo,hi);
 }
-const supLayer=L.layerGroup().addTo(map), foodLayer=L.layerGroup().addTo(map);
+const supLayer=L.layerGroup().addTo(map), foodLayer=L.layerGroup().addTo(map), pillLayer=L.layerGroup().addTo(map);
+// charging stops: ⚡ circle on the spot, label to the side that is free; moved off (with a leader) only if a route point sits on it
+function drawChargePills(){
+  pillLayer.clearLayers(); if(!batt) return;
+  batt.stops.forEach((s,i)=>{ if(!s.spot || pts.some(p=>p.charge && map.distance([p.lat,p.lng],[s.spot.lat,s.spot.lng])<30)) return;
+    const ll=L.latLng(s.spot.lat,s.spot.lng), p0=map.latLngToLayerPoint(ll), chT = s.add>1 ? `ładuj ~${Math.ceil(s.min/5)*5} min` : 'postój';
+    const t1=`${i+1}. Ładowanie · ${chT}`, t2=`${(s.name||'').slice(0,26)} · km ${s.km.toFixed(1)}`, w=Math.max(textW(t1,7),textW(t2,5.9))+44, H=34;
+    let pick=null;
+    for(const [dx,dy] of [[0,0],[0,-44],[0,44],[0,-80],[0,80]]){
+      const c=L.point(p0.x+dx,p0.y+dy);
+      for(const side of ['r','l']){ const b= side==='r'?{x1:c.x-19,y1:c.y-H/2,x2:c.x-19+w,y2:c.y+H/2}:{x1:c.x+19-w,y1:c.y-H/2,x2:c.x+19,y2:c.y+H/2};
+        if(freeBox(b)){ pick={c,side,b}; break; } }
+      if(pick) break; }
+    if(!pick){ const c=p0; pick={c,side:'mini',b:BOX(c.x,c.y,30,30)}; }
+    occ.push(pick.b);
+    const at=map.layerPointToLatLng(pick.c);
+    if(pick.c.distanceTo(p0)>1) pillLayer.addLayer(L.polyline([ll,at],{interactive:false,color:'#fab005',weight:2.5,opacity:1}));
+    pillLayer.addLayer(L.marker(at,{zIndexOffset:1400,icon:L.divIcon({className:'',iconSize:[0,0],
+      html:`<div class="chgP ${pick.side}"><span class="ci">⚡</span>${pick.side==='mini'?'':`<span>${t1}<small>${esc(t2)}</small></span>`}</div>`})})
+      .bindPopup(`<div class="pop"><b>⚡ ${i+1}. ${esc(s.name||'')}</b><div class="k">km ${s.km.toFixed(1)} · ${Math.round(s.dist||0)} m od trasy · ${chT}</div>${s.spot.note?`<div>${esc(s.spot.note)}</div>`:''}</div>`));
+  });
+}
 function drawSupport(){
   supLayer.clearLayers();
   if(isAc() || !elev || !elev.ll || pts.length<2 || map.getZoom()<12 || !$('ebOn').checked) return;
@@ -1356,9 +1393,9 @@ function drawFood(){
       const w=mini?26:Math.max(textW((c.s.name||'').slice(0,24),6.6),textW((hut?'schronisko turystyczne':'jedzenie')+' · km 00.0',5.6))+40;
       const bx=mini?BOX(p.x,p.y,26,26):{x1:p.x-16,y1:p.y-17,x2:p.x-13+w+3,y2:p.y+17};
       if(!freeBox(bx)) return; placed.push(p); occ.push(bx);
-      foodLayer.addLayer(L.marker(ll,{zIndexOffset:1100,icon:L.divIcon({className:'',iconSize:[0,0],
+      const fm=L.marker(ll,{zIndexOffset:1100,icon:L.divIcon({className:'',iconSize:[0,0],
         html:`<div class="foodP ${hut?'hut':''} ${mini?'mini':''}"><span class="fi">${hut?'🛖':'🍴'}</span>${mini?'':`<span>${esc((c.s.name||'').slice(0,24))}<small>${hut?'schronisko turystyczne':'jedzenie'} · km ${c.km.toFixed(1)}</small></span>`}</div>`})})
-        .bindPopup(`<div class="pop"><b>${hut?'🛖':'🍴'} ${esc(c.s.name||'')}</b><div class="k">${hut?'Schronisko turystyczne – jedzenie, woda, często gniazdko':'Jedzenie / napoje'} · km ${c.km.toFixed(1)} · ${Math.round(c.dist)} m od trasy</div>${c.s.note?`<div>${esc(c.s.note)}</div>`:''}</div>`));
+        .bindPopup(`<div class="pop"><b>${hut?'🛖':'🍴'} ${esc(c.s.name||'')}</b><div class="k">${hut?'Schronisko turystyczne – jedzenie, woda, często gniazdko':'Jedzenie / napoje'} · km ${c.km.toFixed(1)} · ${Math.round(c.dist)} m od trasy</div>${c.s.note?`<div>${esc(c.s.note)}</div>`:''}</div>`); fm.__id=c.s.id; foodLayer.addLayer(fm);
     });
 }
 // ---------- declutter: route points win, then charging stops, steep icons, % labels, arrows ----------
@@ -1370,8 +1407,7 @@ const takeAt=(p,r,extra)=>occ.push({...BOX(p.x,p.y,2*r,2*r,0),...extra});
 const textW=(t,px)=>[...String(t)].length*px;
 function layoutRouteIcons(){
   occ=pts.map((p,i)=>{ const q=map.latLngToLayerPoint([p.lat,p.lng]); return BOX(q.x,q.y,p.charge?24:(i===0||i===pts.length-1)?32:30,p.charge?24:(i===0||i===pts.length-1)?32:30); });
-  // charging pills: anchored 18 px from their left edge, ~32 px tall
-  planLayer.eachLayer(m=>{ if(m.getLatLng && !m.getLatLngs){ const q=map.latLngToLayerPoint(m.getLatLng()), w=m.__w||200; occ.push({x1:q.x-21,y1:q.y-19,x2:q.x-18+w+3,y2:q.y+19}); } });
+  drawChargePills();
   // steep icons slide along their own section to a free spot; hidden if there is none
   steepIcons.forEach(({m,ll})=>{
     let best=null;
@@ -1380,9 +1416,9 @@ function layoutRouteIcons(){
     const el=m.getElement&&m.getElement(); if(el) el.style.pointerEvents=best?'':'none';
   });
   drawFood(); drawSupport();
-  drawGradLabels(); drawArrows();
+  drawGradLabels(); drawArrows(); drawSpots();
 }
-map.on('zoomend',layoutRouteIcons); map.on('moveend',()=>{ drawGradLabels(); drawArrows(); });
+map.on('zoomend',layoutRouteIcons);
 
 // ---------- steep sections (wypych / stromy zjazd) ----------
 let steep=[];
@@ -1738,7 +1774,11 @@ function addSpot(s){ if(isFinite(s.lat)&&isFinite(s.lng)) spots.set(s.id,s); }
 function drawSpots(){
   spotLayer.clearLayers();
   if(!$('chOn').checked) return;
+  occ=occ.filter(o=>!o.spot);
+  const shown=new Set(); foodLayer.eachLayer(m=>m.__id&&shown.add(m.__id)); (batt?batt.stops:[]).forEach(x=>x.spot&&shown.add(x.spot.id));
   for(const s of spots.values()){
+    if(shown.has(s.id)) continue;
+    { const q=map.latLngToLayerPoint(L.latLng(s.lat,s.lng)), b=BOX(q.x,q.y,24,24); if(!freeBox(b)) continue; occ.push({...b,spot:true}); }
     const cls = s.src==='mine'?'chg mine':s.kind==='hut'?'chg hut':'chg';
     const m = L.marker([s.lat,s.lng],{zIndexOffset:300,icon:L.divIcon({className:'',html:`<div class="${cls}">${KIND_ICON[s.kind]||'🔌'}</div>`,iconSize:[22,22],iconAnchor:[11,11]})});
     const srcTxt = s.src==='osm'?'OpenStreetMap':s.src==='community'?'Community':'Your spot (only on this device)';
@@ -1907,10 +1947,7 @@ function drawPlan(){
       <div class="b">${s.auto?'<button data-a="pin" title="Add to route as waypoint">📌</button>':''}</div></div>`; }).join('');
   batt.stops.forEach((s,i)=>{ if(!s.spot) return;
     if(s.dist>40){ const ri=routeIndex(), on=ri&&kmToLatLng(ri,s.km); if(on) planLayer.addLayer(L.polyline([on,[s.spot.lat,s.spot.lng]],{interactive:false,color:'#fab005',weight:4,opacity:.95,dashArray:'2 7',lineCap:'round'})); }
-    const chT = s.add>1 ? `ładuj ~${Math.ceil(s.min/5)*5} min` : 'postój';
-    const pm=L.marker([s.spot.lat,s.spot.lng],{zIndexOffset:1400,icon:L.divIcon({className:'',iconSize:[0,0],html:`<div class="chgP"><span class="ci">⚡</span><span>${i+1}. Ładowanie · ${chT}<small>${esc((s.name||'').slice(0,28))} · km ${s.km.toFixed(1)}</small></span></div>`})})
-      .bindPopup(`<div class="pop"><b>⚡ ${i+1}. ${esc(s.name||'')}</b><div class="k">km ${s.km.toFixed(1)} · ${Math.round(s.dist||0)} m od trasy</div>${s.spot.note?`<div>${esc(s.spot.note)}</div>`:''}${s.spot.url?`<a href="${esc(s.spot.url)}" target="_blank" rel="noopener">Szczegóły</a>`:''}</div>`);
-    pm.__w=Math.max(textW(`${i+1}. Ładowanie · ${chT}`,7.2),textW(`${(s.name||'').slice(0,28)} · km ${s.km.toFixed(1)}`,6))+48; planLayer.addLayer(pm); });
+  });
 }
 $('chargePlan').addEventListener('click',e=>{
   const row=e.target.closest('.wpr'), a=e.target.closest('[data-a]')?.dataset.a; if(!row||!batt) return;
@@ -2348,7 +2385,7 @@ $('bkMenu').onclick=e=>{ const st=e.target.closest('[data-s]'); if(st){ setStyle
   $('ebModel').value = k==='levosl2x'?'levosl2':k; $('ebExt').checked = k==='levosl2x'; applyBike(); updBikeCard(); };
 updBikeCard();
 // ---- map maximise + draggable split view ----
-function setMax(on){ $('app').classList.toggle('max',on); $('tbMax').classList.toggle('on',on); $('tbMax').textContent=on?'🗗':'⛶'; $('tbMax').title=on?'Przywróć panel (M)':'Maksymalizuj mapę (M)'; LS.set('mapMax',on); setTimeout(()=>{ map.invalidateSize(); placePanelBg(); },60); }
+function setMax(on){ $('app').classList.toggle('max',on); $('tbMax').classList.toggle('on',on); $('tbMax').textContent=on?'🗗':'⛶'; $('tbMax').title=on?'Przywróć panel (M)':'Maksymalizuj mapę (M)'; LS.set('mapMax',on); setTimeout(()=>{ map.invalidateSize(); placePanelBg(); },340); }
 $('tbMax').onclick=()=>setMax(!$('app').classList.contains('max'));
 addEventListener('keydown',e=>{ if((e.key==='m'||e.key==='M') && !e.ctrlKey && !e.metaKey && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) $('tbMax').click(); });
 (function(){
@@ -2358,14 +2395,14 @@ addEventListener('keydown',e=>{ if((e.key==='m'||e.key==='M') && !e.ctrlKey && !
     if(ph) app.style.setProperty('--ph',ph+'px'); else app.style.removeProperty('--ph'); };
   apply();
   let drag=null;
-  sp.addEventListener('pointerdown',e=>{ e.preventDefault(); sp.setPointerCapture(e.pointerId); const r=app.getBoundingClientRect(); drag={r,n:narrow(),x0:e.clientX,y0:e.clientY,wasMax:app.classList.contains('max')}; sp.classList.add('drag'); });
+  sp.addEventListener('pointerdown',e=>{ e.preventDefault(); sp.setPointerCapture(e.pointerId); const r=app.getBoundingClientRect(); drag={r,n:narrow(),x0:e.clientX,y0:e.clientY,wasMax:app.classList.contains('max')}; sp.classList.add('drag'); app.classList.add('dragging'); });
   sp.addEventListener('pointermove',e=>{ if(!drag) return; const {r,n}=drag;
     if(Math.hypot(e.clientX-drag.x0,e.clientY-drag.y0)<6) return;
     if(app.classList.contains('max')){ app.classList.remove('max'); $('tbMax').classList.remove('on'); $('tbMax').textContent='⛶'; LS.set('mapMax',false); }
     if(n){ const ph=Math.round(r.bottom-e.clientY); app.style.setProperty('--ph',Math.max(60,Math.min(r.height-80,ph))+'px'); drag.v=ph; drag.lim=r.height; }
     else { const pw=Math.round(e.clientX-r.left); app.style.setProperty('--pw',Math.max(120,Math.min(r.width-160,pw))+'px'); drag.v=pw; drag.lim=r.width; }
     map.invalidateSize({pan:false}); });
-  const end=()=>{ if(!drag) return; const {n,v,lim,wasMax}=drag; drag=null; sp.classList.remove('drag');
+  const end=()=>{ if(!drag) return; const {n,v,lim,wasMax}=drag; drag=null; sp.classList.remove('drag'); app.classList.remove('dragging');
     if(v===undefined){ if(wasMax) setMax(false); return; }   // a tap on the tab restores the panel
     if(v<90){ LS.set(n?'ph':'pw',0); apply(); setMax(true); return; }   // dragged (almost) off the edge → full map
     const val=Math.max(n?60:220,Math.min(lim-(n?80:160),v)); LS.set(n?'ph':'pw',val); apply(); setTimeout(()=>{ map.invalidateSize(); placePanelBg(); },30); };
