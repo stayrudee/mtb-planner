@@ -632,6 +632,8 @@ button.pri:hover{background:var(--acc-hi)!important}
 .la button.sure{background:var(--danger);color:#fff;border-color:var(--danger);font-size:12px;font-weight:700}
 .lren{width:100%;font-weight:700}
 .lempty{padding:30px 10px;text-align:center;color:var(--mut)}
+.lpre{color:var(--acc)}
+.ld{display:block;font-size:12px;line-height:1.35;color:var(--mut);margin-top:3px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 #rtList .wpr{cursor:pointer}
 @media(max-width:560px){ .lsp{width:64px} .la button:not(.pri){display:none} .lr{flex-wrap:wrap} }
 </style>
@@ -2470,9 +2472,12 @@ async function nameLater(p){
 
 // ---------- saved routes & share link ----------
 // ---------- route library: save with auto names, search, filters, sort ----------
+// curated loops (researched: komoot, Trailforks, centrumrowerowe.pl, bikeworld.pl, bikemap; geometry checked with Mapy.com routing + elevation)
+const PRESETS=[{"id":"pre_rytro","preset":true,"name":"Beskid Sądecki: Rytro – Radziejowa – Przehyba · Wietrzne Dziury","range":"Beskid Sądecki","peak":"Radziejowa","region":"małopolskie","desc":"Klasyk sądeckiego enduro: długi podjazd Doliną Roztoki na Radziejową (wieża widokowa), schronisko na Przehybie i techniczny, kamienisty zjazd przez Wietrzne Dziury. Ekspozycje – dla średnio zaawansowanych i wyżej.","tags":["enduro","singletrack","schronisko"],"pts":[{"lat":49.48654,"lng":20.68027,"snap":true,"name":"Rytro, stacja"},{"lat":49.48549,"lng":20.65912,"snap":true,"name":"Roztoka Ryterska"},{"lat":49.4493,"lng":20.60412,"snap":true,"name":"Radziejowa 1262"},{"lat":49.46639,"lng":20.55585,"snap":true,"name":"Schronisko PTTK Przehyba"},{"lat":49.47637,"lng":20.58172,"snap":true,"name":"Wietrzne Dziury"},{"lat":49.48654,"lng":20.68027,"snap":true,"name":"Rytro, stacja"}],"rtype":"bike_mountain","km":35.3,"up":1366,"hrs":4.8,"loop":true,"prof":[348,353,362,375,396,470,529,614,705,763,815,867,913,1029,1071,1113,1195,1220,1175,1196,1184,1132,1041,1040,1033,1140,1059,1034,1044,1096,1095,1003,902,831,780,705,620,534,517,484,490,475,443,419,399,366,347,348],"types":["MTB"],"ebike":true,"t":0},{"id":"pre_gorce","preset":true,"name":"Gorce: Nowy Targ – Turbacz · pętla przez Bukowinę Miejską","range":"Gorce","peak":"Turbacz","region":"małopolskie","desc":"Na Króla Gorców (Korona Gór Polski) z Kowańca: podjazd przez Długą Polanę do schroniska, zjazd grzbietem przez Bukowinę Miejską – hale, kamienie i korzenie, widoki na Tatry.","tags":["enduro","schronisko","korona gór"],"pts":[{"lat":49.49838,"lng":20.04042,"snap":true,"name":"Kowaniec, Nowy Targ"},{"lat":49.50415,"lng":20.06208,"snap":true,"name":"Długa Polana"},{"lat":49.54367,"lng":20.11843,"snap":true,"name":"Schronisko PTTK na Turbaczu"},{"lat":49.54282,"lng":20.11138,"snap":true,"name":"Turbacz 1310"},{"lat":49.53363,"lng":20.09049,"snap":true,"name":"Bukowina Miejska"},{"lat":49.49838,"lng":20.04042,"snap":true,"name":"Kowaniec, Nowy Targ"}],"rtype":"bike_mountain","km":23.4,"up":814,"hrs":3.03,"loop":true,"prof":[616,624,635,646,666,675,659,653,685,733,780,840,902,954,1018,1054,1106,1133,1099,1124,1189,1202,1246,1279,1291,1306,1302,1288,1265,1242,1207,1152,1100,1112,1133,1086,1032,993,929,870,817,767,718,669,650,638,626,616],"types":["MTB"],"ebike":true,"t":0},{"id":"pre_wyspowy","preset":true,"name":"Beskid Wyspowy: Kasina – Śnieżnica – Ćwilin · pętla","range":"Beskid Wyspowy","peak":"Ćwilin","region":"małopolskie","desc":"Dwie wyspy w jednej pętli: Śnieżnica z jednym z najładniejszych singli Beskidu Wyspowego (zjazd bukowym lasem w stronę Dobrej) i stromy Ćwilin z widokiem na Tatry. Krótko, ale prawie 1,5 km w pionie.","tags":["enduro","singletrack"],"pts":[{"lat":49.71435,"lng":20.1648,"snap":true,"name":"Kasina SKI"},{"lat":49.71602,"lng":20.17819,"snap":true,"name":"Śnieżnica 1007"},{"lat":49.68456,"lng":20.23384,"snap":true,"name":"Jurków"},{"lat":49.68876,"lng":20.19143,"snap":true,"name":"Ćwilin 1071"},{"lat":49.66664,"lng":20.18873,"snap":true,"name":"Wilczyce"},{"lat":49.71435,"lng":20.1648,"snap":true,"name":"Kasina SKI"}],"rtype":"bike_mountain","km":27.3,"up":1437,"hrs":4.34,"loop":true,"prof":[865,926,1002,980,959,915,865,806,716,621,580,534,496,497,514,523,525,539,669,740,757,810,909,979,1070,988,906,820,776,748,666,602,707,754,810,909,978,1060,1002,853,750,679,682,646,705,761,818,865],"types":["MTB"],"ebike":true,"t":0},{"id":"pre_myslenice","preset":true,"name":"Beskid Makowski: Myślenice – Chełm – Kudłacze · pętla","range":"Beskid Makowski","peak":"Kudłacze","region":"małopolskie","desc":"Najbliżej Krakowa: singletracki Myślenic na Chełmie (wyciąg, wieża widokowa), dalej leśnymi drogami do schroniska na Kudłaczach i powrót zjazdami do Zarabia.","tags":["enduro","singletrack","blisko Krakowa"],"pts":[{"lat":49.82194,"lng":19.93986,"snap":true,"name":"Myślenice Zarabie"},{"lat":49.79874,"lng":19.95245,"snap":true,"name":"Wieża widokowa na Chełmie"},{"lat":49.78228,"lng":20.02262,"snap":true,"name":"Schronisko PTTK na Kudłaczach"},{"lat":49.82194,"lng":19.93986,"snap":true,"name":"Myślenice Zarabie"}],"rtype":"bike_mountain","km":29.8,"up":974,"hrs":3.75,"loop":true,"prof":[293,295,303,300,310,306,303,305,307,308,332,440,563,544,462,367,321,313,318,324,355,385,463,556,618,631,682,717,708,585,453,409,373,352,336,377,386,427,488,511,469,433,385,324,307,287,291,293],"types":["MTB"],"ebike":true,"t":0},{"id":"pre_pieniny","preset":true,"name":"Małe Pieniny: Szczawnica – Wysoki Wierch – Durbaszka · pętla","range":"Pieniny","peak":"Wysoki Wierch","region":"małopolskie","desc":"Widokowa grań Małych Pienin z panoramą Tatr: Szafranówka, Wysoki Wierch i schronisko pod Durbaszką, zjazd do Jaworek. Krótkie odcinki z rowerem w ręku przy Wysokim Wierchu i Durbaszce.","tags":["widoki","schronisko"],"pts":[{"lat":49.42663,"lng":20.47614,"snap":true,"name":"Szczawnica"},{"lat":49.41421,"lng":20.47618,"snap":true,"name":"Szafranówka"},{"lat":49.39328,"lng":20.5139,"snap":true,"name":"Wysoki Wierch"},{"lat":49.3907,"lng":20.53592,"snap":true,"name":"Schronisko pod Durbaszką"},{"lat":49.40671,"lng":20.5532,"snap":true,"name":"Jaworki"},{"lat":49.42663,"lng":20.47614,"snap":true,"name":"Szczawnica"}],"rtype":"bike_mountain","km":23.5,"up":898,"hrs":3.18,"loop":true,"prof":[453,449,458,467,473,519,533,562,594,688,735,690,705,571,467,458,467,473,507,573,750,765,892,828,894,837,781,727,677,639,573,552,568,566,559,552,544,531,521,516,502,497,485,474,470,459,455,453],"types":["MTB"],"ebike":true,"t":0},{"id":"pre_krynica","preset":true,"name":"Beskid Sądecki: Krynica – Jaworzyna – Runek – Wierchomla","range":"Beskid Sądecki","peak":"Jaworzyna Krynicka","region":"małopolskie","desc":"Pasmo Jaworzyny Krynickiej: z Krynicy na Jaworzynę, grzbietem przez Runek do bacówki nad Wierchomlą i długi zjazd do Krynicy. Szutry i kamieniste szlaki – idealne na eBike.","tags":["ebike","schronisko"],"pts":[{"lat":49.40961,"lng":20.95685,"snap":true,"name":"Krynica-Zdrój"},{"lat":49.41805,"lng":20.89551,"snap":true,"name":"Jaworzyna Krynicka 1114"},{"lat":49.44121,"lng":20.87385,"snap":true,"name":"Runek 1080"},{"lat":49.43575,"lng":20.84814,"snap":true,"name":"Bacówka PTTK nad Wierchomlą"},{"lat":49.40961,"lng":20.95685,"snap":true,"name":"Krynica-Zdrój"}],"rtype":"bike_mountain","km":39.5,"up":1014,"hrs":4.51,"loop":true,"prof":[561,553,555,543,534,541,574,618,819,1075,1088,1050,1013,1029,1015,1075,1016,963,932,903,846,876,865,812,779,752,700,654,601,560,505,508,540,566,520,479,473,482,494,501,508,516,523,531,540,547,553,561],"types":["MTB"],"ebike":true,"t":0}];
 let curRouteId=LS.get('curRouteId',null), libF=LS.get('libF',[]);
 const RT_N={bike_road:'Gravel',bike_mountain:'MTB',foot_hiking:'Hard',heat:'Heat'};
 const libAll=()=>LS.get('routes',[]).map((r,i)=>{ if(!r.id) r.id='r'+(r.t||Date.now())+'_'+i; return r; });
+const libWithPre=()=>[...libAll(),...PRESETS];
 function routeMeta(){
   const km=+$('sDist').textContent||0, up=parseInt($('sUp').textContent)||0, hrs=window.__baseHrs||null;
   const loop=pts.length>2 && map.distance([pts[0].lat,pts[0].lng],[pts[pts.length-1].lat,pts[pts.length-1].lng])<300;
@@ -2519,35 +2524,36 @@ function libSpark(prof,w=96,h=34){
 }
 const lenB=km=>km<20?'<20':km<50?'20–50':'50+';
 function libFilters(list){
-  const chips=[['loop','Pętle'],['ab','A → B'],['Gravel','Gravel'],['MTB','MTB'],['Hard','Hard'],['<20','< 20 km'],['20–50','20–50 km'],['50+','50+ km']];
+  const chips=[['pre','★ Polecane'],['mine','Moje'],['loop','Pętle'],['ab','A → B'],['Gravel','Gravel'],['MTB','MTB'],['Hard','Hard'],['<20','< 20 km'],['20–50','20–50 km'],['50+','50+ km']];
   const regs=[...new Set(list.map(r=>r.range).filter(Boolean))].sort(); regs.forEach(x=>chips.push(['g:'+x,x]));
   const tags=[...new Set(list.flatMap(r=>r.tags||[]))].sort(); tags.forEach(x=>chips.push(['t:'+x,'#'+x]));
   return chips;
 }
 function libMatch(r,f){
+  if(f==='pre') return !!r.preset; if(f==='mine') return !r.preset;
   if(f==='loop') return !!r.loop; if(f==='ab') return r.loop===false;
   if(['Gravel','MTB','Hard'].includes(f)) return (r.types||[RT_N[r.rtype]||'MTB']).includes(f);
   if(['<20','20–50','50+'].includes(f)) return lenB(r.km||0)===f;
   if(f.startsWith('g:')) return r.range===f.slice(2); if(f.startsWith('t:')) return (r.tags||[]).includes(f.slice(2)); return true;
 }
 function renderLib(){
-  const all=libAll(), q=$('libQ').value.trim().toLowerCase(), so=$('libSort').value;
-  $('libCnt').textContent=all.length?`(${all.length})`:'';
+  const mine=libAll(), all=libWithPre(), q=$('libQ').value.trim().toLowerCase(), so=$('libSort').value;
+  $('libCnt').textContent=mine.length?`(${mine.length})`:'';
   $('libChips').innerHTML=libFilters(all).map(([v,t])=>`<button data-f="${esc(v)}" class="${libF.includes(v)?'on':''}">${esc(t)}</button>`).join('');
-  let L2=all.filter(r=>libF.every(f=>libMatch(r,f)) && (!q || [r.name,r.range,r.peak,r.region,...(r.tags||[]),...(r.types||[])].filter(Boolean).join(' ').toLowerCase().includes(q)));
-  const S={new:(a,b)=>b.t-a.t,old:(a,b)=>a.t-b.t,long:(a,b)=>(b.km||0)-(a.km||0),short:(a,b)=>(a.km||0)-(b.km||0),up:(a,b)=>(b.up||0)-(a.up||0),name:(a,b)=>a.name.localeCompare(b.name,'pl')}[so];
+  let L2=all.filter(r=>libF.every(f=>libMatch(r,f)) && (!q || [r.name,r.range,r.peak,r.region,r.desc,...(r.tags||[]),...(r.types||[])].filter(Boolean).join(' ').toLowerCase().includes(q)));
+  const S={new:(a,b)=>(b.t||0)-(a.t||0),old:(a,b)=>a.t-b.t,long:(a,b)=>(b.km||0)-(a.km||0),short:(a,b)=>(a.km||0)-(b.km||0),up:(a,b)=>(b.up||0)-(a.up||0),name:(a,b)=>a.name.localeCompare(b.name,'pl')}[so];
   L2.sort(S);
   $('libList').innerHTML=L2.length?L2.map(r=>`<div class="lr${r.id===curRouteId?' cur':''}" data-id="${r.id}">
     <div class="lsp">${libSpark(r.prof)}</div>
-    <div class="lt" data-a="open"><b>${esc(r.name)}</b>
+    <div class="lt" data-a="open"><b>${r.preset?'<span class="lpre">★</span> ':''}${esc(r.name)}</b>${r.desc?`<span class="ld">${esc(r.desc)}</span>`:''}
       <span class="lm">${r.km?r.km.toFixed(1).replace('.',',')+' km':''}${r.up?' · ↗'+r.up+' m':''}${r.hrs?' · '+hm(r.hrs):''}${r.loop!=null?' · '+(r.loop?'pętla':'A→B'):''}</span>
-      <span class="ltg">${(r.types||[]).map(x=>`<i>${esc(x)}</i>`).join('')}${r.range?`<i class="g">${esc(r.range)}</i>`:''}${(r.tags||[]).map(x=>`<i class="t">#${esc(x)}</i>`).join('')}<em>${new Date(r.t).toLocaleDateString('pl-PL')}</em></span></div>
-    <div class="la"><button data-a="open" class="pri">Otwórz</button><button data-a="ren" title="Zmień nazwę">${ICON.pen}</button><button data-a="del" title="Usuń">${ICON.trash}</button></div></div>`).join('')
+      <span class="ltg">${(r.types||[]).map(x=>`<i>${esc(x)}</i>`).join('')}${r.range?`<i class="g">${esc(r.range)}</i>`:''}${(r.tags||[]).map(x=>`<i class="t">#${esc(x)}</i>`).join('')}<em>${r.preset?'Polecana':new Date(r.t).toLocaleDateString('pl-PL')}</em></span></div>
+    <div class="la"><button data-a="open" class="pri">Otwórz</button>${r.preset?'':`<button data-a="ren" title="Zmień nazwę">${ICON.pen}</button><button data-a="del" title="Usuń">${ICON.trash}</button>`}</div></div>`).join('')
     :`<div class="lempty">${all.length?'Nic nie pasuje do wyszukiwania i filtrów.':'Nie masz jeszcze zapisanych tras. Narysuj trasę i stuknij „Zapisz”.'}</div>`;
   renderSaved();
 }
 function renderSaved(){   // the 4 newest in the panel
-  const all=libAll().sort((a,b)=>b.t-a.t).slice(0,4);
+  let all=libAll().sort((a,b)=>b.t-a.t).slice(0,4); if(!all.length) all=PRESETS.slice(0,4);
   $('rtList').innerHTML=all.map(r=>`<div class="wpr" data-id="${r.id}"><div class="lsp sm">${libSpark(r.prof,60,26)}</div><div class="t" data-a="open">${esc(r.name)}<small>${r.km?r.km.toFixed(1).replace('.',',')+' km':''}${r.up?' · ↗'+r.up+' m':''}</small></div></div>`).join('');
 }
 async function openLib(focusSave){
@@ -2583,12 +2589,12 @@ $('libQ').addEventListener('input',renderLib); $('libSort').onchange=()=>{ LS.se
 $('libSort').value=LS.get('libSort','new');
 $('libChips').addEventListener('click',e=>{ const b=e.target.closest('[data-f]'); if(!b) return; const f=b.dataset.f; libF=libF.includes(f)?libF.filter(x=>x!==f):[...libF,f]; LS.set('libF',libF); renderLib(); });
 function loadRoute(id){
-  const r=libAll().find(x=>x.id===id); if(!r) return; commit(); pts=JSON.parse(JSON.stringify(r.pts)); if(r.rtype) $('rtype').value=r.rtype;
-  curRouteId=r.id; LS.set('curRouteId',curRouteId); $('libDlg').hidden=true; toast(`📂 ${r.name}`);
+  const r=libWithPre().find(x=>x.id===id); if(!r) return; commit(); pts=JSON.parse(JSON.stringify(r.pts)); if(r.rtype) $('rtype').value=r.rtype;
+  curRouteId=r.preset?null:r.id; LS.set('curRouteId',curRouteId); $('libDlg').hidden=true; toast(`📂 ${r.name}`);
   recompute().then(()=>{ if(routeLine.getLatLngs().length) map.fitBounds(routeLine.getBounds(),{padding:[30,30]}); });
 }
 $('libList').addEventListener('click',e=>{
-  const row=e.target.closest('.lr'), a=e.target.closest('[data-a]')?.dataset.a; if(!row||!a) return; const id=row.dataset.id, list=libAll(), r=list.find(x=>x.id===id); if(!r) return;
+  const row=e.target.closest('.lr'), a=e.target.closest('[data-a]')?.dataset.a; if(!row||!a) return; const id=row.dataset.id; if(a==='open'){ loadRoute(id); return; } const list=libAll(), r=list.find(x=>x.id===id); if(!r) return;
   if(a==='open') loadRoute(id);
   else if(a==='ren'){ const t=row.querySelector('.lt b'); const inp=document.createElement('input'); inp.value=r.name; inp.className='lren'; t.replaceWith(inp); inp.focus(); inp.select();
     const done=()=>{ const v=inp.value.trim(); if(v){ r.name=v; LS.set('routes',list); } renderLib(); }; inp.onkeydown=ev=>{ if(ev.key==='Enter') done(); if(ev.key==='Escape') renderLib(); }; inp.onblur=done; }
@@ -3987,7 +3993,7 @@ addEventListener('resize',()=>{ forest.resize(); placePanelBg(); });
 function showSplash(){
   const saved=LS.get('routes',[]), last=LS.get('pts',[]);
   $('spLast').hidden=last.length<2; $('spLast').textContent='Last route';
-  $('spSaved').hidden=!saved.length; $('spSaved').textContent=`Saved · ${saved.length}`;
+  $('spSaved').hidden=false; $('spSaved').textContent=saved.length?`Saved · ${saved.length}`:'Best loops';
   $('spOff').checked=!!LS.get('noSplash',false);
   $('splash').hidden=false; $('splash').classList.remove('out'); forest.start();
 }
