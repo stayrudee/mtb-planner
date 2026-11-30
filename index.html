@@ -1758,34 +1758,35 @@ function drawLegLabels(){
       icon:L.divIcon({className:'',iconSize:[0,0],html:`<span class="legLab">${txt}</span>`})}));
   }
 }
-function drawGradLabels(phase=0){   // phase 1: one label per class (placed early, high priority) · phase 2: fill-in · 0: both
-  const LLd=elevLLs||(elev&&elev.ll);
-  if(phase!==2){ gradLabLayer.clearLayers(); occ=occ.filter(o=>!o.lab); }
-  if(!$('gpOn').checked || !elev || !elev.ll || pts.length<2) return;
-  const z=map.getZoom(), far=z<12, placed=[];
-  const all=runsByClass().map(r=>{
-    const lenM=(elev.d[r.b]-elev.d[r.a])*1000, g=lenM>0?(elev.h[r.b]-elev.h[r.a])/lenM:0, ll=L.latLng(LLd[Math.floor((r.a+r.b)/2)]);
-    return {r,g,lenM,ll,px:map.latLngToLayerPoint(LLd[r.a]).distanceTo(map.latLngToLayerPoint(LLd[r.b]))};
-  }).filter(x=>Math.abs(x.g)>=0.03);
-  const put=(x,minGap)=>{
-    const km=elev.d[Math.floor((x.r.a+x.r.b)/2)], sd=disp.km.length?sideAtKm(km):0;
-    const ll=sd?map.layerPointToLatLng(besideKm(km,sd,far?11:15)):x.ll;
-    const p=map.latLngToLayerPoint(ll), bx=BOX(p.x,p.y,textW(Math.round(Math.abs(x.g)*100),7)+(far?18:24),far?15:18);
-    if(placed.some(q=>q.distanceTo(p)<minGap) || !freeBox(bx)) return false;
-    placed.push(p); occ.push({...bx,lab:true});
-    const bg=GRADE_CLS[x.r.c][1], fg=[4,6,7].includes(x.r.c)?'#1a1f2e':'#fff';
-    gradLabLayer.addLayer(L.marker(ll,{interactive:false,keyboard:false,zIndexOffset:150,icon:L.divIcon({className:'',iconSize:[0,0],
-      html:`<span class="gpl${far?' sm':''}" style="background:${bg};color:${fg}">${x.g>0?'↗':'↘'}${Math.round(Math.abs(x.g)*100)}%</span>`})}));
-    return true;
-  };
-  // 1) at every zoom: one label per gradient class (its longest, steepest section), so the legend is always on the map
-  const byC=new Map(); all.forEach(x=>{ if(!byC.has(x.r.c)) byC.set(x.r.c,[]); byC.get(x.r.c).push(x); });
-  if(phase!==2) [...byC.entries()].sort((a,b)=>Math.max(...b[1].map(x=>Math.abs(x.g)))-Math.max(...a[1].map(x=>Math.abs(x.g)))).forEach(([c,xs])=>{
-    xs.sort((a,b)=>b.lenM*Math.abs(b.g)-a.lenM*Math.abs(a.g)); for(const x of xs) if(put(x,far?30:46)) break; });
-  // 2) closer in: fill in more, steepest first, ~46 px apart (fewer when zoomed out)
-  if(phase===1) return;
-  const cap=far?0:z<13?40:160;
-  all.filter(x=>x.px>=45).sort((a,b)=>Math.abs(b.g)-Math.abs(a.g)||b.px-a.px).forEach(x=>{ if(placed.length<cap) put(x,46); });
+function gradSections(minPx){   // grade sections at the current zoom: short pieces merge into the neighbour with the closest grade, then re-averaged
+  const d=elev.d, h=elev.h, mpp=40075016.7*Math.cos(map.getCenter().lat*Math.PI/180)/Math.pow(2,map.getZoom()+8);
+  const G=r=>{ const m=(d[r.b]-d[r.a])*1000; return m>0?(h[r.b]-h[r.a])/m:0; }, PX=r=>(d[r.b]-d[r.a])*1000/mpp;
+  let R=runsByClass().map(r=>({a:r.a,b:r.b})); R.forEach(r=>r.g=G(r));
+  const join=(i,j)=>{ const lo=Math.min(i,j), x={a:R[lo].a,b:R[lo+1].b}; x.g=G(x); R.splice(lo,2,x); };
+  for(let guard=0; R.length>1 && guard<5000; guard++){
+    let k=-1, mn=minPx; R.forEach((r,i)=>{ const px=PX(r); if(px<mn){ mn=px; k=i; } }); if(k<0) break;
+    const L2=k>0?Math.abs(R[k-1].g-R[k].g):Infinity, R2=k<R.length-1?Math.abs(R[k+1].g-R[k].g):Infinity; join(k, L2<=R2?k-1:k+1);
+  }
+  for(let i=R.length-2;i>=0;i--) if(gradeCls(R[i].g)===gradeCls(R[i+1].g) && Math.sign(R[i].g)===Math.sign(R[i+1].g)) join(i,i+1);   // same colour next to each other → one section
+  return R.map(r=>({...r,c:gradeCls(r.g),km:(d[r.a]+d[r.b])/2,len:d[r.b]-d[r.a]}));
+}
+function drawGradLabels(phase=0){   // one label per grade section (averaged at the current zoom); phase 2 = nothing extra
+  if(phase===2) return;
+  gradLabLayer.clearLayers(); occ=occ.filter(o=>!o.lab);
+  if(!$('gpOn').checked || !elev || !elev.ll || pts.length<2 || !disp.km.length) return;
+  const z=map.getZoom(), small=z<12, secs=gradSections(z>=15?70:z>=13?90:110).filter(x=>Math.abs(x.g)>=0.03);
+  // steepest first, so on a crowded screen the important ones win
+  secs.sort((a,b)=>Math.abs(b.g)-Math.abs(a.g)).forEach(x=>{
+    const pct=Math.round(Math.abs(x.g)*100), w=(String(pct).length+2)*(small?6.2:7.2)+(small?12:16), hg=small?16:20, d=elev.d;
+    const a=d[x.a], b=d[x.b], sd=sideAtKm(x.km); let best=null;
+    for(const f of [.5,.4,.6,.3,.7,.2,.8]){ const k=a+(b-a)*f;
+      for(const side of sd?[1]:[1,-1]){ const q=besideKm(k,side,small?12:16), bx=BOX(q.x,q.y,w,hg); if(freeBox(bx)){ best={q,bx}; break; } }
+      if(best) break; }
+    if(!best) return; occ.push({...best.bx,lab:true});
+    const bg=GRADE_CLS[x.c][1], fg=[4,6,7].includes(x.c)?'#1a1f2e':'#fff';
+    gradLabLayer.addLayer(L.marker(map.layerPointToLatLng(best.q),{interactive:false,keyboard:false,zIndexOffset:150,icon:L.divIcon({className:'',iconSize:[0,0],
+      html:`<span class="gpl${small?' sm':''}" style="background:${bg};color:${fg}">${x.g>0?'↗':'↘'}${pct}%</span>`})}));
+  });
 }
 
 { const v=LS.get('gpOn',null); if(v!==null) $('gpOn').checked=v; }
