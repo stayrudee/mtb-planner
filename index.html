@@ -703,16 +703,28 @@ function colorize(bmp,color){
     for(let j=0;j<4;j++) d[i+j]=R[k][j]+(R[k+1][j]-R[k][j])*t; }
   g.putImageData(im,0,0); return c.toDataURL();
 }
+// heat tiles: the current grayscale tiles (same as Strava's site and the official extension), coloured here;
+// a small queue keeps at most 6 requests in flight, newest view first, and drops tiles that left the screen
+const heatQ={active:0, list:[]}, heatTiles=new Map();
+function heatPump(){
+  while(heatQ.active<6 && heatQ.list.length){
+    const job=heatQ.list.pop(); if(job.cancelled) continue;           // newest first; skip tiles already gone
+    heatQ.active++;
+    heatFetch(job.url).then(job.ok,job.no).finally(()=>{ heatQ.active--; heatPump(); });
+  }
+}
+function heatGet(url,tile){
+  if(heatTiles.has(url)) return Promise.resolve(heatTiles.get(url));
+  return new Promise((ok,no)=>{ const job={url,ok:b=>{ heatTiles.set(url,b); if(heatTiles.size>400) heatTiles.delete(heatTiles.keys().next().value); ok(b); },no,cancelled:false}; tile.__job=job; heatQ.list.push(job); heatPump(); });
+}
 const HeatLayer = L.GridLayer.extend({
+  initialize(o){ L.GridLayer.prototype.initialize.call(this,o); this.on('tileunload',e=>{ if(e.tile&&e.tile.__job) e.tile.__job.cancelled=true; }); },
   createTile(coords,done){
     const img=document.createElement('img'); img.alt=''; const {a,c}=this.options;
-    const z=coords.z, x=coords.x, y=coords.y;
-    heatFetch(legacyUrl(a,c,z,x,y)).then(buf=>{ img.onload=()=>{ URL.revokeObjectURL(img.src); done(null,img); }; img.src=URL.createObjectURL(new Blob([buf],{type:'image/png'})); })
-      .catch(async e=>{
-        if(e.status===401||e.status===403){ done(e,img); return; }
-        try{ const buf=await heatFetch(grayUrl(a,z,x,y)); const bmp=await createImageBitmap(new Blob([buf],{type:'image/png'})); img.onload=()=>done(null,img); img.src=colorize(bmp,c); }
-        catch(e2){ done(e2,img); }
-      });
+    heatGet(grayUrl(a,coords.z,coords.x,coords.y),img)
+      .then(buf=>createImageBitmap(new Blob([buf],{type:'image/png'})))
+      .then(bmp=>{ img.onload=()=>done(null,img); img.src=colorize(bmp,c); })
+      .catch(e=>done(e,img));
     return img;
   }
 });
@@ -2647,7 +2659,7 @@ const TB = L.Control.extend({options:{position:'topleft'},onAdd(){
 const TR = L.Control.extend({options:{position:'topright'},onAdd(){
   const d=L.DomUtil.create('div','tr');
   d.innerHTML=`<div class="trh"><div class="seg" id="tbType">
-      <button data-v="bike_road" title="Gravel – drogi i szlaki rowerowe">🚴<span>Gravel</span></button><button data-v="bike_mountain" title="MTB – leśne drogi i ścieżki">🚵<span>MTB</span></button><button data-v="foot_hiking" title="Hardcore – jak trasy piesze">🤘<span>Hardcore</span></button></div></div>
+      <button data-v="bike_road" title="Gravel – drogi i szlaki rowerowe">🚴<span>Gravel</span></button><button data-v="bike_mountain" title="MTB – leśne drogi i ścieżki">🚵<span>MTB</span></button><button data-v="foot_hiking" title="Hardcore – jak trasy piesze">🤘<span>Hard</span></button></div></div>
     <div class="sum" id="tbSum" hidden></div>
     <div class="exrow"><a class="gpxb mapyb" id="tbMapy" target="_blank" rel="noopener" title="Otwórz trasę w planerze Mapy.com">🧭<span> Mapy.com</span></a><button class="gpxb" id="tbGpx" title="Eksport GPX">⤓<span> GPX</span></button><a class="gpxb mapyb" id="tbGmap" target="_blank" rel="noopener" title="Start jako pinezka w Google Maps">📍<span> Start</span></a><button class="gpxb" id="tbShare" title="Udostępnij trasę linkiem">🔗<span> Link</span></button></div>`;
   L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d);
