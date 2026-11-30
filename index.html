@@ -434,9 +434,9 @@ body:not(.acoustic) .acOnly{display:none!important}
   <div class="sp-hero">
     <img class="sp-logo" src="assets/logo.svg" alt="" width="56" height="56">
     <h2 class="sp-title" data-t="OUTRIDER">OUTRIDER</h2>
-    <p class="sp-tag"><b>mapy</b> on steroids</p>
+    <p class="sp-tag"><b>maps</b> on steroids</p>
     <div class="sp-cta">
-      <button class="sp-go" id="spGo">Jedziemy <span aria-hidden="true">→</span></button>
+      <button class="sp-go" id="spGo">Send it! <span aria-hidden="true">→</span></button>
       <button class="sp-alt" id="spLast" hidden></button>
       <button class="sp-alt" id="spSaved" hidden></button>
     </div>
@@ -3341,8 +3341,8 @@ new ResizeObserver(placePanelBg).observe($('panel'));
 addEventListener('resize',()=>{ forest.resize(); placePanelBg(); });
 function showSplash(){
   const saved=LS.get('routes',[]), last=LS.get('pts',[]);
-  $('spLast').hidden=last.length<2; $('spLast').textContent='Ostatnia trasa';
-  $('spSaved').hidden=!saved.length; $('spSaved').textContent=`Zapisane · ${saved.length}`;
+  $('spLast').hidden=last.length<2; $('spLast').textContent='Last route';
+  $('spSaved').hidden=!saved.length; $('spSaved').textContent=`Saved · ${saved.length}`;
   $('spOff').checked=!!LS.get('noSplash',false);
   $('splash').hidden=false; $('splash').classList.remove('out'); forest.start();
 }
