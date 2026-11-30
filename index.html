@@ -847,7 +847,7 @@ function legMid(k){
 function insertMid(k){ // new point in the middle of leg k, then let the user place it
   const m=legMid(k); if(!m) return;
   commit();
-  pts.splice(k,0,{lat:m.lat,lng:m.lng,snap:pts[k].snap!==false}); if(pts[k+1]) delete pts[k+1].track;
+  pts.splice(k,0,heatTag({lat:m.lat,lng:m.lng,snap:pts[k].snap!==false})); if(pts[k+1]) delete pts[k+1].track;
   recompute().then(()=>startMove(k));
 }
 const midLayer=L.layerGroup().addTo(map);
@@ -857,7 +857,7 @@ map.on('zoomend moveend',drawMidHandles);
 // short tap = info about the place, long press = add to the route (on the route itself: insert)
 function appendPoint(ll){
   commit();
-  const p={lat:ll.lat,lng:ll.lng,snap:$('snap').checked};
+  const p=heatTag({lat:ll.lat,lng:ll.lng,snap:$('snap').checked});
   pts.push(p); recompute(); nameLater(p);
 }
 // a tap outside an open bubble only closes it (Leaflet closes the popup just before our click handler runs)
@@ -963,7 +963,7 @@ function toast(t){ const el=$('toast'); el.textContent=t; el.classList.add('on')
     if(!rd) return; const r=rd; rd=null;
     if(map.dragging) map.dragging.enable();
     if(r.moved){ map.removeLayer(band); map.removeLayer(dot); lpFired=Date.now();   // swallow the click that follows
-      if(insert){ commit(); const p={lat:r.ll.lat,lng:r.ll.lng,snap:pts[r.k].snap!==false}; if(pts[r.k]) delete pts[r.k].track; pts.splice(r.k,0,p); recompute(); nameLater(p); toast('📍 Dodano punkt'); } }
+      if(insert){ commit(); const p=heatTag({lat:r.ll.lat,lng:r.ll.lng,snap:pts[r.k].snap!==false}); if(pts[r.k]) delete pts[r.k].track; pts.splice(r.k,0,p); recompute(); nameLater(p); toast('📍 Dodano punkt'); } }
   }
   mc.addEventListener('pointerup',e=>{ if(rd && e.pointerId===rd.id) end(true); },true);
   mc.addEventListener('pointercancel',e=>{ if(rd && e.pointerId===rd.id) end(false); },true);
@@ -2073,7 +2073,7 @@ function insertPoint(ll){
   let idx=pts.length-1;
   for(let i=1;i<pts.length;i++){ if((ptKm[i]??nearestOnRoute(ri,pts[i].lat,pts[i].lng).km) >= at){ idx=i; break; } }
   commit();
-  const p={lat:ll.lat,lng:ll.lng,snap:pts[idx].snap!==false};
+  const p=heatTag({lat:ll.lat,lng:ll.lng,snap:pts[idx].snap!==false});
   if(pts[idx].track) delete pts[idx].track; // splitting a GPX leg: both halves get routed
   pts.splice(idx,0,p); recompute(); nameLater(p);
 }
@@ -2854,6 +2854,10 @@ $('lyrPanel').addEventListener('change',e=>{
 });
 $('lyrSeg').onclick=()=>{ $('lyrPanel').hidden=true; if(!$('stvOn').checked){ $('stvOn').checked=true; $('stvOn').dispatchEvent(new Event('change')); } loadSegments(); };
 map.on('click',()=>{ $('lyrPanel').hidden=true; });
+let heatAdd=!!LS.get('heatAdd',false);
+const heatTag=p=>{ if(heatAdd) p.rt='heat'; return p; };
+// the old whole-route manual mode becomes per-point: keep the route as it was drawn, go back to the previous level
+if($('rtype').value==='heat'){ pts.forEach(p=>{ if(!p.rt) p.rt='heat'; }); $('rtype').value=LS.get('rtPrev','bike_mountain'); LS.set('rtype',$('rtype').value); }
 $('tbUndo').onclick=undo; $('tbRedo').onclick=redo;
 // left column (logo, zoom, toolbar) always fits above the Mapy.com logo: buttons shrink on a short map
 new ResizeObserver(()=>{ const H=map.getContainer().clientHeight, n=document.querySelectorAll('.tb button').length||1, narrow=innerWidth<=760;
@@ -2932,10 +2936,15 @@ $('tbGpx').onclick=()=>$('gpx').click();
 $('tbShare').onclick=()=>shareRoute();
 function updGmap(){ const a=$('tbGmap'); if(!a) return; const p=pts[0]; a.hidden=!p; if(p) a.href=`https://www.google.com/maps/search/?api=1&query=${p.lat.toFixed(6)},${p.lng.toFixed(6)}`; }
 $('tbAdd').onclick=()=>setAddMode(!addMode);
-$('tbSlide').onclick=()=>{ const cur=$('rtype').value;
-  if(cur==='heat'){ $('rtype').value=LS.get('rtPrev','bike_mountain'); toast('Tryb ręczny wyłączony – zwykłe routowanie'); }
-  else { LS.set('rtPrev',cur); $('rtype').value='heat'; toast(heatReady()?'🧲 Tryb ręczny: trasa po heatmapie Stravy':'🧲 Tryb ręczny – włącz 🔥 heatmapę, żeby prowadzić po śladach'); }
-  $('rtype').dispatchEvent(new Event('change')); LS.set('rtype',$('rtype').value); syncTb(); recompute(); };
+// 🧲: with a point selected → glue only the legs at that point to the heatmap;
+// otherwise → "glue mode" on/off: new points added while it is on follow the heatmap (existing legs stay as they are)
+$('tbSlide').onclick=()=>{
+  if(selIdx>=0 && pts[selIdx]){ commit(); const k=selIdx, ks=[k,k+1].filter(i=>i>0&&i<pts.length);
+    const on=!ks.every(i=>pts[i].rt==='heat');
+    ks.forEach(i=>{ if(on) pts[i].rt='heat'; else delete pts[i].rt; delete pts[i].track; delete pts[i].heatTrack; delete pts[i].heatFail; delete pts[i].heat; pts[i].snap=true; });
+    toast(on?(heatReady()?`🧲 Punkt ${k}: odcinki przyklejone do heatmapy`:'🧲 Włącz 🔥 heatmapę, żeby przykleić odcinki'):`Punkt ${k}: zwykłe routowanie`); selectPoint(-1); recompute(); return; }
+  heatAdd=!heatAdd; LS.set('heatAdd',heatAdd); syncTb();
+  toast(heatAdd?(heatReady()?'🧲 Klejenie włączone: nowe punkty pójdą po heatmapie':'🧲 Klejenie włączone – włącz 🔥 heatmapę, żeby działało'):'🧲 Klejenie wyłączone'); };
 $('tbSnap').onclick=()=>{ $('snap').checked=!$('snap').checked; syncTb(); msg($('snap').checked?'Kolejne punkty: prowadzenie po szlakach.':'Kolejne punkty: prosta linia (poza szlakiem).'); };
 $('snap').addEventListener('change',syncTb);
 $('tbFit').onclick=()=>{ if(routeLine.getLatLngs().length>1) map.fitBounds(routeLine.getBounds(),{padding:[40,40]}); else if(pts.length) map.setView([pts[0].lat,pts[0].lng],15); };
@@ -2955,7 +2964,7 @@ $('rtype').addEventListener('change',syncTb);
 function syncTb(){
   $('tbSnap').classList.toggle('on',!$('snap').checked);
   $('tbSnap').innerHTML=$('snap').checked?ICON.snap:ICON.line;
-  $('tbSlide').classList.toggle('on',$('rtype').value==='heat'); $('tbSlide').title=$('rtype').value==='heat'?'Tryb ręczny po heatmapie: WŁĄCZONY (kliknij, żeby wrócić)':'Tryb ręczny: prowadź trasę po heatmapie Stravy';
+  $('tbSlide').classList.toggle('on',heatAdd); $('tbSlide').title=heatAdd?'Klejenie do heatmapy WŁĄCZONE – nowe punkty idą po heatmapie (kliknij, żeby wyłączyć). Z zaznaczonym punktem: przyklej tylko jego odcinki':'Klejenie do heatmapy: nowe punkty po heatmapie. Z zaznaczonym punktem: przyklej tylko jego odcinki';
   $('tbAdd').classList.toggle('on',addMode);
   $('tbUndo').disabled=!hist.length; $('tbRedo').disabled=!fut.length;
   [...$('tbType').children].forEach(b=>b.classList.toggle('on',b.dataset.v===$('rtype').value));
