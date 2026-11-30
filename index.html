@@ -142,6 +142,8 @@ details summary{cursor:pointer;font-size:13px;color:var(--mut);margin-top:6px}
 .sum .bad b{color:var(--danger)}
 .miniEl{display:block;width:calc(100% - 20px);height:46px;margin:0 10px 8px;color:var(--ink);cursor:pointer}
 .miniEl[hidden]{display:none}
+#penInk{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:640}
+#map.penMode,#map.penMode .leaflet-interactive{cursor:crosshair}
 .bkc{border:0;border-radius:0;box-shadow:none;min-width:0;max-width:none;background:none}
 .bkc .bkh{padding:7px 10px;gap:10px}
 .bkc .bkh>span:last-child{min-width:0;flex:1}
@@ -2885,13 +2887,14 @@ const ICON={
   compass:IC('M15.6 8.4 13.4 13.4 8.4 15.6 10.6 10.6z','<circle cx="12" cy="12" r="9"/>'),
   download:IC('M12 4v11|M7.5 10.5 12 15l4.5-4.5|M5 20h14'),
   pin:IC('M12 21s-6.5-5.6-6.5-11.2a6.5 6.5 0 0 1 13 0C18.5 15.4 12 21 12 21z','<circle cx="12" cy="9.8" r="2.3"/>'),
+  pen:IC('M4 20l1-4.5L15.5 4a2.1 2.1 0 0 1 3 3L8 17.5z|M13.5 6l3 3|M4 20l4.5-1'),
   link:IC('M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1.1 1.1|M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1.1-1.1'),
 };
 const TB = L.Control.extend({options:{position:'topleft'},onAdd(){
   const d=L.DomUtil.create('div','tb');
   d.innerHTML=[
     ['tbUndo','undo','Cofnij (Ctrl+Z)'],['tbRedo','redo','Ponów (Ctrl+Shift+Z)'],['tbRev','rev','Odwróć kierunek'],
-    ['tbLoop','loop','Zamknij pętlę – powrót do startu'],['tbSnap','snap','Prowadzenie po szlakach / prosta linia'],['tbSlide','slide','Tryb ręczny: prowadź trasę po heatmapie Stravy'],['tbAdd','bolt','Dodaj miejsce ładowania'],
+    ['tbLoop','loop','Zamknij pętlę – powrót do startu'],['tbSnap','snap','Prowadzenie po szlakach / prosta linia'],['tbSlide','slide','Tryb ręczny: prowadź trasę po heatmapie Stravy'],['tbAdd','bolt','Dodaj miejsce ładowania'],['tbPen','pen','Rysuj trasę (Apple Pencil / palec): od końca przedłużasz, od środka zmieniasz odcinek'],
     ['tbFit','fit','Pokaż całą trasę'],['tbLoc','loc','Moja lokalizacja'],['tbMax','max','Maksymalizuj mapę (M)'],['tbClr','trash','Wyczyść trasę']
   ].map(([id,ic,t])=>`<button id="${id}" title="${t}" aria-label="${t}">${ICON[ic]}</button>`).join('');
   L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d);
@@ -3053,6 +3056,59 @@ function updGmap(){ const a=$('tbGmap'); if(!a) return; const p=pts[0]; a.hidden
 $('tbAdd').onclick=()=>setAddMode(!addMode);
 // 🧲: with a point selected → glue only the legs at that point to the heatmap;
 // otherwise → "glue mode" on/off: new points added while it is on follow the heatmap (existing legs stay as they are)
+// ---------- draw the route with Apple Pencil (or finger / mouse) ----------
+{ let penMode=false, penSeen=false, dr=null;
+  const mc=map.getContainer(), host=mc.parentNode, cv=document.createElement('canvas'); cv.id='penInk'; mc.appendChild(cv); const g=cv.getContext('2d');
+  const setMode=on=>{ penMode=on; $('tbPen').classList.toggle('on',on); mc.classList.toggle('penMode',on);
+    if(on) toast(penSeen?'✏️ Rysuj Pencilem – palcem przesuwasz mapę':'✏️ Rysuj trasę: od końca przedłużasz, od środka zmieniasz odcinek'); };
+  $('tbPen').onclick=()=>setMode(!penMode);
+  const mine=e=> penMode && !e.target.closest('.leaflet-control,.leaflet-popup,#mapSearch') && (e.pointerType==='pen' || e.pointerType==='mouse' || (e.pointerType==='touch' && !penSeen));
+  const ink=()=>{ const r=mc.getBoundingClientRect(), d=devicePixelRatio||1; if(cv.width!==Math.round(r.width*d)){ cv.width=r.width*d; cv.height=r.height*d; }
+    g.setTransform(d,0,0,d,0,0); g.clearRect(0,0,r.width,r.height); if(!dr||dr.p.length<2) return;
+    g.lineCap=g.lineJoin='round'; g.beginPath(); dr.p.forEach((q,i)=>i?g.lineTo(q.x,q.y):g.moveTo(q.x,q.y));
+    g.strokeStyle='rgba(255,255,255,.9)'; g.lineWidth=8; g.stroke(); g.strokeStyle='#e03131'; g.lineWidth=4; g.stroke(); };
+  host.addEventListener('pointerdown',e=>{ if(e.pointerType==='pen') penSeen=true; if(!mine(e) || dr) return;
+    e.stopPropagation(); e.preventDefault(); const r=mc.getBoundingClientRect();
+    dr={id:e.pointerId,p:[{x:e.clientX-r.left,y:e.clientY-r.top}]}; try{ host.setPointerCapture(e.pointerId); }catch(_){}
+    map.closePopup(); if(map.dragging) map.dragging.disable(); ink(); },true);
+  host.addEventListener('pointermove',e=>{ if(!dr||e.pointerId!==dr.id) return; e.stopPropagation(); e.preventDefault();
+    const r=mc.getBoundingClientRect(), evs=e.getCoalescedEvents?e.getCoalescedEvents():[e];
+    evs.forEach(c=>{ const q={x:c.clientX-r.left,y:c.clientY-r.top}, l=dr.p[dr.p.length-1]; if(Math.hypot(q.x-l.x,q.y-l.y)>=2) dr.p.push(q); }); ink(); },true);
+  const fin=e=>{ if(!dr||e.pointerId!==dr.id) return; e.stopPropagation(); const d=dr; dr=null; if(map.dragging) map.dragging.enable();
+    lpFired=Date.now(); setTimeout(()=>{ ink(); },250); if(e.type==='pointerup') penApply(d.p); };
+  host.addEventListener('pointerup',fin,true); host.addEventListener('pointercancel',fin,true);
+  // stroke (container px) → waypoints; snapping/routing then follows the trails as usual
+  function penApply(raw){
+    let len=0; for(let i=1;i<raw.length;i++) len+=Math.hypot(raw[i].x-raw[i-1].x,raw[i].y-raw[i-1].y); if(len<30) return;
+    const simp=L.LineUtil.simplify(raw.map(q=>L.point(q.x,q.y)),6), gap=Math.max(55,len/28), ks=[simp[0]]; let acc=0;
+    for(let i=1;i<simp.length;i++){ acc+=simp[i].distanceTo(simp[i-1]); const turn=i<simp.length-1?Math.abs(Math.atan2(simp[i+1].y-simp[i].y,simp[i+1].x-simp[i].x)-Math.atan2(simp[i].y-simp[i-1].y,simp[i].x-simp[i-1].x)):0;
+      if(acc>=gap || (turn>0.9&&turn<5.4&&acc>=gap*.45)){ ks.push(simp[i]); acc=0; } }
+    const lastP=simp[simp.length-1]; if(ks[ks.length-1]!==lastP){ if(acc<gap*.35 && ks.length>1) ks[ks.length-1]=lastP; else ks.push(lastP); }
+    let lls=ks.map(q=>map.containerPointToLatLng(q));
+    const mk=ll=>heatTag({lat:ll.lat,lng:ll.lng,snap:$('snap').checked});
+    const cp=ll=>map.latLngToContainerPoint(ll), nearPt=(ll,i)=>pts[i]&&cp(ll).distanceTo(cp(L.latLng(pts[i].lat,pts[i].lng)))<38;
+    const S=lls[0], E=lls[lls.length-1], n=pts.length;
+    commit(); let msg='';
+    if(n<2){ if(n===1&&nearPt(S,0)) lls=lls.slice(1); lls.forEach(ll=>pts.push(mk(ll))); msg='Narysowano trasę'; }
+    else if(nearPt(S,n-1) || (!nearRoute(S,26) && !nearPt(S,0))){ (nearPt(S,n-1)?lls.slice(1):lls).forEach(ll=>pts.push(mk(ll))); msg='Trasa przedłużona'; }
+    else if(nearPt(S,0) && !nearRoute(E,26)){ lls.slice(1).reverse().forEach(ll=>pts.unshift(mk(ll))); if(pts[lls.length-1]) delete pts[lls.length-1].track; msg='Nowy start trasy'; }
+    else {   // from the middle of the route
+      const ri=routeIndex(), kmOf=ll=>dispKmNear(ll) ?? nearestOnRoute(ri,ll.lat,ll.lng).km;
+      const K=i=>ptKm[i]??nearestOnRoute(ri,pts[i].lat,pts[i].lng).km;
+      let a=kmOf(S), back=nearRoute(E,26)||nearPt(E,n-1), b=back?kmOf(E):null;
+      if(back && b<a){ [a,b]=[b,a]; lls.reverse(); }
+      let k=n-1; for(let i=1;i<n;i++) if(K(i)>a){ k=i; break; }
+      let j=k; if(back){ while(j<n-1 && K(j)<b) j++; if(nearPt(lls[lls.length-1],n-1)) j=n-1; }
+      const mid=lls.slice(1, back?-1:undefined).map(mk);
+      if(back && j===n-1 && nearPt(lls[lls.length-1],n-1)){ pts.splice(k,n-1-k,...mid); }
+      else pts.splice(k,back?j-k:0,...mid);
+      if(pts[k+mid.length]) delete pts[k+mid.length].track; if(pts[k]) delete pts[k].track;
+      msg=back?'Odcinek przerysowany':'Dodano objazd';
+    }
+    recompute(); pts.slice(-40).forEach(p=>{ if(!p.name) nameLater(p); }); toast('✏️ '+msg);
+  }
+  addEventListener('resize',()=>{ cv.width=0; ink(); });
+}
 $('tbSlide').onclick=()=>{
   if(selIdx>=0 && pts[selIdx]){ commit(); const k=selIdx, ks=[k,k+1].filter(i=>i>0&&i<pts.length);
     const on=!ks.every(i=>pts[i].rt==='heat');
