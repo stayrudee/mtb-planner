@@ -518,7 +518,7 @@ body:not(.acoustic) .acOnly{display:none!important}
   <div class="grid2">
     <div><label>Charger speed (Wh/h)</label><input type="text" inputmode="numeric" id="ebRate" value="160"></div>
     <div><label>Max detour (km)</label><input type="text" inputmode="numeric" id="chDet" value="2"></div>
-    <div><label>Doładuj w schronisku, gdy na mecie &lt; %</label><input type="text" inputmode="numeric" id="chComf" value="35"></div>
+    <div><label>Na mecie zostaw % (ładowanie dobiera się do trasy)</label><input type="text" inputmode="numeric" id="chComf" value="10"></div>
   </div>
   <p class="note">When the battery won't last, the planner searches a corridor along the route for tourist mountain huts (schroniska turystyczne / PTTK), e-bike chargers, restaurants, cafés and guesthouses, picks the stops and works out charging time. Spots added by riders are included. Carry your charger!</p>
   <div id="chInfo" class="note"></div>
@@ -1288,7 +1288,8 @@ function battEst(supPct, stops=[]){
       const nextKm = si+1<stops.length ? stops[si+1].km : Infinity;
       let j=i; while(j+1<n && elev.d[j+1]<nextKm) j++;
       // a place the rider chose → charge to full; automatic stops → just enough to reach the finish with the comfort level
-      const target = stops[si].auto ? Math.min(capWh, cw[j]-cw[i] + Math.max(resWh,capWh*num('chComf',35)/100)) : capWh;
+      // every stop charges just enough for the rest of the route (to the next stop / the finish) plus the level to keep at the finish
+      const target = Math.min(capWh, cw[j]-cw[i] + Math.max(resWh,capWh*num('chComf',10)/100));
       const add = Math.max(0, target-level);
       done.push({...stops[si], arrive:level, add, min:add/rate*60});
       level += add; si++;
@@ -1360,6 +1361,7 @@ function updBattery(){
   $('bOptApply').hidden = best===null || (String(best)===$('ebSup').value && $('ebMode').value==='c');
   $('bOptApply').onclick = ()=>{ $('ebSup').value=best; LS.set('ebSup',String(best)); $('ebMode').value='c'; LS.set('ebModeV','c'); render(); };
 }
+if(!LS.get('chComf10',false)){ LS.set('chComf','10'); LS.set('chComf10',true); }   // finish with 10 % by default
 ['ebOn','ebRider','ebBike','acBike','ebMaxA','ebPeak','ebCap','ebStart','ebRes','chComf','ebPow','ebCrr','ebSup','ebVEco','ebVTrail','ebVTurbo','ebRate','chDet','stPush','stDown'].forEach(id=>{
   const v=LS.get(id,null); if(v!==null){ if($(id).type==='checkbox') $(id).checked=v; else $(id).value=v; }
   $(id).addEventListener('change',()=>{ LS.set(id,$(id).type==='checkbox'?$(id).checked:$(id).value); if(id==='ebSup'){ $('ebMode').value='c'; LS.set('ebModeV','c'); } render(); });
@@ -2332,7 +2334,7 @@ function autoPlan(sup, manual){
   }
   // battery would do, but little is left at the finish → top up "przy okazji" where we pass a hut mid-route
   if(!out.fail && !stops.some(x=>x.auto) && corr.sig===routeSig()){
-    const b=battEst(sup, stops), comf=num('chComf',35);
+    const b=battEst(sup, stops), comf=num('chComf',10);
     if(b.left<comf){
       const D=elev.d[elev.d.length-1], KS={hut:0, charger:.4, food:.9};
       const c=corr.list.filter(c=>KS[c.s.kind]!==undefined && !noCharge.has(c.s.id) && c.dist<=800 && c.km>D*0.25 && c.km<D*0.8 && !stops.some(s=>Math.abs(s.km-c.km)<1))
