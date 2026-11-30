@@ -154,14 +154,36 @@ details summary{cursor:pointer;font-size:13px;color:var(--mut);margin-top:6px}
 #v3d{position:fixed;inset:0;z-index:4500;background:#0a0a0a}
 #v3d[hidden]{display:none}
 #v3dMap{position:absolute;inset:0}
-.v3bar{position:absolute;top:calc(10px + env(safe-area-inset-top));right:10px;display:flex;gap:6px;z-index:2}
-.v3bar button{height:40px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:600 14px 'DM Sans',system-ui,sans-serif;box-shadow:var(--sh);cursor:pointer;min-width:44px}
-.v3bar button:disabled{opacity:.45}
-.v3prog{position:absolute;left:0;right:0;bottom:0;height:4px;background:#0003;opacity:0;transition:opacity .2s;z-index:2}
-.v3prog.on{opacity:1}
-.v3prog i{display:block;height:100%;width:0;background:#7c9082}
+#v3dMap .maplibregl-ctrl-top-left{top:64px}
+.v3top{position:absolute;top:calc(10px + env(safe-area-inset-top));left:10px;right:10px;display:flex;align-items:center;gap:10px;z-index:2;pointer-events:none}
+.v3top>*{pointer-events:auto}
+.v3title{display:flex;align-items:center;gap:10px;height:42px;padding:0 14px;border-radius:14px;background:color-mix(in srgb,#0a0a0a 72%,transparent);color:#f1f1ef;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);min-width:0}
+.v3title b{font:400 19px/1 'Anton','Impact',sans-serif;letter-spacing:.05em;transform:skewX(-7deg)}
+.v3title span{font-size:13px;font-weight:600;color:#ced4bf;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.v3bar{margin-left:auto;display:flex;gap:6px}
+.v3bar button,.v3ctl>button{height:42px;min-width:44px;padding:0 13px;border-radius:12px;border:1px solid #ffffff22;background:color-mix(in srgb,#0a0a0a 72%,transparent);color:#f1f1ef;font:700 14px 'DM Sans',system-ui,sans-serif;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);cursor:pointer}
+.v3bar button.on{background:#7c9082;color:#0a0a0a;border-color:#7c9082}
+.v3hud{position:absolute;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(760px,calc(100% - 20px));z-index:2;padding:12px 14px 12px;border-radius:18px;
+  background:color-mix(in srgb,#0a0a0a 74%,transparent);color:#f1f1ef;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:0 14px 40px #0007;border:1px solid #ffffff1a}
+.v3hud[hidden]{display:none}
+.v3stats{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:10px;text-align:center}
+.v3stats b{display:block;font:400 24px/1 'Anton','Impact',sans-serif;letter-spacing:.02em;font-variant-numeric:tabular-nums}
+.v3stats small{display:block;margin-top:3px;font-size:9.5px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#ced4bf}
+.v3ctl{display:flex;align-items:center;gap:10px}
+.v3p{width:46px;height:46px!important;border-radius:50%!important;padding:0!important;background:#7c9082!important;color:#0a0a0a!important;border:0!important;font-size:16px!important}
+.v3prof{position:relative;flex:1;height:56px;cursor:pointer;touch-action:none;border-radius:8px;overflow:hidden;background:#ffffff0d}
+.v3prof svg{position:absolute;inset:0;width:100%;height:100%}
+.v3prof i{position:absolute;top:0;bottom:0;left:0;width:2px;margin-left:-1px;background:#fff;box-shadow:0 0 0 1px #0006,0 0 10px #fff9}
 .v3pt{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font:700 12px/1 'DM Sans',system-ui,sans-serif;background:#1a1f2e;color:#fff;border:2px solid #fff;box-shadow:0 2px 6px #0007}
 .v3pt.s{background:#2f9e44}.v3pt.e{background:#fff;color:#000;border-color:#1a1f2e}.v3pt.c{background:#fab005;color:#000}
+.v3rider{width:20px;height:20px;border-radius:50%;background:#7c9082;border:3px solid #fff;box-shadow:0 0 0 0 #7c9082aa,0 3px 10px #0008;animation:v3pulse 1.6s infinite}
+@keyframes v3pulse{0%{box-shadow:0 0 0 0 #9aab9eaa,0 3px 10px #0008}100%{box-shadow:0 0 0 18px #9aab9e00,0 3px 10px #0008}}
+.v3lbl{display:flex;flex-direction:column;align-items:center;pointer-events:none}
+.v3lbl span{padding:3px 8px;border-radius:8px;background:#0a0a0acc;color:#fff;font:700 11.5px/1.2 'DM Sans',system-ui,sans-serif;white-space:nowrap;box-shadow:0 2px 8px #0006}
+.v3lbl em{font-style:normal;color:#ced4bf;font-weight:600}
+.v3lbl i{order:2;width:0;height:0;border:6px solid transparent;border-top:7px solid #0a0a0acc;border-bottom:0}
+.v3lbl.hut span{background:#7c9082;color:#0a0a0a}.v3lbl.hut em{color:#0a0a0a}.v3lbl.hut i{border-top-color:#7c9082}
+@media(max-width:600px){ .v3stats b{font-size:19px} .v3title span{display:none} }
 #penInk{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:640}
 #map.penMode,#map.penMode .leaflet-interactive{cursor:crosshair}
 .bkc{border:0;border-radius:0;box-shadow:none;min-width:0;max-width:none;background:none}
@@ -3493,67 +3515,113 @@ $('tbAdd').onclick=()=>setAddMode(!addMode);
     h.addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); tg(); } });
   });
 }
-// ---------- 3D view: MapLibre GL with terrain (AWS Terrain Tiles, open data) and the Mapy.com map draped on top ----------
-{ const ML='https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl'; let libP=null, m3=null, fly=null, exag=1.5;
+// ---------- 3D view (like Strava / Komoot / Mapy.com 3D): MapLibre GL terrain + Mapy.com map, follow-cam flyover with live stats ----------
+{ const ML='https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl'; let libP=null, m3=null, fly=null, exag=LS.get('v3ex',1.3), C=[], CS=[], L0=0, rider=null, pos=0, speed=1;
   const loadLib=()=>libP||(libP=new Promise((res,rej)=>{ const c=document.createElement('link'); c.rel='stylesheet'; c.href=ML+'.css'; document.head.appendChild(c);
     const sc=document.createElement('script'); sc.src=ML+'.js'; sc.onload=()=>res(window.maplibregl); sc.onerror=()=>{ libP=null; rej(new Error('Nie udało się wczytać silnika 3D')); }; document.head.appendChild(sc); }));
   const ov=document.createElement('div'); ov.id='v3d'; ov.hidden=true;
-  ov.innerHTML=`<div id="v3dMap"></div><div class="v3bar"><button id="v3Fly">▶ Przelot</button><button id="v3Ex" title="Przewyższenie terenu">⛰ 1,5×</button><button id="v3Top" title="Widok z góry / pochylony">2D</button><button id="v3X" aria-label="Zamknij widok 3D">✕</button></div><div class="v3prog" id="v3Prog"><i></i></div>`;
+  ov.innerHTML=`<div id="v3dMap"></div>
+   <div class="v3top"><div class="v3title"><b>OUTRIDER</b><span id="v3Name"></span></div>
+     <div class="v3bar"><button id="v3Ex" title="Przewyższenie terenu"></button><button id="v3Top" title="Widok z góry / pochylony">2D</button><button id="v3Lbl" class="on" title="Szczyty i schroniska">▲</button><button id="v3X" aria-label="Zamknij widok 3D">✕</button></div></div>
+   <div class="v3hud" id="v3Hud" hidden>
+     <div class="v3stats"><div><b id="v3Km">0,0</b><small>km z <span id="v3Kt"></span></small></div><div><b id="v3Alt">–</b><small>m n.p.m.</small></div><div><b id="v3Gr">–</b><small>nachylenie</small></div><div><b id="v3Up">0</b><small>↗ m</small></div><div><b id="v3T">0:00</b><small>czas</small></div></div>
+     <div class="v3ctl"><button id="v3Play" class="v3p" aria-label="Przelot">▶</button><div class="v3prof" id="v3Prof"><svg id="v3Svg" viewBox="0 0 1000 80" preserveAspectRatio="none"></svg><i id="v3Cur"></i></div><button id="v3Sp" title="Prędkość przelotu">1×</button></div>
+   </div>`;
   document.body.appendChild(ov);
-  const cum=cs=>{ const a=[0]; for(let i=1;i<cs.length;i++) a.push(a[i-1]+map.distance(cs[i-1],cs[i])); return a; };
   const brg=(a,b)=>{ const r=Math.PI/180, y=Math.sin((b[1]-a[1])*r)*Math.cos(b[0]*r), x=Math.cos(a[0]*r)*Math.sin(b[0]*r)-Math.sin(a[0]*r)*Math.cos(b[0]*r)*Math.cos((b[1]-a[1])*r); return Math.atan2(y,x)/r; };
-  function gradStops(){   // route colour by grade, as line-progress stops
-    if(!elev||!elev.d||elev.d.length<2) return null; const g=gradeArray(), D=elev.d[elev.d.length-1]||1, st=[], step=Math.max(1,Math.floor(elev.d.length/400)); let last=-1;
+  const at=d=>{ d=Math.max(0,Math.min(L0,d)); let lo=0,hi=C.length-1; while(hi-lo>1){ const k=(lo+hi)>>1; if(C[k]<d) lo=k; else hi=k; } const t=(d-C[lo])/Math.max(1e-9,C[hi]-C[lo]); return [CS[lo][0]+(CS[hi][0]-CS[lo][0])*t, CS[lo][1]+(CS[hi][1]-CS[lo][1])*t]; };
+  const eAt=km=>{ if(!elev) return null; const d=elev.d; let lo=0,hi=d.length-1; while(hi-lo>1){ const k=(lo+hi)>>1; if(d[k]<km) lo=k; else hi=k; } return hi; };
+  function gradStops(){
+    if(!elev||!elev.d||elev.d.length<2) return null; const g=gradeArray(), D=elev.d[elev.d.length-1]||1, st=[], step=Math.max(1,Math.floor(elev.d.length/500)); let last=-1;
     for(let i=0;i<elev.d.length;i+=step){ const f=Math.min(1,elev.d[i]/D); if(f<=last) continue; st.push(f,GRADE_CLS[gradeCls(g[i])][1]); last=f; }
-    if(st[0]!==0){ st.unshift(0,st[1]); } if(last<1) st.push(1,st[st.length-1]); return ['interpolate',['linear'],['line-progress'],...st];
+    if(st[0]!==0) st.unshift(0,st[1]); if(last<1) st.push(1,st[st.length-1]); return ['interpolate',['linear'],['line-progress'],...st];
+  }
+  function drawProf(){   // profile for the HUD, coloured by grade like the main chart
+    const sv=$('v3Svg'); if(!elev||elev.h.length<2){ sv.innerHTML=''; return; } const d=elev.d,h=elev.h,D=d[d.length-1]||1; let mn=1e9,mx=-1e9; h.forEach(v=>{ if(v<mn) mn=v; if(v>mx) mx=v; });
+    const rg=Math.max(50,mx-mn), X=k=>k/D*1000, Y=v=>76-(v-mn)/rg*66, g=gradeArray(), st=Math.max(1,Math.floor(d.length/400)); let o='', line='';
+    for(let i=0;i<d.length;i+=st){ line+=(line?'L':'M')+X(d[i]).toFixed(1)+','+Y(h[i]).toFixed(1); }
+    for(let i=st;i<d.length;i+=st){ const a=i-st; o+=`<path d="M${X(d[a]).toFixed(1)},80L${X(d[a]).toFixed(1)},${Y(h[a]).toFixed(1)}L${X(d[i]).toFixed(1)},${Y(h[i]).toFixed(1)}L${X(d[i]).toFixed(1)},80Z" fill="${GRADE_CLS[gradeCls(g[i])][1]}" opacity=".55"/>`; }
+    sv.innerHTML=o+`<path d="${line}" fill="none" stroke="#fff" stroke-width="2" vector-effect="non-scaling-stroke"/><rect id="v3Done" x="0" y="0" height="80" width="0" fill="#000" opacity=".0"/>`;
+  }
+  function hud(d){   // live numbers at distance d (m)
+    const km=d/1000, i=eAt(km); $('v3Km').textContent=km.toFixed(1).replace('.',',');
+    $('v3Cur').style.left=(L0?d/L0*100:0)+'%';
+    if(i!=null){ const g=gradeArray()[i]||0; $('v3Alt').textContent=Math.round(elev.h[i]); $('v3Gr').textContent=(g>=0?'↗':'↘')+Math.abs(Math.round(g*100))+'%'; $('v3Gr').style.color=GRADE_CLS[gradeCls(g)][1];
+      let up=0; for(let k=1;k<=i;k++){ const dh=elev.h[k]-elev.h[k-1]; if(dh>0) up+=dh; } $('v3Up').textContent=Math.round(up);
+      const D=elev.d[elev.d.length-1]||1; $('v3T').textContent=hm((window.__baseHrs||0)*Math.min(1,km/D)); }
+    if(rider){ const P=at(d); rider.setLngLat([P[1],P[0]]); }
+  }
+  let camB=null, lastT=0;
+  function camAt(d,dt){   // follow-cam: centre on the rider, heading = chord over the next ~800 m, eased so turns feel smooth
+    const P=at(d), A=at(d-250), B=at(d+800), H=brg(A,B);
+    if(camB==null) camB=H; const k=1-Math.exp(-(dt||16)/900); camB+=(((H-camB+540)%360)-180)*k;
+    m3.jumpTo({center:[P[1],P[0]],bearing:camB,pitch:70,zoom:14.6}); hud(d);
+  }
+  function stopFly(){ if(fly){ cancelAnimationFrame(fly); fly=null; } $('v3Play').textContent='▶'; $('v3Play').classList.remove('on'); }
+  function startFly(){
+    if(!m3||CS.length<2) return; if(pos>=L0-5) pos=0; camB=null; lastT=0; $('v3Play').textContent='❚❚'; $('v3Play').classList.add('on');
+    const v=Math.max(L0/38,120);   // m per second at 1× (≈38 s for the route, at least 120 m/s)
+    const step=now=>{ if(!fly) return; const dt=lastT?now-lastT:16; lastT=now; pos=Math.min(L0,pos+v*speed*dt/1000); camAt(pos,dt); if(pos<L0) fly=requestAnimationFrame(step); else stopFly(); };
+    fly=requestAnimationFrame(step);
+  }
+  async function labels(gl){   // named peaks + mountain huts around the route (OpenStreetMap)
+    if(CS.length<2) return; const la=CS.map(c=>c[0]), lo=CS.map(c=>c[1]), pad=.03, bb=`${Math.min(...la)-pad},${Math.min(...lo)-pad},${Math.max(...la)+pad},${Math.max(...lo)+pad}`;
+    const els=await overpass(`[out:json][timeout:25];(node["natural"="peak"]["name"](${bb});nwr["tourism"="alpine_hut"]["name"](${bb}););out center tags 120;`).catch(()=>[]);
+    if(!m3) return; const pk=(els||[]).map(e=>({n:e.tags.name,ele:parseFloat(e.tags.ele)||0,hut:e.tags.tourism==='alpine_hut',lat:e.lat??e.center?.lat,lon:e.lon??e.center?.lon})).filter(x=>x.lat!=null);
+    pk.sort((a,b)=>(b.hut?1500:b.ele)-(a.hut?1500:a.ele)); m3.__lbl=[];
+    pk.slice(0,40).forEach(x=>{ const el=document.createElement('div'); el.className='v3lbl'+(x.hut?' hut':''); el.innerHTML=`<i></i><span>${esc(x.n)}${x.ele&&!x.hut?` <em>${Math.round(x.ele)}</em>`:''}</span>`;
+      m3.__lbl.push(new gl.Marker({element:el,anchor:'bottom'}).setLngLat([x.lon,x.lat]).addTo(m3)); });
   }
   async function open3d(){
     let gl; try{ gl=await loadLib(); }catch(e){ toast('⚠️ '+e.message); return; }
     ov.hidden=false; document.body.classList.add('in3d');
-    const cs=(routeRaw||[]).map(c=>[c[1],c[0]]), size=devicePixelRatio>1?'256@2x':'256', ms=$('base').value==='aerial'?'aerial':'outdoor';
+    CS=(routeRaw||[]).slice(); C=[0]; for(let i=1;i<CS.length;i++) C.push(C[i-1]+map.distance(CS[i-1],CS[i])); L0=C[C.length-1]||0; pos=0;
+    const has=CS.length>1; $('v3Hud').hidden=!has; $('v3Kt').textContent=(L0/1000).toFixed(1).replace('.',',');
+    const cur=curRouteId&&libAll().find(r=>r.id===curRouteId); $('v3Name').textContent=cur?cur.name:(has?`${(L0/1000).toFixed(1).replace('.',',')} km · ↗${$('sUp').textContent} m`:'');
+    $('v3Ex').textContent=`⛰ ${String(exag).replace('.',',')}×`;
+    const size=devicePixelRatio>1?'256@2x':'256', ms=$('base').value==='aerial'?'aerial':($('base').value==='winter'?'winter':'outdoor');
+    const DEM='https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png';
     const style={version:8,
-      sources:{ base:{type:'raster',tiles:[key?`https://api.mapy.com/v1/maptiles/${ms}/${size}/{z}/{x}/{y}?apikey=${encodeURIComponent(key)}`:'https://tile.openstreetmap.org/{z}/{x}/{y}.png'],tileSize:256,maxzoom:19,
-                   attribution:key?MAPY_ATTR:'© OpenStreetMap'},
-                dem:{type:'raster-dem',tiles:['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'],encoding:'terrarium',tileSize:256,maxzoom:15,attribution:'Teren: AWS Terrain Tiles (Mapzen, SRTM, EU-DEM)'},
-                hs:{type:'raster-dem',tiles:['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'],encoding:'terrarium',tileSize:256,maxzoom:15} },
-      layers:[{id:'base',type:'raster',source:'base'},{id:'hs',type:'hillshade',source:'hs',paint:{'hillshade-exaggeration':.35,'hillshade-shadow-color':'#1a1f2e','hillshade-highlight-color':'#ffffff'}}],
+      sources:{ base:{type:'raster',tiles:[key?`https://api.mapy.com/v1/maptiles/${ms}/${size}/{z}/{x}/{y}?apikey=${encodeURIComponent(key)}`:'https://tile.openstreetmap.org/{z}/{x}/{y}.png'],tileSize:256,maxzoom:19,attribution:key?MAPY_ATTR:'© OpenStreetMap'},
+                dem:{type:'raster-dem',tiles:[DEM],encoding:'terrarium',tileSize:256,maxzoom:14,attribution:'Teren: AWS Terrain Tiles (SRTM, EU-DEM)'},
+                hs:{type:'raster-dem',tiles:[DEM],encoding:'terrarium',tileSize:256,maxzoom:14} },
+      layers:[{id:'base',type:'raster',source:'base',paint:{'raster-fade-duration':0,'raster-resampling':'linear'}},
+              {id:'hs',type:'hillshade',source:'hs',paint:{'hillshade-exaggeration':.22,'hillshade-shadow-color':'#22303a','hillshade-highlight-color':'#ffffff','hillshade-illumination-anchor':'map'}}],
       terrain:{source:'dem',exaggeration:exag},
-      sky:{'sky-color':'#9fb6c9','horizon-color':'#e8ece2','fog-color':'#e8ece2','sky-horizon-blend':.6,'horizon-fog-blend':.6,'fog-ground-blend':.4}};
+      sky:{'sky-color':'#7fa2c4','horizon-color':'#e6ebe4','fog-color':'#e6ebe4','sky-horizon-blend':.5,'horizon-fog-blend':.7,'fog-ground-blend':.25,'atmosphere-blend':['interpolate',['linear'],['zoom'],0,1,12,0]}};
     if(m3) m3.remove();
-    m3=new gl.Map({container:'v3dMap',style,center:[map.getCenter().lng,map.getCenter().lat],zoom:Math.min(14,map.getZoom()),pitch:62,bearing:-20,maxPitch:85,attributionControl:{compact:true}});
+    m3=new gl.Map({container:'v3dMap',style,center:[map.getCenter().lng,map.getCenter().lat],zoom:Math.min(13,map.getZoom()),pitch:65,bearing:-20,maxPitch:80,
+      antialias:true,pixelRatio:Math.min(2,devicePixelRatio||1),fadeDuration:0,maxTileCacheSize:800,attributionControl:{compact:true}});
     m3.addControl(new gl.NavigationControl({visualizePitch:true}),'top-left');
     m3.on('load',()=>{
-      if(cs.length>1){
-        m3.addSource('rt',{type:'geojson',lineMetrics:true,data:{type:'Feature',geometry:{type:'LineString',coordinates:cs}}});
-        m3.addLayer({id:'rtCase',type:'line',source:'rt',layout:{'line-join':'round','line-cap':'round'},paint:{'line-color':'#fff','line-width':9,'line-opacity':.9}});
+      if(has){
+        const gj={type:'Feature',geometry:{type:'LineString',coordinates:CS.map(c=>[c[1],c[0]])}};
+        m3.addSource('rt',{type:'geojson',lineMetrics:true,data:gj,tolerance:.2});
+        m3.addLayer({id:'rtGlow',type:'line',source:'rt',layout:{'line-join':'round','line-cap':'round'},paint:{'line-color':'#000','line-width':['interpolate',['linear'],['zoom'],10,6,15,14],'line-opacity':.25,'line-blur':4}});
+        m3.addLayer({id:'rtCase',type:'line',source:'rt',layout:{'line-join':'round','line-cap':'round'},paint:{'line-color':'#fff','line-width':['interpolate',['linear'],['zoom'],10,5,15,11]}});
         const gs=($('grOn').checked&&gradStops())||null;
-        m3.addLayer({id:'rt',type:'line',source:'rt',layout:{'line-join':'round','line-cap':'round'},paint:gs?{'line-width':5.5,'line-gradient':gs}:{'line-width':5.5,'line-color':'#e8590c'}});
+        m3.addLayer({id:'rt',type:'line',source:'rt',layout:{'line-join':'round','line-cap':'round'},paint:Object.assign({'line-width':['interpolate',['linear'],['zoom'],10,3,15,7]},gs?{'line-gradient':gs}:{'line-color':'#e8590c'})});
         pts.forEach((p,i)=>{ const el=document.createElement('div'), last=i===pts.length-1; el.className='v3pt'+(i===0?' s':last?' e':'')+(p.charge?' c':''); el.textContent=p.charge?'⚡':i===0?'▶':last?'🏁':String(i);
           new gl.Marker({element:el}).setLngLat([p.lng,p.lat]).addTo(m3); });
-        const b=cs.reduce((a,c)=>[[Math.min(a[0][0],c[0]),Math.min(a[0][1],c[1])],[Math.max(a[1][0],c[0]),Math.max(a[1][1],c[1])]],[[180,90],[-180,-90]]);
-        m3.fitBounds(b,{padding:70,pitch:62,bearing:-20,duration:1200});
+        const re=document.createElement('div'); re.className='v3rider'; rider=new gl.Marker({element:re}).setLngLat([CS[0][1],CS[0][0]]).addTo(m3);
+        const b=gj.geometry.coordinates.reduce((a,c)=>[[Math.min(a[0][0],c[0]),Math.min(a[0][1],c[1])],[Math.max(a[1][0],c[0]),Math.max(a[1][1],c[1])]],[[180,90],[-180,-90]]);
+        m3.fitBounds(b,{padding:{top:90,bottom:170,left:60,right:60},pitch:62,bearing:-20,duration:1400});
+        drawProf(); hud(0); labels(gl);
       }
     });
-    $('v3Fly').disabled=cs.length<2;
   }
-  function close3d(){ stopFly(); ov.hidden=true; document.body.classList.remove('in3d'); if(m3){ m3.remove(); m3=null; } }
-  function stopFly(){ if(fly){ cancelAnimationFrame(fly.raf); fly=null; } $('v3Fly').textContent='▶ Przelot'; $('v3Prog').classList.remove('on'); }
-  function startFly(){
-    const cs=(routeRaw||[]); if(!m3||cs.length<2) return; const C=cum(cs), L0=C[C.length-1], dur=Math.max(25,Math.min(100,L0/1000*1.8))*1000;
-    const at=d=>{ let lo=0,hi=C.length-1; while(hi-lo>1){ const k=(lo+hi)>>1; if(C[k]<d) lo=k; else hi=k; } const t=(d-C[lo])/Math.max(1e-9,C[hi]-C[lo]); return [cs[lo][0]+(cs[hi][0]-cs[lo][0])*t, cs[lo][1]+(cs[hi][1]-cs[lo][1])*t]; };
-    let b0=null; const t0=performance.now(); fly={raf:0};
-    $('v3Fly').textContent='⏸ Stop'; $('v3Prog').classList.add('on');
-    const step=now=>{ if(!fly) return; const f=Math.min(1,(now-t0)/dur), d=f*L0, P=at(d), Q=at(Math.min(L0,d+350)), B=brg(P,Q);
-      b0=b0==null?B:b0+(((B-b0+540)%360)-180)*0.04;   // smooth turns
-      m3.jumpTo({center:[P[1],P[0]],bearing:b0,pitch:66,zoom:14.8}); $('v3Prog').firstChild.style.width=(f*100)+'%';
-      if(f<1) fly.raf=requestAnimationFrame(step); else stopFly(); };
-    fly.raf=requestAnimationFrame(step);
-  }
+  function close3d(){ stopFly(); ov.hidden=true; document.body.classList.remove('in3d'); if(m3){ m3.remove(); m3=null; } rider=null; }
   $('tb3d').onclick=open3d; $('v3X').onclick=close3d;
-  $('v3Fly').onclick=()=>fly?stopFly():startFly();
-  $('v3Ex').onclick=()=>{ exag=exag>=2?1:exag+.5; $('v3Ex').textContent=`⛰ ${String(exag).replace('.',',')}×`; if(m3) m3.setTerrain({source:'dem',exaggeration:exag}); };
-  $('v3Top').onclick=()=>{ if(!m3) return; const flat=m3.getPitch()<10; m3.easeTo({pitch:flat?62:0,duration:700}); $('v3Top').textContent=flat?'2D':'3D'; };
-  addEventListener('keydown',e=>{ if(e.key==='Escape' && !ov.hidden) close3d(); });
+  $('v3Play').onclick=()=>fly?stopFly():startFly();
+  $('v3Sp').onclick=()=>{ speed=speed>=4?.5:speed*2; $('v3Sp').textContent=(speed===.5?'½':speed)+'×'; };
+  $('v3Ex').onclick=()=>{ exag=exag>=2?1:Math.round((exag+.3)*10)/10; if(exag>2) exag=2; LS.set('v3ex',exag); $('v3Ex').textContent=`⛰ ${String(exag).replace('.',',')}×`; if(m3) m3.setTerrain({source:'dem',exaggeration:exag}); };
+  $('v3Top').onclick=()=>{ if(!m3) return; const flat=m3.getPitch()<10; m3.easeTo({pitch:flat?65:0,duration:700}); $('v3Top').textContent=flat?'2D':'3D'; };
+  $('v3Lbl').onclick=()=>{ const on=!$('v3Lbl').classList.toggle('on'); (m3&&m3.__lbl||[]).forEach(mk=>mk.getElement().style.display=on?'none':''); };
+  // scrub the profile: jump the camera there (like Strava's flyover timeline)
+  { const pf=$('v3Prof'); let dn=false; const seek=e=>{ const r=pf.getBoundingClientRect(); pos=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width))*L0; camB=null; if(m3) camAt(pos,400); };
+    pf.addEventListener('pointerdown',e=>{ dn=true; stopFly(); try{ pf.setPointerCapture(e.pointerId); }catch(_){} seek(e); });
+    pf.addEventListener('pointermove',e=>{ if(dn) seek(e); }); pf.addEventListener('pointerup',()=>dn=false); pf.addEventListener('pointercancel',()=>dn=false); }
+  addEventListener('keydown',e=>{ if(ov.hidden) return; if(e.key==='Escape') close3d(); if(e.key===' '){ e.preventDefault(); $('v3Play').click(); } });
   ov.addEventListener('pointerdown',e=>{ if(fly && e.target.closest('#v3dMap')) stopFly(); });
 }
 $('tbSlide').onclick=()=>{
