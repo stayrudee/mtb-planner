@@ -3706,7 +3706,18 @@ $('tbAdd').onclick=()=>setAddMode(!addMode);
         vs.sources={...vs.sources,dem:style.sources.dem,hs:style.sources.hs,demAws:style.sources.demAws};
         const iw=vs.layers.findIndex(l=>l.type==='symbol'); const hs={id:'hs',type:'hillshade',source:'hs',paint:{'hillshade-exaggeration':.45,'hillshade-shadow-color':'#3b4a40','hillshade-highlight-color':'#ffffff','hillshade-accent-color':'#5a6b5e','hillshade-illumination-anchor':'viewport'}};
         vs.layers.splice(iw<0?vs.layers.length:iw,0,hs);
-        vs.layers.forEach(l=>{ if(l.type==='line' && /path_pedestrian/.test(l.id) && !/casing/.test(l.id)){ l.paint=Object.assign({},l.paint,{'line-color':'#8a5a2b','line-opacity':.95}); } });
+        // bolder, more legible cartography (closer to Mapy.com): thicker lines, stronger forests and paths, slightly larger text
+        const scl=(v,k)=>{ if(typeof v==='number') return v*k; if(v&&v.stops) return {...v,stops:v.stops.map(([z,w])=>[z,typeof w==='number'?w*k:w])};
+          if(Array.isArray(v)&&(v[0]==='interpolate'||v[0]==='interpolate-exponential')){ const o=v.slice(); for(let i=4;i<o.length;i+=2) o[i]=scl(o[i],k); return o; }
+          if(Array.isArray(v)&&v[0]==='step'){ const o=v.slice(); o[2]=scl(o[2],k); for(let i=4;i<o.length;i+=2) o[i]=scl(o[i],k); return o; } return v; };
+        vs.layers.forEach(l=>{ const P=l.paint=l.paint||{}, Ly=l.layout=l.layout||{};
+          if(l.type==='line'){ const k=/boundary/.test(l.id)?1.3:/water|river|stream/.test(l.id)?1.5:1.6; if(P['line-width']!=null) P['line-width']=scl(P['line-width'],k); else P['line-width']=1.4;
+            if(/path_pedestrian/.test(l.id)&&!/casing/.test(l.id)){ P['line-color']='#6b3f1d'; P['line-opacity']=1; P['line-width']=['interpolate',['linear'],['zoom'],11,1,14,2.2,17,4]; }
+            if(/track/.test(l.id)&&!/casing/.test(l.id)){ P['line-color']='#a36a2c'; } }
+          if(l.type==='fill' && /wood|forest/.test(l.id)){ P['fill-color']='#a9cf8f'; P['fill-opacity']=.75; }
+          if(l.type==='fill' && /grass|meadow|park/.test(l.id)){ P['fill-opacity']=.7; }
+          if(l.type==='symbol' && Ly['text-size']!=null) Ly['text-size']=scl(Ly['text-size'],1.15);
+          if(l.type==='symbol' && Ly['text-field']!=null){ P['text-halo-width']=Math.max(1.4,typeof P['text-halo-width']==='number'?P['text-halo-width']:0); if(!P['text-halo-color']) P['text-halo-color']='rgba(255,255,255,.9)'; } });
         // a bit more detail: show labels/roads/POIs one zoom level earlier
         vs.layers.forEach(l=>{ if(l.minzoom!=null && l.minzoom>9) l.minzoom=l.minzoom-1; });
         // named peaks from the vector tiles (▲ name + height), in the map's own font
