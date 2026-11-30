@@ -1248,7 +1248,7 @@ function mapyRouteUrl(){
 const LEVEL = { // v = typical moving speed on an eBike (km/h), crr = rolling resistance for the battery model
   bike_road:    {n:'Gravel',   i:'🚴', v:18, va:20, crr:'0.015'},
   bike_mountain:{n:'MTB',      i:'🚵', v:14, va:13, crr:'0.025'},
-  foot_hiking:  {n:'Hardcore', i:'🤘🚵', v:9,  va:8,  crr:'0.035'},
+  foot_hiking:  {n:'Hard', i:'🤘🚵', v:9,  va:8,  crr:'0.035'},
   heat:         {n:'Heat (manual)', i:'🧲', v:12, va:11, crr:'0.03'}};   // manual mode: every leg follows the Strava heatmap
 
 // ---------- bike type: eBike or acoustic ----------
@@ -3130,7 +3130,14 @@ $('tbLoc').onclick=()=>{
     locMarker=L.marker(ll,{interactive:false,icon:L.divIcon({className:'',html:'<div class="me"></div>',iconSize:[18,18],iconAnchor:[9,9]})}).addTo(map);
   },()=>{ $('tbLoc').classList.remove('on'); msg('Brak dostępu do lokalizacji – zezwól w ustawieniach Safari.',true); },{enableHighAccuracy:true,timeout:10000});
 };
-$('tbType').addEventListener('click',e=>{ const b=e.target.closest('[data-v]'); if(!b) return; $('rtype').value=b.dataset.v; $('rtype').dispatchEvent(new Event('change')); syncTb(); });
+// route type is local: switching keeps what is already planned and applies from here on; with a point selected only its leg changes
+$('tbType').addEventListener('click',e=>{ const b=e.target.closest('[data-v]'); if(!b) return; const v=b.dataset.v, prev=$('rtype').value, Lv=LEVEL[v]||{};
+  if(selIdx>0 && pts[selIdx]){ commit(); const p=pts[selIdx]; p.rt=v; p.snap=true; delete p.track; delete p.heatTrack; delete p.heat; delete p.heatFail;
+    recompute(); toast(`${Lv.i||''} ${Lv.n||v} – tylko odcinek do punktu ${selIdx+1}`); return; }
+  if(v===prev) return;
+  if(pts.length>1){ commit(); pts.forEach((p,i)=>{ if(i>0 && !p.rt) p.rt=prev; }); }
+  $('rtype').value=v; $('rtype').dispatchEvent(new Event('change')); syncTb();
+  if(pts.length>1) toast(`${Lv.i||''} ${Lv.n||v} – od teraz dla nowych punktów`); });
 $('rtype').addEventListener('change',syncTb);
 function syncTb(){
   $('tbSnap').classList.toggle('on',!$('snap').checked);
