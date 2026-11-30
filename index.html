@@ -550,6 +550,54 @@ button.pri:hover{background:var(--acc-hi)!important}
 .fxrow.chips label{font-size:11.5px;padding:8px 2px!important}
 #lyrSeg,.lyrlink{display:flex!important;align-items:center;gap:8px}
 #lyrSeg .ic,.lyrlink .ic{width:16px;height:16px;flex:none}
+
+/* route library */
+#libDlg{position:fixed;inset:0;z-index:5000;background:#0008;display:flex;align-items:center;justify-content:center;animation:fadeIn .2s;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+#libDlg[hidden]{display:none}
+.lcard{width:min(640px,96vw);max-height:92vh;display:flex;flex-direction:column;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:18px;box-shadow:0 30px 80px #0008;overflow:hidden}
+.lhead{display:flex;align-items:center;gap:10px;padding:16px 18px 10px}
+.lhead h3{margin:0;font:400 24px/1 var(--disp);letter-spacing:.06em;text-transform:uppercase}
+.lhead h3 small{font:600 13px 'DM Sans',system-ui,sans-serif;color:var(--mut);letter-spacing:0}
+.lx{margin-left:auto;width:38px;height:38px;min-height:0;padding:0;border-radius:50%!important}
+.lsave{margin:0 18px 12px;padding:12px;border:1px solid var(--line);border-radius:14px;background:color-mix(in srgb,var(--acc) 8%,transparent)}
+.lcur{display:flex;align-items:center;gap:12px;margin-bottom:10px}
+.lcur b{display:block;font:400 15px/1.1 var(--disp);letter-spacing:.06em;text-transform:uppercase}
+.lcur small{color:var(--mut);font-size:12.5px}
+.lrow{display:flex;gap:8px;margin-top:8px}
+.lrow input{flex:1;min-width:0;border-radius:10px!important}
+.lrow button{white-space:nowrap;font-weight:700;letter-spacing:.06em;text-transform:uppercase;font-size:12.5px;border-radius:10px}
+.lsearch{display:flex;gap:8px;padding:0 18px}
+.lsearch input,.lrow input,.lsearch select{height:42px;padding:0 12px;border:1px solid var(--line)!important;background:var(--bg)!important;color:var(--ink)!important;font-size:14px;outline:none}
+.lsearch input:focus,.lrow input:focus{border-color:var(--acc)!important;box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 30%,transparent)}
+.lsearch input{flex:1;min-width:0;border-radius:10px!important;-webkit-appearance:none;appearance:none}
+.lsearch select{width:auto;border-radius:10px!important}
+.lchips{display:flex;flex-wrap:wrap;gap:6px;padding:10px 18px 6px}
+.lchips button{min-height:30px;padding:4px 11px;border-radius:999px;font-size:12px;font-weight:600}
+.llist{overflow-y:auto;padding:6px 12px 16px;-webkit-overflow-scrolling:touch}
+.lr{display:flex;align-items:center;gap:12px;padding:10px 8px;border-radius:12px;border:1px solid transparent}
+.lr+.lr{border-top-color:var(--line)}
+.lr.cur{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 10%,transparent)}
+.lr:hover{background:color-mix(in srgb,var(--ink) 4%,transparent)}
+.lsp{flex:none;width:96px;height:34px;color:var(--acc)}
+.lsp svg{width:100%;height:100%;display:block}
+.lsp.sm{width:60px;height:26px}
+.lt{flex:1;min-width:0;cursor:pointer}
+.lt b{display:block;font-size:14.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lm{display:block;font-size:12.5px;color:var(--mut);font-variant-numeric:tabular-nums;margin-top:2px}
+.ltg{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px;align-items:center}
+.ltg i{font-style:normal;font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:2px 7px;border-radius:999px;border:1px solid var(--line);color:var(--mut)}
+.ltg i.g{background:var(--acc);border-color:var(--acc);color:var(--acc-fg)}
+.ltg i.t{text-transform:none;letter-spacing:0}
+.ltg em{font-style:normal;font-size:11px;color:var(--mut);margin-left:auto}
+.la{display:flex;gap:6px;flex:none}
+.la button{min-height:34px;height:34px;padding:0 10px;border-radius:10px}
+.la button .ic{width:16px;height:16px}
+.la button.pri{padding:0 14px;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+.la button.sure{background:var(--danger);color:#fff;border-color:var(--danger);font-size:12px;font-weight:700}
+.lren{width:100%;font-weight:700}
+.lempty{padding:30px 10px;text-align:center;color:var(--mut)}
+#rtList .wpr{cursor:pointer}
+@media(max-width:560px){ .lsp{width:64px} .la button:not(.pri){display:none} .lr{flex-wrap:wrap} }
 </style>
 </head>
 <body>
@@ -569,6 +617,19 @@ button.pri:hover{background:var(--acc-hi)!important}
   </div>
   <input type="checkbox" id="spOff" hidden>
 </div>
+<div id="libDlg" hidden><div class="lcard" role="dialog" aria-label="Biblioteka tras">
+  <div class="lhead"><span class="psI"></span><h3>Trasy <small id="libCnt"></small></h3><button class="lx" id="libX" aria-label="Zamknij">✕</button></div>
+  <div class="lsave" id="libSaveBox">
+    <div class="lcur" id="libCur"></div>
+    <div class="lrow"><input type="text" id="libName" placeholder="Nazwa trasy" autocomplete="off"><button id="libAuto" title="Zaproponuj nazwę z charakterystycznych punktów trasy">Auto</button></div>
+    <div class="lrow"><input type="text" id="libTags" placeholder="Tagi, po przecinku (np. weekend, z Kubą)" autocomplete="off"></div>
+    <div class="lrow"><button class="pri" id="libDoSave">Zapisz</button><button id="libDoNew" hidden>Zapisz jako nową</button></div>
+  </div>
+  <div class="lsearch"><input type="search" id="libQ" placeholder="Szukaj: nazwa, pasmo, szczyt, tag…" autocomplete="off">
+    <select id="libSort"><option value="new">Najnowsze</option><option value="old">Najstarsze</option><option value="long">Najdłuższe</option><option value="short">Najkrótsze</option><option value="up">Największe przewyższenie</option><option value="name">Nazwa A–Z</option></select></div>
+  <div class="lchips" id="libChips"></div>
+  <div class="llist" id="libList"></div>
+</div></div>
 <div id="app">
 <canvas id="panelForest" aria-hidden="true"></canvas>
 <div id="split" role="separator" aria-label="Przeciągnij, aby zmienić podział mapa/panel (dwuklik = reset)" title="Kliknij: pokaż / schowaj menu · przeciągnij: szerokość"><span class="tabTxt">Menu</span><span class="tabChev"></span></div>
@@ -692,8 +753,7 @@ button.pri:hover{background:var(--acc-hi)!important}
   <p class="note">Liczone na 60 m z modelu terenu Mapy.com. Na Kenevo większość prowadzi rower powyżej ~25 %; zmniejsz, jeśli pchasz wcześniej.</p>
 
   <h2 data-i="save">Zapisane trasy</h2>
-  <div class="row" style="flex-wrap:nowrap"><input type="text" id="rtName" placeholder="Nazwa trasy"><button id="rtSave">Zapisz</button></div>
-  <div class="row"><button id="rtShare">Kopiuj link do trasy</button></div>
+  <div class="row"><button class="pri" id="libSave">Zapisz trasę</button><button id="libOpen">Biblioteka tras</button><button id="rtShare">Kopiuj link</button></div>
   <div id="rtList" class="wplist"></div>
 
   <div class="ebOnly">
@@ -2360,24 +2420,134 @@ async function nameLater(p){
 }
 
 // ---------- saved routes & share link ----------
-function renderSaved(){
-  const list=LS.get('routes',[]);
-  $('rtList').innerHTML=list.map((r,i)=>`<div class="wpr" data-i="${i}"><div class="n">${i+1}</div><div class="t" data-a="load">${esc(r.name)}<small>${r.km?r.km.toFixed(1)+' km · ':''}${r.up?r.up+' m · ':''}${new Date(r.t).toLocaleDateString()}</small></div><div class="b"><button data-a="load">Open</button><button data-a="del">✕</button></div></div>`).join('');
+// ---------- route library: save with auto names, search, filters, sort ----------
+let curRouteId=LS.get('curRouteId',null), libF=LS.get('libF',[]);
+const RT_N={bike_road:'Gravel',bike_mountain:'MTB',foot_hiking:'Hard',heat:'Heat'};
+const libAll=()=>LS.get('routes',[]).map((r,i)=>{ if(!r.id) r.id='r'+(r.t||Date.now())+'_'+i; return r; });
+function routeMeta(){
+  const km=+$('sDist').textContent||0, up=parseInt($('sUp').textContent)||0, hrs=window.__baseHrs||null;
+  const loop=pts.length>2 && map.distance([pts[0].lat,pts[0].lng],[pts[pts.length-1].lat,pts[pts.length-1].lng])<300;
+  let prof=null; if(elev&&elev.h.length>1){ prof=[]; const n=elev.h.length; for(let k=0;k<48;k++) prof.push(Math.round(elev.h[Math.floor(k*(n-1)/47)])); }
+  const types=[...new Set(pts.slice(1).map(p=>RT_N[p.rt&&p.rt!=='heat'?p.rt:$('rtype').value]||'MTB'))];
+  return {km,up,hrs,loop,prof,types,ebike:!isAc()};
 }
-$('rtSave').onclick=()=>{
-  if(pts.length<2){ msg('Draw a route first.',true); return; }
-  const name=$('rtName').value.trim()||('Route '+new Date().toLocaleDateString());
-  const list=LS.get('routes',[]).filter(r=>r.name!==name);
-  list.unshift({name,pts,rtype:$('rtype').value,t:Date.now(),km:+$('sDist').textContent||0,up:parseInt($('sUp').textContent)||0});
-  LS.set('routes',list.slice(0,50)); renderSaved(); msg(`Saved "${name}" on this device.`);
-};
-$('rtList').addEventListener('click',e=>{
-  const row=e.target.closest('.wpr'), a=e.target.closest('[data-a]')?.dataset.a; if(!row||!a) return;
-  const list=LS.get('routes',[]), r=list[+row.dataset.i]; if(!r) return;
-  if(a==='del'){ list.splice(+row.dataset.i,1); LS.set('routes',list); renderSaved(); return; }
-  commit(); pts=JSON.parse(JSON.stringify(r.pts)); if(r.rtype) $('rtype').value=r.rtype; $('rtName').value=r.name;
+const hm=h=>h==null?'':(m=>`${Math.floor(m/60)}:${String(m%60).padStart(2,'0')}`)(Math.round(h*60));
+async function placeAt(lat,lng){   // village / town name for a point
+  if(!key) return null;
+  try{ const r=await fetch('https://api.mapy.com/v1/rgeocode?'+new URLSearchParams({lon:lng.toFixed(5),lat:lat.toFixed(5),lang:'pl',apikey:key})); if(!r.ok) return null;
+    const it=(await r.json()).items?.[0]; if(!it) return null; const rs=it.regionalStructure||[];
+    const m=rs.find(x=>x.type==='regional.municipality_part')||rs.find(x=>x.type==='regional.municipality'); return {place:(m&&m.name)||it.name, region:(rs.find(x=>x.type==='regional.region')||{}).name||null};
+  }catch(e){ return null; }
+}
+// name from the route's landmarks: mountain range · start – highest named peak / hut – finish (or "pętla")
+async function suggestName(){
+  if(pts.length<2) return {name:'',range:null,peak:null};
+  const meta=routeMeta(), s0=pts[0], s1=pts[pts.length-1];
+  let hi=null; if(elev&&elev.ll){ let k=0; elev.h.forEach((v,i)=>{ if(v>elev.h[k]) k=i; }); hi={ll:elev.ll[k],h:elev.h[k]}; }
+  const cLat=(Math.min(...pts.map(p=>p.lat))+Math.max(...pts.map(p=>p.lat)))/2, cLng=(Math.min(...pts.map(p=>p.lng))+Math.max(...pts.map(p=>p.lng)))/2;
+  const job=[placeAt(s0.lat,s0.lng), meta.loop?null:placeAt(s1.lat,s1.lng)];
+  let peak=null, range=null, hut=null;
+  const q=`[out:json][timeout:20];${hi?`node["natural"="peak"]["name"](around:600,${hi.ll[0]},${hi.ll[1]})->.p;nwr["tourism"="alpine_hut"]["name"](around:400,${hi.ll[0]},${hi.ll[1]})->.h;`:''}nwr["natural"~"^(mountain_range|ridge)$"]["name"](around:30000,${cLat},${cLng})->.r;(${hi?'.p;.h;':''}.r;);out center tags 40;`;
+  const ov=overpass(q).catch(()=>[]);
+  const [a,b,els]=await Promise.all([...job,ov]);
+  const d2=(e,lat,lng)=>{ const la=e.lat??e.center?.lat, lo=e.lon??e.center?.lon; return la==null?1e9:map.distance([la,lo],[lat,lng]); };
+  if(hi){ const pk=(els||[]).filter(e=>e.tags?.natural==='peak').sort((x,y)=>d2(x,...hi.ll)-d2(y,...hi.ll))[0]; if(pk) peak=pk.tags.name;
+    const ht=(els||[]).filter(e=>e.tags?.tourism==='alpine_hut').sort((x,y)=>d2(x,...hi.ll)-d2(y,...hi.ll))[0]; if(ht) hut=ht.tags.name; }
+  const rg=(els||[]).filter(e=>/mountain_range|ridge/.test(e.tags?.natural||'')).sort((x,y)=>(x.tags.natural==='mountain_range'?0:1)-(y.tags.natural==='mountain_range'?0:1)||d2(x,cLat,cLng)-d2(y,cLat,cLng))[0];
+  if(rg) range=rg.tags.name;
+  const A=a&&a.place, B=b&&b.place, mid=peak||hut||(hi?`${Math.round(hi.h)} m n.p.m.`:null);
+  let name=[A,mid&&mid!==A?mid:null].filter(Boolean).join(' – ');
+  name+= meta.loop?' · pętla':(B&&B!==A&&B!==mid?' – '+B:'');
+  if(range) name=`${range}: ${name}`;
+  if(!name.trim()) name=`Trasa ${meta.km.toFixed(0)} km`;
+  return {name,range,peak:peak||hut,region:(a&&a.region)||null};
+}
+function libSpark(prof,w=96,h=34){
+  if(!prof||prof.length<2) return `<svg viewBox="0 0 ${w} ${h}"></svg>`;
+  const mn=Math.min(...prof), mx=Math.max(...prof), rg=Math.max(30,mx-mn), X=i=>i/(prof.length-1)*w, Y=v=>h-3-(v-mn)/rg*(h-6);
+  const ln=prof.map((v,i)=>(i?'L':'M')+X(i).toFixed(1)+','+Y(v).toFixed(1)).join('');
+  return `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none"><path d="${ln}L${w},${h}L0,${h}Z" fill="currentColor" opacity=".18"/><path d="${ln}" fill="none" stroke="currentColor" stroke-width="1.6" vector-effect="non-scaling-stroke"/></svg>`;
+}
+const lenB=km=>km<20?'<20':km<50?'20–50':'50+';
+function libFilters(list){
+  const chips=[['loop','Pętle'],['ab','A → B'],['Gravel','Gravel'],['MTB','MTB'],['Hard','Hard'],['<20','< 20 km'],['20–50','20–50 km'],['50+','50+ km']];
+  const regs=[...new Set(list.map(r=>r.range).filter(Boolean))].sort(); regs.forEach(x=>chips.push(['g:'+x,x]));
+  const tags=[...new Set(list.flatMap(r=>r.tags||[]))].sort(); tags.forEach(x=>chips.push(['t:'+x,'#'+x]));
+  return chips;
+}
+function libMatch(r,f){
+  if(f==='loop') return !!r.loop; if(f==='ab') return r.loop===false;
+  if(['Gravel','MTB','Hard'].includes(f)) return (r.types||[RT_N[r.rtype]||'MTB']).includes(f);
+  if(['<20','20–50','50+'].includes(f)) return lenB(r.km||0)===f;
+  if(f.startsWith('g:')) return r.range===f.slice(2); if(f.startsWith('t:')) return (r.tags||[]).includes(f.slice(2)); return true;
+}
+function renderLib(){
+  const all=libAll(), q=$('libQ').value.trim().toLowerCase(), so=$('libSort').value;
+  $('libCnt').textContent=all.length?`(${all.length})`:'';
+  $('libChips').innerHTML=libFilters(all).map(([v,t])=>`<button data-f="${esc(v)}" class="${libF.includes(v)?'on':''}">${esc(t)}</button>`).join('');
+  let L2=all.filter(r=>libF.every(f=>libMatch(r,f)) && (!q || [r.name,r.range,r.peak,r.region,...(r.tags||[]),...(r.types||[])].filter(Boolean).join(' ').toLowerCase().includes(q)));
+  const S={new:(a,b)=>b.t-a.t,old:(a,b)=>a.t-b.t,long:(a,b)=>(b.km||0)-(a.km||0),short:(a,b)=>(a.km||0)-(b.km||0),up:(a,b)=>(b.up||0)-(a.up||0),name:(a,b)=>a.name.localeCompare(b.name,'pl')}[so];
+  L2.sort(S);
+  $('libList').innerHTML=L2.length?L2.map(r=>`<div class="lr${r.id===curRouteId?' cur':''}" data-id="${r.id}">
+    <div class="lsp">${libSpark(r.prof)}</div>
+    <div class="lt" data-a="open"><b>${esc(r.name)}</b>
+      <span class="lm">${r.km?r.km.toFixed(1).replace('.',',')+' km':''}${r.up?' · ↗'+r.up+' m':''}${r.hrs?' · '+hm(r.hrs):''}${r.loop!=null?' · '+(r.loop?'pętla':'A→B'):''}</span>
+      <span class="ltg">${(r.types||[]).map(x=>`<i>${esc(x)}</i>`).join('')}${r.range?`<i class="g">${esc(r.range)}</i>`:''}${(r.tags||[]).map(x=>`<i class="t">#${esc(x)}</i>`).join('')}<em>${new Date(r.t).toLocaleDateString('pl-PL')}</em></span></div>
+    <div class="la"><button data-a="open" class="pri">Otwórz</button><button data-a="ren" title="Zmień nazwę">${ICON.pen}</button><button data-a="del" title="Usuń">${ICON.trash}</button></div></div>`).join('')
+    :`<div class="lempty">${all.length?'Nic nie pasuje do wyszukiwania i filtrów.':'Nie masz jeszcze zapisanych tras. Narysuj trasę i stuknij „Zapisz”.'}</div>`;
+  renderSaved();
+}
+function renderSaved(){   // the 4 newest in the panel
+  const all=libAll().sort((a,b)=>b.t-a.t).slice(0,4);
+  $('rtList').innerHTML=all.map(r=>`<div class="wpr" data-id="${r.id}"><div class="lsp sm">${libSpark(r.prof,60,26)}</div><div class="t" data-a="open">${esc(r.name)}<small>${r.km?r.km.toFixed(1).replace('.',',')+' km':''}${r.up?' · ↗'+r.up+' m':''}</small></div></div>`).join('');
+}
+async function openLib(focusSave){
+  $('libDlg').hidden=false; const has=pts.length>1; $('libSaveBox').hidden=!has;
+  if(has){ const m=routeMeta(), cur=curRouteId&&libAll().find(r=>r.id===curRouteId);
+    $('libCur').innerHTML=`<span class="lsp">${libSpark(m.prof)}</span><span><b>Bieżąca trasa</b><small>${m.km.toFixed(1).replace('.',',')} km · ↗${m.up} m${m.hrs?' · '+hm(m.hrs):''} · ${m.loop?'pętla':'A→B'} · ${m.types.join(', ')}</small></span>`;
+    $('libDoSave').textContent=cur?'Zapisz zmiany':'Zapisz'; $('libDoNew').hidden=!cur;
+    $('libName').value=cur?cur.name:''; $('libTags').value=cur?(cur.tags||[]).join(', '):'';
+    if(!cur) autoName(); if(focusSave) setTimeout(()=>$('libName').focus(),50); }
+  renderLib();
+}
+let libSug=null;
+async function autoName(){ $('libAuto').disabled=true; $('libAuto').textContent='…'; libSug=await suggestName(); $('libAuto').disabled=false; $('libAuto').textContent='Auto';
+  if(libSug.name && (!$('libName').value || $('libName').dataset.auto==='1')){ $('libName').value=libSug.name; $('libName').dataset.auto='1'; } }
+$('libName').addEventListener('input',()=>$('libName').dataset.auto='0');
+$('libAuto').onclick=async()=>{ $('libName').dataset.auto='1'; $('libName').value=''; await autoName(); };
+function saveRoute(asNew){
+  if(pts.length<2){ toast('Najpierw narysuj trasę'); return; }
+  const list=libAll(), m=routeMeta(), name=$('libName').value.trim()||(libSug&&libSug.name)||`Trasa ${m.km.toFixed(0)} km`;
+  const tags=$('libTags').value.split(',').map(x=>x.trim().replace(/^#/,'')).filter(Boolean);
+  const old=!asNew&&curRouteId?list.find(r=>r.id===curRouteId):null;
+  const rec={...(old||{}),id:old?old.id:'r'+Date.now(),name,pts:JSON.parse(JSON.stringify(pts)),rtype:$('rtype').value,t:Date.now(),...m,tags,
+    range:(libSug&&libSug.range)||(old&&old.range)||null,peak:(libSug&&libSug.peak)||(old&&old.peak)||null,region:(libSug&&libSug.region)||(old&&old.region)||null};
+  const out=[rec,...list.filter(r=>r.id!==rec.id)].slice(0,200);
+  try{ LS.set('routes',out); }catch(e){ toast('⚠️ Brak miejsca w pamięci przeglądarki'); return; }
+  curRouteId=rec.id; LS.set('curRouteId',curRouteId); toast(`💾 Zapisano „${name}”`); openLib(false);
+}
+$('libDoSave').onclick=()=>saveRoute(false); $('libDoNew').onclick=()=>saveRoute(true);
+$('libX').onclick=()=>{ $('libDlg').hidden=true; };
+$('libDlg').addEventListener('click',e=>{ if(e.target.id==='libDlg') $('libDlg').hidden=true; });
+addEventListener('keydown',e=>{ if(e.key==='Escape' && !$('libDlg').hidden) $('libDlg').hidden=true; });
+$('libQ').addEventListener('input',renderLib); $('libSort').onchange=()=>{ LS.set('libSort',$('libSort').value); renderLib(); };
+$('libSort').value=LS.get('libSort','new');
+$('libChips').addEventListener('click',e=>{ const b=e.target.closest('[data-f]'); if(!b) return; const f=b.dataset.f; libF=libF.includes(f)?libF.filter(x=>x!==f):[...libF,f]; LS.set('libF',libF); renderLib(); });
+function loadRoute(id){
+  const r=libAll().find(x=>x.id===id); if(!r) return; commit(); pts=JSON.parse(JSON.stringify(r.pts)); if(r.rtype) $('rtype').value=r.rtype;
+  curRouteId=r.id; LS.set('curRouteId',curRouteId); $('libDlg').hidden=true; toast(`📂 ${r.name}`);
   recompute().then(()=>{ if(routeLine.getLatLngs().length) map.fitBounds(routeLine.getBounds(),{padding:[30,30]}); });
+}
+$('libList').addEventListener('click',e=>{
+  const row=e.target.closest('.lr'), a=e.target.closest('[data-a]')?.dataset.a; if(!row||!a) return; const id=row.dataset.id, list=libAll(), r=list.find(x=>x.id===id); if(!r) return;
+  if(a==='open') loadRoute(id);
+  else if(a==='ren'){ const t=row.querySelector('.lt b'); const inp=document.createElement('input'); inp.value=r.name; inp.className='lren'; t.replaceWith(inp); inp.focus(); inp.select();
+    const done=()=>{ const v=inp.value.trim(); if(v){ r.name=v; LS.set('routes',list); } renderLib(); }; inp.onkeydown=ev=>{ if(ev.key==='Enter') done(); if(ev.key==='Escape') renderLib(); }; inp.onblur=done; }
+  else if(a==='del'){ const b=e.target.closest('button'); if(b.dataset.sure){ LS.set('routes',list.filter(x=>x.id!==id)); if(curRouteId===id){ curRouteId=null; LS.set('curRouteId',null); } renderLib(); toast('🗑 Trasa usunięta'); }
+    else { b.dataset.sure='1'; b.classList.add('sure'); b.innerHTML='Usuń?'; setTimeout(()=>{ if(b.isConnected){ delete b.dataset.sure; b.classList.remove('sure'); b.innerHTML=ICON.trash; } },2500); } }
 });
+$('rtList').addEventListener('click',e=>{ const row=e.target.closest('[data-id]'); if(row) loadRoute(row.dataset.id); });
+$('libSave').onclick=()=>openLib(true); $('libOpen').onclick=()=>openLib(false);
 // share link: #route-<base64 of compact points>; GPX tracks are not included (too long for a link)
 function encodeRoute(){
   return pts.map(p=>[p.lat.toFixed(5),p.lng.toFixed(5),(p.snap?1:0)+(p.charge?2:0)+({bike_road:4,bike_mountain:8,foot_hiking:16}[p.rt]||0),(p.name||'').replace(/[|~]/g,' ')].join('~')).join('|');
@@ -3097,7 +3267,7 @@ const TR = L.Control.extend({options:{position:'topright'},onAdd(){
   d.innerHTML=`<div class="trh"><div class="seg" id="tbType">
       <button data-v="bike_road" title="Gravel – drogi i szlaki rowerowe">${ICON.road}<span>Gravel</span></button><button data-v="bike_mountain" title="MTB – leśne drogi i ścieżki">${ICON.bike}<span>MTB</span></button><button data-v="foot_hiking" title="Hard – jak trasy piesze">${ICON.peak}<span>Hard</span></button></div></div>
     <div class="sum" id="tbSum" hidden></div><div class="miniW"><svg class="miniEl" id="tbElev" viewBox="0 0 300 46" preserveAspectRatio="none" hidden></svg><div id="miniTip" hidden></div></div>
-    <div class="exrow"><a class="gpxb mapyb" id="tbMapy" target="_blank" rel="noopener" title="Otwórz trasę w planerze Mapy.com">${ICON.compass}<span>Mapy.com</span></a><button class="gpxb" id="tbGpx" title="Eksport GPX">${ICON.download}<span>GPX</span></button><a class="gpxb mapyb" id="tbGmap" target="_blank" rel="noopener" title="Start jako pinezka w Google Maps">${ICON.pin}<span>Start</span></a><button class="gpxb" id="tbShare" title="Udostępnij trasę linkiem">${ICON.link}<span>Link</span></button></div>`;
+    <div class="exrow"><a class="gpxb mapyb" id="tbMapy" target="_blank" rel="noopener" title="Otwórz trasę w planerze Mapy.com">${ICON.compass}<span>Mapy</span></a><button class="gpxb" id="tbGpx" title="Eksport GPX">${ICON.download}<span>GPX</span></button><a class="gpxb mapyb" id="tbGmap" target="_blank" rel="noopener" title="Start jako pinezka w Google Maps">${ICON.pin}<span>Start</span></a><button class="gpxb" id="tbShare" title="Udostępnij trasę linkiem">${ICON.link}<span>Link</span></button><button class="gpxb" id="tbSave" title="Zapisz trasę / biblioteka tras">${ICON.save}<span>Trasy</span></button></div>`;
   L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d);
   return d; }});
 new TB().addTo(map); new TR().addTo(map);
@@ -3242,6 +3412,7 @@ addEventListener('keydown',e=>{ if((e.key==='m'||e.key==='M') && !e.ctrlKey && !
   sp.addEventListener('dblclick',()=>{ LS.set('pw',0); LS.set('ph',0); apply(); setTimeout(()=>map.invalidateSize(),30); });
   setMax(true);   // always start with the menu closed – the ◂ Menu tab / ⛶ button opens it
 })();
+$('tbSave').onclick=()=>openLib(pts.length>1); $('libDlg').querySelector('.lhead .psI').innerHTML=ICON.save; $('libSort').value=LS.get('libSort','new'); renderSaved();
 $('tbRev').onclick=()=>$('rev').click(); $('tbLoop').onclick=()=>$('loop').click(); $('tbClr').onclick=()=>$('clear').click();
 $('tbGpx').onclick=()=>$('gpx').click();
 $('tbShare').onclick=()=>shareRoute();
@@ -3656,7 +3827,7 @@ function hideSplash(then){
 }
 $('spGo').onclick=()=>hideSplash(()=>{ if(!pts.length) msg('Przytrzymaj palec na mapie, żeby dodać start. Stuknięcie pokazuje informacje o miejscu.'); });
 $('spLast').onclick=()=>hideSplash(()=>$('tbFit').click());
-$('spSaved').onclick=()=>hideSplash(()=>{ $('panel').classList.remove('min'); $('rtList').scrollIntoView({behavior:'smooth',block:'center'}); });
+$('spSaved').onclick=()=>hideSplash(()=>openLib(false));
 $('spOff').onchange=()=>LS.set('noSplash',$('spOff').checked);
 // the Outrider logo on the map → start page (pointerup too, so a touch never gets lost to the map's tap handling)
 { let at=0; const go=e=>{ e.preventDefault(); e.stopPropagation(); if(Date.now()-at<600) return; at=Date.now(); clearTimeout(tapTm); tapN=0; closeMenus&&closeMenus(); showSplash(); };
