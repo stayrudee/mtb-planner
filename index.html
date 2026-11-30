@@ -930,9 +930,41 @@ function allCoords(){
 }
 function lengthKm(cs){ let d=0; for(let i=1;i<cs.length;i++) d+=map.distance(cs[i-1],cs[i]); return d/1000; }
 
+// ---------- out-and-back: a stretch ridden again later is drawn a few px to the side, so both directions are visible ----------
+function repeatWeights(lls){
+  const n=lls.length, w=new Float32Array(n); if(n<3) return w;
+  const cell=0.0004, g=new Map(), cum=new Float64Array(n), key=(a,b)=>a+'|'+b;
+  for(let i=1;i<n;i++) cum[i]=cum[i-1]+map.distance(lls[i-1],lls[i]);
+  const flag=new Uint8Array(n);
+  for(let i=0;i<n;i++){
+    const la=lls[i][0]??lls[i].lat, ln=lls[i][1]??lls[i].lng, cx=Math.floor(la/cell), cy=Math.floor(ln/cell);
+    outer: for(let dx=-1;dx<=1;dx++) for(let dy=-1;dy<=1;dy++){ const arr=g.get(key(cx+dx,cy+dy)); if(!arr) continue;
+      for(const j of arr) if(cum[i]-cum[j]>250 && map.distance(lls[i],lls[j])<22){ flag[i]=1; break outer; } }
+    const k=key(cx,cy); (g.get(k)||g.set(k,[]).get(k)).push(i);
+  }
+  // soft start/end of the shift so the line bends instead of jumping
+  for(let i=0;i<n;i++){ if(!flag[i]) continue; w[i]=1; }
+  for(let pass=0;pass<4;pass++) for(let i=1;i<n-1;i++) if(!flag[i]) w[i]=Math.max(w[i],(w[i-1]+w[i+1])/2*0.75);
+  return w;
+}
+function sideShift(lls, w, px=7){
+  if(!w || !w.some(x=>x>0)) return lls;
+  const P=lls.map(l=>map.latLngToLayerPoint(l));
+  return lls.map((l,i)=>{ if(!w[i]) return l; const a=P[Math.max(0,i-2)], b=P[Math.min(P.length-1,i+2)], dx=b.x-a.x, dy=b.y-a.y, n=Math.hypot(dx,dy)||1;
+    return map.layerPointToLatLng(L.point(P[i].x-dy/n*px*w[i], P[i].y+dx/n*px*w[i])); });
+}
+let routeRaw=[], routeW=null, elevW=null, elevLLs=null;
+function applyRouteShift(){
+  routeLine.setLatLngs(sideShift(routeRaw,routeW));
+  elevLLs = elev&&elev.ll ? sideShift(elev.ll, elevW) : null;
+}
+map.on('zoomend',()=>{ if(!routeRaw.length) return; applyRouteShift(); drawGrade(); });
+
 function render(){
   const cs = allCoords();
-  routeLine.setLatLngs(cs);
+  if(cs!==routeRaw){ routeRaw=cs; routeW=repeatWeights(cs); }
+  elevW = elev&&elev.ll ? (elevW&&elevW.__src===elev ? elevW : Object.assign(repeatWeights(elev.ll),{__src:elev})) : null;
+  applyRouteShift();
   const km = lengthKm(cs);
   $('sDist').textContent = km.toFixed(1);
   if(elev){
@@ -1232,7 +1264,8 @@ function drawGrade(){
   routeLine.setStyle(on?{color:'#fff',weight:9,opacity:.9}:{color:'#e8590c',weight:6,opacity:.95});
   $('grLegend').hidden=!on;
   if(!on) return;
-  runsByClass().forEach(r=>gradLayer.addLayer(L.polyline(elev.ll.slice(r.a,r.b+1),{interactive:false,color:GRADE_CLS[r.c][1],weight:5,opacity:1,lineCap:'round'})));
+  const LL=elevLLs||elev.ll;
+  runsByClass().forEach(r=>gradLayer.addLayer(L.polyline(LL.slice(r.a,r.b+1),{interactive:false,color:GRADE_CLS[r.c][1],weight:5,opacity:1,lineCap:'round'})));
 }
 
 // ---------- Strava Slide: pull a rough line onto the brightest heatmap trail ----------
@@ -1308,15 +1341,16 @@ async function slideLegs(ks){
 }
 
 // ---------- gradient % labels along the track ----------
-window.__wyDbg = { elev:()=>elev, steep:()=>steep, pts:()=>pts, occ:()=>occ, setSteepIcons:a=>{steepIcons=a;}, layout:()=>layoutRouteIcons(), climbs:()=>climbs, corr:()=>corr, zoom:()=>map.getZoom() };   // read-only hook for automated tests
+window.__wyDbg = { elev:()=>elev, steep:()=>steep, pts:()=>pts, occ:()=>occ, setSteepIcons:a=>{steepIcons=a;}, layout:()=>layoutRouteIcons(), climbs:()=>climbs, corr:()=>corr, zoom:()=>map.getZoom(), rc:()=>recompute() };   // read-only hook for automated tests
 const gradLabLayer = L.layerGroup().addTo(map);
 function drawGradLabels(){
+  const LLd=elevLLs||(elev&&elev.ll);
   gradLabLayer.clearLayers(); occ=occ.filter(o=>!o.lab);
   if(!$('gpOn').checked || !elev || !elev.ll || pts.length<2 || map.getZoom()<12) return;
   const vb={contains:()=>true}, placed=[];
   const items=runsByClass().map(r=>{
-    const lenM=(elev.d[r.b]-elev.d[r.a])*1000, g=lenM>0?(elev.h[r.b]-elev.h[r.a])/lenM:0, ll=L.latLng(elev.ll[Math.floor((r.a+r.b)/2)]);
-    return {r,g,ll,px:map.latLngToLayerPoint(elev.ll[r.a]).distanceTo(map.latLngToLayerPoint(elev.ll[r.b]))};
+    const lenM=(elev.d[r.b]-elev.d[r.a])*1000, g=lenM>0?(elev.h[r.b]-elev.h[r.a])/lenM:0, ll=L.latLng(LLd[Math.floor((r.a+r.b)/2)]);
+    return {r,g,ll,px:map.latLngToLayerPoint(LLd[r.a]).distanceTo(map.latLngToLayerPoint(LLd[r.b]))};
   }).filter(x=>Math.abs(x.g)>=0.03 && x.px>=45 && vb.contains(x.ll));
   // steepest first, keep labels ~46 px apart, at most 70 on screen
   items.sort((a,b)=>Math.abs(b.g)-Math.abs(a.g)||b.px-a.px).forEach(x=>{
@@ -1335,6 +1369,7 @@ $('gpOn').onchange=()=>{ LS.set('gpOn',$('gpOn').checked); drawGradLabels(); };
 // ---------- direction arrows ----------
 const arrowLayer = L.layerGroup().addTo(map);
 function drawArrows(){
+  const LLd=elevLLs||(elev&&elev.ll);
   arrowLayer.clearLayers();
   const cs=routeLine.getLatLngs(); if(cs.length<2) return;
   const SP=map.getZoom()>=15?45:55, vb={contains:()=>true}; let acc=SP/2; if(map.getZoom()<11) return;
@@ -1393,16 +1428,17 @@ function drawChargePills(){
   });
 }
 function drawSupport(){
+  const LLd=elevLLs||(elev&&elev.ll);
   supLayer.clearLayers();
   if(isAc() || !elev || !elev.ll || pts.length<2 || map.getZoom()<12 || !$('ebOn').checked || !$('supOn').checked) return;
   const vb=map.getBounds().pad(0.05), auto=supSetting()==='auto', SA=supArray(supSetting()), placed=[];
   // same sections as the gradient % labels (uphill ≥ 3 %), recommended assist beside the track
   runsByClass().map(r=>{ const len=(elev.d[r.b]-elev.d[r.a])*1000, g=len>0?(elev.h[r.b]-elev.h[r.a])/len:0, mid=Math.floor((r.a+r.b)/2);
-      return {r,g,len,mid,ll:L.latLng(elev.ll[mid]),px:map.latLngToLayerPoint(elev.ll[r.a]).distanceTo(map.latLngToLayerPoint(elev.ll[r.b]))}; })
+      return {r,g,len,mid,ll:L.latLng(LLd[mid]),px:map.latLngToLayerPoint(LLd[r.a]).distanceTo(map.latLngToLayerPoint(LLd[r.b]))}; })
     .filter(x=>x.g>=0.03 && x.px>=45)
     .sort((a,b)=>b.g-a.g).slice(0,80).forEach(x=>{
       const p=map.latLngToLayerPoint(x.ll); if(placed.some(q=>q.distanceTo(p)<60)) return;
-      const q=map.latLngToLayerPoint(elev.ll[Math.min(x.r.b,x.mid+2)]), o=map.latLngToLayerPoint(elev.ll[Math.max(x.r.a,x.mid-2)]);
+      const q=map.latLngToLayerPoint(LLd[Math.min(x.r.b,x.mid+2)]), o=map.latLngToLayerPoint(LLd[Math.max(x.r.a,x.mid-2)]);
       const dx=q.x-o.x, dy=q.y-o.y, n=Math.hypot(dx,dy)||1;
       const lv=auto?supInfo('auto').l[x.mid]:levelFor(x.g,$('ebStyle').value), sup=modeVal(lv), mode=MODE_CLS[lv], name=MODE_NAME[lv];
       const tw=textW(lv?`⚡ ${name} ${sup}%`:'Off',6.6)+16;
