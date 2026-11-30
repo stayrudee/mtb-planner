@@ -1015,8 +1015,8 @@ async function recompute(){
       msg('Routing…');
       const coords = await routeChunk(pts.slice(i,j+1), rtOf(pts[i+1]));
       if(my!==reqId) return;
-      // a point far from where the router could go = off any trail: that leg becomes a straight line (🧲 can glue it to the heatmap)
-      const off=[]; for(let k=i;k<=j;k++){ const p=pts[k]; let best=Infinity; for(let q=0;q<coords.length;q+=1){ const d=map.distance([p.lat,p.lng],coords[q]); if(d<best) best=d; if(best<45) break; } if(best>=45) off.push(k); }
+      // a point 20 m+ from where the router could go = off any trail: that leg becomes a straight line (🧲 can glue it to the heatmap)
+      const off=[]; for(let k=i;k<=j;k++){ const p=pts[k]; let best=Infinity; for(let q=0;q<coords.length;q+=1){ const d=map.distance([p.lat,p.lng],coords[q]); if(d<best) best=d; if(best<20) break; } if(best>=20) off.push(k); }
       if(off.length){ off.forEach(k=>{ if(k>i){ pts[k].snap=false; pts[k].offTrail=true; } if(pts[k+1] && pts[k+1].snap && !pts[k+1].track){ pts[k+1].snap=false; pts[k+1].offTrail=true; } });
         toast('Punkt poza szlakiem → prosta linia. 🧲 przyklei ją do heatmapy.'); return recompute(); }
       out.push(coords);
@@ -1478,7 +1478,7 @@ function slideTileFetcher(){
 }
 async function slideCoords(coords){
   const get=slideTileFetcher();
-  if(!get) throw new Error('Strava Slide potrzebuje dostępu do heatmapy: Chrome z rozszerzeniem „Strava Heatmap” (🧩) albo własne proxy.');
+  if(!get) throw new Error('🧲 potrzebuje heatmapy Stravy – kliknij 🔥 w karcie i przejdź kroki (Chrome + Tampermonkey) albo ustaw własne proxy.');
   const {alg,png}=await slideEngine(), Z=15;
   let locs=coords.map(c=>[c[1],c[0]]);
   if(locs.length>1000){ const k=Math.ceil(locs.length/1000); locs=locs.filter((p,i)=>i%k===0||i===locs.length-1); }
@@ -1500,7 +1500,7 @@ async function slideCoords(coords){
   return res.map(p=>[p.loc[1],p.loc[0]]);
 }
 function legCoords(k){ // current geometry of the leg that ends at pts[k]
-  const cs=routeLine.getLatLngs();
+  const cs=routeRaw.length?routeRaw:allCoords();
   if(pts[k].track) return pts[k].track;
   if(cs.length>1 && ptKm[k]!=null && ptKm[k-1]!=null && ptKm[k]>ptKm[k-1]){
     const out=[]; let acc=0; for(let i=0;i<cs.length;i++){ if(i) acc+=map.distance(cs[i-1],cs[i])/1000; if(acc>=ptKm[k-1]-1e-6 && acc<=ptKm[k]+1e-6){ const c=L.latLng(cs[i]); out.push([c.lat,c.lng]); } }
@@ -2812,7 +2812,7 @@ $('tbGpx').onclick=()=>$('gpx').click();
 $('tbShare').onclick=()=>shareRoute();
 function updGmap(){ const a=$('tbGmap'); if(!a) return; const p=pts[0]; a.hidden=!p; if(p) a.href=`https://www.google.com/maps/search/?api=1&query=${p.lat.toFixed(6)},${p.lng.toFixed(6)}`; }
 $('tbAdd').onclick=()=>setAddMode(!addMode);
-$('tbSlide').onclick=()=>slideLegs(pts.map((p,i)=>i).filter(i=>i>0 && !pts[i].snap && !pts[i].track));
+$('tbSlide').onclick=()=>{ const straight=pts.map((p,i)=>i).filter(i=>i>0 && !pts[i].snap && !pts[i].track); slideLegs(straight.length?straight:pts.map((p,i)=>i).filter(i=>i>0 && !pts[i].track)); };
 $('tbSnap').onclick=()=>{ $('snap').checked=!$('snap').checked; syncTb(); msg($('snap').checked?'Kolejne punkty: prowadzenie po szlakach.':'Kolejne punkty: prosta linia (poza szlakiem).'); };
 $('snap').addEventListener('change',syncTb);
 $('tbFit').onclick=()=>{ if(routeLine.getLatLngs().length>1) map.fitBounds(routeLine.getBounds(),{padding:[40,40]}); else if(pts.length) map.setView([pts[0].lat,pts[0].lng],15); };
