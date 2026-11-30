@@ -366,7 +366,8 @@ body:not(.acoustic) .acOnly{display:none!important}
 #heatCtl b{font-size:11px;min-width:28px;text-align:right;color:var(--ink);flex:none}
 #heatCtl select{flex:none;padding:0 2px!important;width:62px;min-height:28px;height:28px;padding:0 4px;font-size:12px;margin:0}
 @media(max-width:760px){ #heatCtl{flex-wrap:wrap} #heatCtl label{flex-basis:100%} #heatCtl select{flex:1;max-width:none} }
-.magBtn{width:30px;height:30px;border-radius:50%;border:2px solid #fff;background:var(--ink);color:var(--card);display:flex;align-items:center;justify-content:center;padding:0;box-shadow:0 2px 8px #0006;cursor:pointer;animation:fadeIn .25s both}
+.magBtn.on{background:#7048e8;color:#fff}
+.magBtn{width:34px;height:34px;border-radius:50%;border:2px solid #fff;background:var(--ink);color:var(--card);display:flex;align-items:center;justify-content:center;padding:0;box-shadow:0 2px 8px #0006;cursor:pointer;animation:fadeIn .25s both}
 .magBtn.off{background:#fc4c02;color:#fff}
 .magBtn:hover{transform:scale(1.12)}
 </style>
@@ -791,7 +792,7 @@ function drawMarkers(){
     const ic = p.charge?'⚡':isS?'<svg viewBox="0 0 24 24" width="14" height="14"><path d="M7 4l13 8-13 8z" fill="#fff"/></svg>':isF?'🏁':String(i);
     const m = L.marker([p.lat,p.lng],{draggable:true,zIndexOffset:p.charge?1500:isS?1700:isF?1650:1600,title:p.name||(isS?'Start':isF?'Meta':'Punkt '+i),icon:L.divIcon({className:'',html:`<div class="wpHit"><div class="${cls}">${ic}</div></div>`,iconSize:[sz,sz],iconAnchor:[sz/2,sz/2]})});
     m.on('dragstart',()=>commit());
-    m.on('dragend',e=>{ const ll=e.target.getLatLng(); pts[i].lat=ll.lat; pts[i].lng=ll.lng; delete pts[i].track; if(pts[i].auto) delete pts[i].name; recompute(); nameLater(pts[i]); });
+    m.on('dragend',e=>{ const ll=e.target.getLatLng(); pts[i].lat=ll.lat; pts[i].lng=ll.lng; delete pts[i].track; delete pts[i].heatFail; if(pts[i].auto) delete pts[i].name; recompute(); nameLater(pts[i]); });
     m.on('click',()=>selectPoint(i===selIdx?-1:i,{open:false}));
     markers.addLayer(m);
   });
@@ -808,7 +809,7 @@ function startMove(i){
 function cancelMove(){ moveIdx=null; document.body.classList.remove('adding'); msg(''); drawMarkers(); }
 function finishMove(ll){
   const i=moveIdx; cancelMove(); if(!pts[i]) return;
-  commit(); pts[i].lat=ll.lat; pts[i].lng=ll.lng; delete pts[i].track; if(pts[i+1]) delete pts[i+1].track; if(pts[i].auto) delete pts[i].name;
+  commit(); pts[i].lat=ll.lat; pts[i].lng=ll.lng; delete pts[i].track; delete pts[i].heatFail; if(pts[i+1]){ delete pts[i+1].track; delete pts[i+1].heatFail; } if(pts[i].auto) delete pts[i].name;
   recompute(); nameLater(pts[i]);
 }
 document.addEventListener('keydown',e=>{ if(e.key==='Escape' && moveIdx!==null) cancelMove(); });
@@ -1017,8 +1018,8 @@ async function recompute(){
       if(my!==reqId) return;
       // a point 20 m+ from where the router could go = off any trail: that leg becomes a straight line (🧲 can glue it to the heatmap)
       const off=[]; for(let k=i;k<=j;k++){ const p=pts[k]; let best=Infinity; for(let q=0;q<coords.length;q+=1){ const d=map.distance([p.lat,p.lng],coords[q]); if(d<best) best=d; if(best<20) break; } if(best>=20) off.push(k); }
-      if(off.length){ off.forEach(k=>{ if(k>i){ pts[k].snap=false; pts[k].offTrail=true; } if(pts[k+1] && pts[k+1].snap && !pts[k+1].track){ pts[k+1].snap=false; pts[k+1].offTrail=true; } });
-        toast('Punkt poza szlakiem → prosta linia. 🧲 przyklei ją do heatmapy.'); return recompute(); }
+      if(off.length){ off.forEach(k=>{ if(k>i){ pts[k].snap=false; pts[k].offTrail=true; pts[k].heat=true; } if(pts[k+1] && pts[k+1].snap && !pts[k+1].track){ pts[k+1].snap=false; pts[k+1].offTrail=true; pts[k+1].heat=true; } });
+        toast(heatReady()?'Punkt poza szlakiem → prowadzę po heatmapie 🔥':'Punkt poza szlakiem → prosta linia (🔥 heatmapa poprowadzi ją po śladach)'); return recompute(); }
       out.push(coords);
       i = j;
     }
@@ -1027,6 +1028,7 @@ async function recompute(){
   legs = out; msg('');
   render();
   fetchElevation(my);
+  autoHeat(my);
 }
 
 function allCoords(){
@@ -1508,6 +1510,72 @@ function legCoords(k){ // current geometry of the leg that ends at pts[k]
   }
   return [[pts[k-1].lat,pts[k-1].lng],[pts[k].lat,pts[k].lng]];
 }
+// ---------- 🔥 routing on the Strava heatmap: cheapest path through the heat (A* over the decoded tiles) ----------
+const heatReady=()=>$('stSrc').value==='ext' ? bridge.ready : !!slideTemplate();
+async function heatRoute(A,B){
+  const get=slideTileFetcher(); if(!get) throw new Error('brak heatmapy – kliknij 🔥 w karcie');
+  const png=await heatPng(), dist=map.distance(A,B);
+  if(dist>7000) throw new Error('odcinek dłuższy niż 7 km – dodaj punkt pośredni');
+  let Z=15; while(Z>13 && dist>1600*2**(15-Z)) Z--;
+  const n=2**Z, TX=lng=>(lng+180)/360*n, TY=lat=>{ const r=lat*Math.PI/180; return (1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*n; };
+  const ax=TX(A[1]), ay=TY(A[0]), bx=TX(B[1]), by=TY(B[0]), mg=Math.max(0.2,Math.hypot(ax-bx,ay-by)*0.35);
+  const x0=Math.floor(Math.min(ax,bx)-mg), x1=Math.floor(Math.max(ax,bx)+mg), y0=Math.floor(Math.min(ay,by)-mg), y1=Math.floor(Math.max(ay,by)+mg);
+  if((x1-x0+1)*(y1-y0+1)>25) throw new Error('za duży obszar – dodaj punkt pośredni');
+  const jobs=[]; for(let ty=y0;ty<=y1;ty++) for(let tx=x0;tx<=x1;tx++) jobs.push((async()=>{ try{ const b=await get(Z,tx,ty); return {tx,ty,...await png.decodeHeatmapPNG(new Uint8Array(b.slice(0)))}; }catch(e){ if(e.status===401||e.status===403) throw new Error('Strava nie wpuszcza – zaloguj się'); return null; } })());
+  const tiles=(await Promise.all(jobs)).filter(Boolean); if(!tiles.length) throw new Error('brak heatmapy w tym miejscu');
+  const S=tiles[0].width, lat0=(A[0]+B[0])/2, mpp=40075016.7*Math.cos(lat0*Math.PI/180)/(n*S);
+  const W0=(x1-x0+1)*S, H0=(y1-y0+1)*S; let f=Math.max(1,Math.round(3/mpp)); while(W0/f*H0/f>700*700) f++;
+  const W=Math.ceil(W0/f), H=Math.ceil(H0/f), heat=new Float32Array(W*H);
+  for(const t of tiles){ const ox=(t.tx-x0)*S, oy=(t.ty-y0)*S, D=t.density;
+    for(let y=0;y<S;y++){ const gy=((oy+y)/f)|0, row=gy*W; for(let x=0;x<S;x++){ const v=D[y*S+x]; if(v>0){ const c=row+(((ox+x)/f)|0); if(v>heat[c]) heat[c]=v; } } } }
+  // normalise to the busy end of this area, so faint singletracks still count
+  const nz=[]; for(let i=0;i<heat.length;i+=7) if(heat[i]>0) nz.push(heat[i]); nz.sort((a,b)=>a-b);
+  const top=nz.length?nz[Math.floor(nz.length*0.9)]:1, cost=new Float32Array(W*H);
+  for(let i=0;i<heat.length;i++){ const h=Math.min(1,heat[i]/(top||1)); cost[i]=1+45*Math.pow(1-h,2.2); }
+  const cx=v=>Math.max(0,Math.min(W-1,Math.round((v-x0)*S/f-0.5))), cy=v=>Math.max(0,Math.min(H-1,Math.round((v-y0)*S/f-0.5)));
+  const s0=cy(ay)*W+cx(ax), g0=cy(by)*W+cx(bx), gx=g0%W, gy=(g0/W)|0;
+  // A* (8 neighbours), binary heap
+  const G=new Float32Array(W*H).fill(Infinity), P=new Int32Array(W*H).fill(-1), done=new Uint8Array(W*H);
+  const hk=[], hv=[]; const push=(k,v)=>{ hk.push(k); hv.push(v); let i=hk.length-1; while(i){ const p=(i-1)>>1; if(hv[p]<=hv[i]) break; [hk[p],hk[i]]=[hk[i],hk[p]]; [hv[p],hv[i]]=[hv[i],hv[p]]; i=p; } };
+  const pop=()=>{ const k=hk[0], lk=hk.pop(), lv=hv.pop(); if(hk.length){ hk[0]=lk; hv[0]=lv; let i=0; for(;;){ const l=2*i+1, r=l+1; let m=i; if(l<hk.length&&hv[l]<hv[m]) m=l; if(r<hk.length&&hv[r]<hv[m]) m=r; if(m===i) break; [hk[m],hk[i]]=[hk[i],hk[m]]; [hv[m],hv[i]]=[hv[i],hv[m]]; i=m; } } return k; };
+  const H_=k=>Math.hypot((k%W)-gx,((k/W)|0)-gy);
+  G[s0]=0; push(s0,H_(s0)); const NB=[[1,0,1],[-1,0,1],[0,1,1],[0,-1,1],[1,1,1.4142],[1,-1,1.4142],[-1,1,1.4142],[-1,-1,1.4142]];
+  let it=0;
+  while(hk.length){ const k=pop(); if(done[k]) continue; done[k]=1; if(k===g0) break; if(++it>2e6) break;
+    const x=k%W, y=(k/W)|0;
+    for(const [dx,dy,l] of NB){ const nx=x+dx, ny=y+dy; if(nx<0||ny<0||nx>=W||ny>=H) continue; const q=ny*W+nx; if(done[q]) continue;
+      const g=G[k]+l*(cost[k]+cost[q])/2; if(g<G[q]){ G[q]=g; P[q]=k; push(q,g+H_(q)); } } }
+  if(P[g0]<0 && g0!==s0) throw new Error('nie znalazłem drogi po heatmapie');
+  const cells=[]; for(let k=g0;k!==-1;k=P[k]) cells.push(k); cells.reverse();
+  // how much of the path really rides on heat
+  const onHeat=cells.filter(k=>cost[k]<20).length/cells.length; if(onHeat<0.45) throw new Error('za mało śladów heatmapy między punktami');
+  const toLL=k=>{ const px=x0+((k%W)+0.5)*f/S, py=y0+(((k/W)|0)+0.5)*f/S; return [Math.atan(Math.sinh(Math.PI*(1-2*py/n)))*180/Math.PI, px/n*360-180]; };
+  let pl=cells.map(toLL);
+  // simplify (Douglas–Peucker, ~1 cell) and pin the ends to the real points
+  const tol=f*mpp*0.9, dp=(a,b)=>{ let mx=0, mi=-1; const A_=pl[a], B_=pl[b];
+    for(let i=a+1;i<b;i++){ const d=segDist(pl[i],A_,B_); if(d>mx){ mx=d; mi=i; } } return mx>tol ? [...dp(a,mi).slice(0,-1),...dp(mi,b)] : [a,b]; };
+  const keep=pl.length>2?dp(0,pl.length-1):[0,pl.length-1]; pl=keep.map(i=>pl[i]);
+  pl[0]=[A[0],A[1]]; pl[pl.length-1]=[B[0],B[1]];
+  return pl;
+}
+function segDist(p,a,b){ const k=111320, cl=Math.cos(p[0]*Math.PI/180), px=p[1]*k*cl, py=p[0]*k, ax=a[1]*k*cl, ay=a[0]*k, bx=b[1]*k*cl, by=b[0]*k, dx=bx-ax, dy=by-ay, L2=dx*dx+dy*dy;
+  const t=L2?Math.max(0,Math.min(1,((px-ax)*dx+(py-ay)*dy)/L2)):0; return Math.hypot(px-ax-t*dx, py-ay-t*dy); }
+let heatBusy=false;
+async function autoHeat(my){
+  if(heatBusy || !heatReady()) return;
+  const ks=pts.map((p,i)=>i).filter(i=>i>0 && pts[i].heat && !pts[i].track && !pts[i].heatFail);
+  if(!ks.length) return;
+  heatBusy=true; let ok=0;
+  try{
+    for(const k of ks){ if(my!==reqId) break; msg(`🔥 Prowadzę po heatmapie (${ok+1}/${ks.length})…`);
+      try{ const c=await heatRoute([pts[k-1].lat,pts[k-1].lng],[pts[k].lat,pts[k].lng]); if(my!==reqId) break; pts[k].track=c; pts[k].heatTrack=true; ok++; }
+      catch(e){ pts[k].heatFail=e.message; } }
+  } finally { heatBusy=false; }
+  if(my!==reqId) return;
+  const fail=ks.filter(k=>pts[k].heatFail);
+  msg(fail.length?`🔥 Część odcinków została prostą linią: ${pts[fail[0]].heatFail}. 🧲 spróbuje jeszcze raz.`:'');
+  if(ok){ LS.set('pts',pts); recompute(); }
+}
 async function slideLegs(ks){
   if(!ks.length){ msg('Brak prostych odcinków do dopasowania. Wyłącz 〰 (prosta linia) i narysuj szkic trasy.',true); return; }
   msg('🧲 Dopasowuję do heatmapy…'); const res=[]; let ok=0, err=null;
@@ -1661,13 +1729,18 @@ const MAG_SVG='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" strok
 function drawMagnets(){
   magLayer.clearLayers();
   if(legs.length!==pts.length-1) return;
-  for(let k=1;k<pts.length;k++){ const p=pts[k]; if(p.snap||p.track) continue;
+  for(let k=1;k<pts.length;k++){ const p=pts[k]; const heatLeg=p.track&&p.heatTrack; if(p.snap || (p.track&&!heatLeg)) continue;
     const c=legs[k-1]; if(!c||c.length<2) continue; const a=c[0], b=c[c.length-1];
     if(map.distance(a,b)<40) continue;
-    const mid=L.latLng((a[0]+b[0])/2,(a[1]+b[1])/2), q=map.latLngToLayerPoint(mid), bx=BOX(q.x,q.y,30,30);
-    if(!freeBox(bx)) continue; occ.push(bx);
-    const m=L.marker(mid,{zIndexOffset:1550,icon:L.divIcon({className:'',iconSize:[30,30],iconAnchor:[15,15],html:`<button class="magBtn${p.offTrail?' off':''}" title="Przyklej ten odcinek do heatmapy (Strava Slide)">${MAG_SVG}</button>`})});
-    m.on('click',()=>slideLegs([k])); magLayer.addLayer(m);
+    const mid=c[Math.floor(c.length/2)], q=map.latLngToLayerPoint(mid); occ.push(BOX(q.x,q.y,34,34));
+    const m=L.marker(mid,{zIndexOffset:1650,icon:L.divIcon({className:'',iconSize:[34,34],iconAnchor:[17,17],
+      html:`<button class="magBtn${heatLeg?' on':p.offTrail?' off':''}" title="${heatLeg?'Poprowadzone po heatmapie – kliknij, żeby wrócić do prostej linii':'Poprowadź ten odcinek po heatmapie Stravy'}">${MAG_SVG}</button>`})});
+    m.on('click',async()=>{ commit();
+      if(heatLeg){ delete p.track; delete p.heatTrack; p.heat=false; recompute(); return; }
+      delete p.heatFail; msg('🔥 Prowadzę po heatmapie…');
+      try{ const r=await heatRoute([pts[k-1].lat,pts[k-1].lng],[p.lat,p.lng]); p.track=r; p.heatTrack=true; p.heat=true; msg(''); toast('🧲 Odcinek poprowadzony po heatmapie'); recompute(); }
+      catch(e){ msg('🧲 '+e.message,true); } });
+    magLayer.addLayer(m);
   }
 }
 // ---------- choose / drop a charging place ----------
@@ -1897,7 +1970,7 @@ function renderList(){
   L_.innerHTML = pts.map((p,i)=>{
     const last=i===pts.length-1, cls=p.charge?'c':i===0?'s':last?'e':'';
     const lab=p.charge?'⚡':i===0?'▶':last?'🏁':i;
-    const how = i===0?'start':p.track?'GPX track':p.snap?(p.rt&&LEVEL[p.rt]?`${LEVEL[p.rt].i} ${LEVEL[p.rt].n}`:'routed'):'straight line';
+    const how = i===0?'start':p.heatTrack?'🔥 heatmapa':p.track?'GPX track':p.snap?(p.rt&&LEVEL[p.rt]?`${LEVEL[p.rt].i} ${LEVEL[p.rt].n}`:'routed'):'straight line';
     const seg = i>0 && ptKm[i]!=null && ptKm[i-1]!=null ? ` · +${(ptKm[i]-ptKm[i-1]).toFixed(1)} km` : '';
     const bl = battAtKm(ptKm[i]);
     const km = ptKm[i]!=null?`km ${ptKm[i].toFixed(1)}${seg}${bl!=null?` · <b class="wbat ${bl<15?'lo':bl<30?'mid':''}">🔋 ${bl}%</b>`:''} · `:'';
@@ -1927,9 +2000,9 @@ $('wpList').addEventListener('click',e=>{
   selIdx=-1; optsOpen=-1;
   commit();
   if(a==='del') pts.splice(i,1);
-  if(a==='up' && i>0){ [pts[i-1],pts[i]]=[pts[i],pts[i-1]]; delete pts[i].track; delete pts[i-1].track; }
-  if(a==='dn' && i<pts.length-1){ [pts[i+1],pts[i]]=[pts[i],pts[i+1]]; delete pts[i].track; delete pts[i+1].track; }
-  if(a==='del' && pts[i]) delete pts[i].track;
+  if(a==='up' && i>0){ [pts[i-1],pts[i]]=[pts[i],pts[i-1]]; delete pts[i].track; delete pts[i].heatFail; delete pts[i-1].track; }
+  if(a==='dn' && i<pts.length-1){ [pts[i+1],pts[i]]=[pts[i],pts[i+1]]; delete pts[i].track; delete pts[i].heatFail; delete pts[i+1].track; }
+  if(a==='del' && pts[i]) delete pts[i].track; delete pts[i].heatFail;
   recompute();
 });
 function pointMenu(i){ selectPoint(i,{open:false}); }
@@ -1956,7 +2029,7 @@ function buildPointMenu(i){
   const bf=d.querySelector('[data-a=before]'); if(bf) bf.onclick=()=>{ selIdx=-1; optsOpen=-1; insertMid(i); };
   const af=d.querySelector('[data-a=after]'); if(af) af.onclick=()=>{ selIdx=-1; optsOpen=-1; insertMid(i+1); };
   d.querySelector('[data-a=dup]').onclick=()=>{ commit(); pts.push({lat:p.lat,lng:p.lng,snap:$('snap').checked,name:p.name}); selIdx=-1; optsOpen=-1; recompute(); };
-  d.querySelector('[data-a=del]').onclick=()=>{ commit(); pts.splice(i,1); if(pts[i]) delete pts[i].track; selIdx=-1; optsOpen=-1; recompute(); };
+  d.querySelector('[data-a=del]').onclick=()=>{ commit(); pts.splice(i,1); if(pts[i]) delete pts[i].track; delete pts[i].heatFail; selIdx=-1; optsOpen=-1; recompute(); };
   return d;
 }
 function insertPoint(ll){
@@ -2812,7 +2885,7 @@ $('tbGpx').onclick=()=>$('gpx').click();
 $('tbShare').onclick=()=>shareRoute();
 function updGmap(){ const a=$('tbGmap'); if(!a) return; const p=pts[0]; a.hidden=!p; if(p) a.href=`https://www.google.com/maps/search/?api=1&query=${p.lat.toFixed(6)},${p.lng.toFixed(6)}`; }
 $('tbAdd').onclick=()=>setAddMode(!addMode);
-$('tbSlide').onclick=()=>{ const straight=pts.map((p,i)=>i).filter(i=>i>0 && !pts[i].snap && !pts[i].track); slideLegs(straight.length?straight:pts.map((p,i)=>i).filter(i=>i>0 && !pts[i].track)); };
+$('tbSlide').onclick=()=>{ commit(); const straight=pts.map((p,i)=>i).filter(i=>i>0 && !pts[i].snap && !pts[i].track); const ks=straight.length?straight:pts.map((p,i)=>i).filter(i=>i>0 && !pts[i].track); ks.forEach(k=>{ pts[k].heat=true; pts[k].snap=false; delete pts[k].heatFail; }); recompute(); };
 $('tbSnap').onclick=()=>{ $('snap').checked=!$('snap').checked; syncTb(); msg($('snap').checked?'Kolejne punkty: prowadzenie po szlakach.':'Kolejne punkty: prosta linia (poza szlakiem).'); };
 $('snap').addEventListener('change',syncTb);
 $('tbFit').onclick=()=>{ if(routeLine.getLatLngs().length>1) map.fitBounds(routeLine.getBounds(),{padding:[40,40]}); else if(pts.length) map.setView([pts[0].lat,pts[0].lng],15); };
