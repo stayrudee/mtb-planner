@@ -150,9 +150,9 @@ details summary{cursor:pointer;font-size:13px;color:var(--mut);margin-top:6px}
   .sum b{font-size:12.5px}.sum small{font-size:9px}
   .bkc .brand{width:62px;height:24px;font-size:8px}
   .bkc .bks{font-size:11px} .bkc .kg{display:none}
-  .tb button{width:38px!important;height:var(--tbh,36px)!important}
+  .tb button{width:100%!important;height:var(--tbh,36px)!important}
   .leaflet-control-zoom.leaflet-bar a{width:38px!important;height:36px!important;line-height:36px!important}
-  .tb{width:38px}
+  .tb{width:40px}
 }
 .batt{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:8px;margin-top:6px}
 .bhead{display:flex;align-items:baseline;gap:8px}.bhead b{font-size:20px}.bhead span{font-size:13px;color:var(--mut)}
@@ -180,11 +180,16 @@ h2 span{font-weight:400}
 .wpr .n.d{background:#7048e8}
 .wpr .n.p{background:var(--danger)}
 .legend.grl{margin:4px 0 0}
-.tb{width:42px;display:flex;flex-direction:column;background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--sh);overflow:hidden}
-.tb button{width:42px;height:var(--tbh,40px);border:0;border-radius:0;border-bottom:1px solid var(--line);font-size:19px;line-height:1;padding:0;background:var(--card);color:var(--ink);min-height:0}
+.tb{width:44px;box-sizing:border-box;display:flex;flex-direction:column;background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--sh);overflow:hidden}
+.tb button{width:100%;height:var(--tbh,40px);border:0;border-radius:0;border-bottom:1px solid var(--line);font-size:19px;line-height:1;padding:0;background:var(--card);color:var(--ink);min-height:0}
 .tb button:last-child{border-bottom:0}
 .tb button:disabled{opacity:.35}
-.tb button.on,.seg button.on{background:var(--acc);color:var(--acc-fg)}
+.seg button.on{background:var(--acc);color:var(--acc-fg)}
+.tb button{display:flex;align-items:center;justify-content:center;color:var(--ink)}
+.tb button .ic{display:block;opacity:.88}
+.tb button.on{background:var(--ink);color:var(--card)}
+.tb button.on .ic{opacity:1}
+.leaflet-control-zoom.leaflet-bar a{font-weight:300!important}
 .tb button:hover:not(.on),.seg button:hover:not(.on){background:var(--muted)}
 .seg{display:flex;background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--sh);overflow:hidden}
 .seg button{border:0;border-radius:0;min-height:0;height:40px;padding:0 10px;font-size:17px;background:var(--card);color:var(--ink);display:flex;align-items:center;gap:4px}
@@ -306,7 +311,7 @@ body:not(.acoustic) .acOnly{display:none!important}
 .mapLogo h1::before{width:22px;height:22px}
 #panel>.profw:first-of-type{margin-top:0}
 .tb.two{display:grid!important;grid-template-columns:repeat(2,auto);width:auto!important}
-.tb.two button{border-right:1px solid var(--line)}
+.tb.two button{border-right:1px solid var(--line);width:40px!important}
 .tb.two button:nth-child(2n){border-right:0}
 .pop .chgHere,.leaflet-popup .chgHere{display:block;width:100%;margin-top:8px;min-height:36px;border:0;border-radius:9px;background:#fab005;color:#1a1a1a;font-weight:700;font-size:14px}
 .pop .chgHere.off{background:var(--line);color:var(--ink)}
@@ -2386,13 +2391,29 @@ function syncLyr(){
   $('lyrSport').value=$('stAct').value;
 }
 // ---------- on-map planning buttons (like Mapy.com) ----------
+// monochrome line icons for the left toolbar (24×24, 1.8 px stroke, currentColor)
+const IC=(d,extra='')=>`<svg class="ic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d.split('|').map(x=>`<path d="${x}"/>`).join('')}${extra}</svg>`;
+const ICON={
+  undo:IC('M9 14 4 9l5-5|M4 9h10.5a5.5 5.5 0 0 1 0 11H11'),
+  redo:IC('M15 14l5-5-5-5|M20 9H9.5a5.5 5.5 0 0 0 0 11H13'),
+  rev:IC('M7 4 3 8l4 4|M3 8h14|M17 12l4 4-4 4|M21 16H7'),
+  loop:IC('M20 12a8 8 0 1 1-2.34-5.66|M20 4v4.5h-4.5'),
+  snap:IC('M3 17c2.5 0 3-8 6-8s3.5 8 6 8 3.5-8 6-8'),
+  slide:IC('M6 4h4v8a2 2 0 0 0 4 0V4h4v8a6 6 0 0 1-12 0z|M6 8h4|M14 8h4'),
+  bolt:IC('M13 2 4.5 13.5H11L10 22l8.5-11.5H12z'),
+  fit:IC('M14 4h6v6|M10 20H4v-6|M20 4l-6 6|M4 20l6-6'),
+  loc:IC('M12 2v3|M12 19v3|M2 12h3|M19 12h3','<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none"/>'),
+  max:IC('M4 9V4h5|M20 9V4h-5|M4 15v5h5|M20 15v5h-5'),
+  min:IC('M9 4v5H4|M15 4v5h5|M9 20v-5H4|M15 20v-5h5'),
+  trash:IC('M4 7h16|M10 11v6|M14 11v6|M6 7l1 13h10l1-13|M9 7V4h6v3'),
+};
 const TB = L.Control.extend({options:{position:'topleft'},onAdd(){
   const d=L.DomUtil.create('div','tb');
   d.innerHTML=[
-    ['tbUndo','↶','Cofnij (Ctrl+Z)'],['tbRedo','↷','Ponów (Ctrl+Shift+Z)'],['tbRev','⇄','Odwróć kierunek'],
-    ['tbLoop','⟲','Zamknij pętlę – powrót do startu'],['tbSnap','〰','Prowadzenie po szlakach / prosta linia'],['tbSlide','🧲','Strava Slide: dopasuj do heatmapy'],['tbAdd','⚡','Dodaj miejsce ładowania'],
-    ['tbFit','⤢','Pokaż całą trasę'],['tbLoc','◎','Moja lokalizacja'],['tbMax','⛶','Maksymalizuj mapę (M)'],['tbClr','✕','Wyczyść trasę']
-  ].map(([id,ic,t])=>`<button id="${id}" title="${t}" aria-label="${t}">${ic}</button>`).join('');
+    ['tbUndo','undo','Cofnij (Ctrl+Z)'],['tbRedo','redo','Ponów (Ctrl+Shift+Z)'],['tbRev','rev','Odwróć kierunek'],
+    ['tbLoop','loop','Zamknij pętlę – powrót do startu'],['tbSnap','snap','Prowadzenie po szlakach / prosta linia'],['tbSlide','slide','Strava Slide: dopasuj do heatmapy'],['tbAdd','bolt','Dodaj miejsce ładowania'],
+    ['tbFit','fit','Pokaż całą trasę'],['tbLoc','loc','Moja lokalizacja'],['tbMax','max','Maksymalizuj mapę (M)'],['tbClr','trash','Wyczyść trasę']
+  ].map(([id,ic,t])=>`<button id="${id}" title="${t}" aria-label="${t}">${ICON[ic]}</button>`).join('');
   L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d);
   return d; }});
 const TR = L.Control.extend({options:{position:'topright'},onAdd(){
@@ -2464,7 +2485,7 @@ $('bkMenu').onclick=e=>{ const st=e.target.closest('[data-s]'); if(st){ setStyle
   $('ebModel').value = k==='levosl2x'?'levosl2':k; $('ebExt').checked = k==='levosl2x'; applyBike(); updBikeCard(); };
 updBikeCard();
 // ---- map maximise + draggable split view ----
-function setMax(on){ $('app').classList.toggle('max',on); $('tbMax').classList.toggle('on',on); $('tbMax').textContent=on?'🗗':'⛶'; $('tbMax').title=on?'Przywróć panel (M)':'Maksymalizuj mapę (M)'; LS.set('mapMax',on); setTimeout(()=>{ map.invalidateSize(); placePanelBg(); },340); }
+function setMax(on){ $('app').classList.toggle('max',on); $('tbMax').classList.toggle('on',on); $('tbMax').innerHTML=on?ICON.min:ICON.max; $('tbMax').title=on?'Przywróć panel (M)':'Maksymalizuj mapę (M)'; LS.set('mapMax',on); setTimeout(()=>{ map.invalidateSize(); placePanelBg(); },340); }
 $('tbMax').onclick=()=>setMax(!$('app').classList.contains('max'));
 addEventListener('keydown',e=>{ if((e.key==='m'||e.key==='M') && !e.ctrlKey && !e.metaKey && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) $('tbMax').click(); });
 (function(){
@@ -2477,7 +2498,7 @@ addEventListener('keydown',e=>{ if((e.key==='m'||e.key==='M') && !e.ctrlKey && !
   sp.addEventListener('pointerdown',e=>{ e.preventDefault(); sp.setPointerCapture(e.pointerId); const r=app.getBoundingClientRect(); drag={r,n:narrow(),x0:e.clientX,y0:e.clientY,wasMax:app.classList.contains('max')}; sp.classList.add('drag'); app.classList.add('dragging'); });
   sp.addEventListener('pointermove',e=>{ if(!drag) return; const {r,n}=drag;
     if(Math.hypot(e.clientX-drag.x0,e.clientY-drag.y0)<6) return;
-    if(app.classList.contains('max')){ app.classList.remove('max'); $('tbMax').classList.remove('on'); $('tbMax').textContent='⛶'; LS.set('mapMax',false); }
+    if(app.classList.contains('max')){ app.classList.remove('max'); $('tbMax').classList.remove('on'); $('tbMax').innerHTML=ICON.max; LS.set('mapMax',false); }
     if(n){ const ph=Math.round(r.bottom-e.clientY); app.style.setProperty('--ph',Math.max(60,Math.min(r.height-80,ph))+'px'); drag.v=ph; drag.lim=r.height; }
     else { const pw=Math.round(e.clientX-r.left); app.style.setProperty('--pw',Math.max(120,Math.min(r.width-160,pw))+'px'); drag.v=pw; drag.lim=r.width; }
     map.invalidateSize({pan:false}); });
