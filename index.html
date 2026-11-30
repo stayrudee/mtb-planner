@@ -97,13 +97,14 @@ details summary{cursor:pointer;font-size:13px;color:var(--mut);margin-top:6px}
 /* Menu tab: always visible on the panel edge – tap toggles, drag resizes */
 @media(min-width:761px){
   #split{left:calc(100% - var(--pw,340px) - 36px);width:36px;top:calc(50% - 64px);bottom:auto;height:128px;padding:0;align-items:center;cursor:pointer}
-  #split::after{content:'Menu';padding-top:18px;box-sizing:border-box;writing-mode:vertical-rl;transform:rotate(180deg);letter-spacing:.1em;font-weight:800;font-size:13px;width:36px;height:128px;border-radius:14px 0 0 14px;background:var(--acc);color:var(--acc-fg);opacity:1;display:flex;align-items:center;justify-content:center;box-shadow:-2px 2px 12px #0005}
-  #split:hover::after,#split.drag::after{background:var(--acc2,#e8590c);color:#fff;opacity:1}
+  /* real elements, no writing-mode tricks: the word reads bottom-to-top, the chevron shows where the menu goes */
+  #split::after{content:none}
+  #split{flex-direction:column;justify-content:center;gap:10px;background:var(--acc);color:var(--acc-fg);border-radius:14px 0 0 14px;box-shadow:-2px 2px 12px #0005}
+  #split:hover,#split.drag{background:var(--acc2,#e8590c);color:#fff}
+  #split .tabTxt{display:block;transform:rotate(-90deg);font:800 13px/1 'DM Sans',system-ui,sans-serif;letter-spacing:.1em;white-space:nowrap;margin:18px 0}
+  #split .tabChev{display:block;width:9px;height:9px;border-right:2.5px solid currentColor;border-bottom:2.5px solid currentColor;transform:rotate(-45deg)}   /* › open: hides to the right */
+  #app.max #split .tabChev{transform:rotate(135deg)}   /* ‹ closed: menu comes in from the right */
   #app.max #split{left:auto;right:0}
-  #app.max #split::after{content:'Menu'}
-  #split::before{content:'›';position:absolute;left:0;right:0;bottom:12px;text-align:center;font:800 20px/1 system-ui,sans-serif;color:var(--acc-fg);z-index:1;pointer-events:none}
-  #split:hover::before{color:#fff}
-  #app.max #split::before{content:'‹'}
 }
 #toggle{display:none}
 .bkc{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;box-shadow:var(--sh);font-size:12px;min-width:190px;max-width:300px;overflow:hidden}
@@ -295,6 +296,8 @@ body:not(.acoustic) .acOnly{display:none!important}
   #panel{grid-column:1;grid-row:2;height:var(--ph,46vh);border-left:0;max-height:var(--ph,46vh);border-right:0;border-top:1px solid var(--line)}
   #panel.min{height:118px;max-height:118px}
   #split{left:0;right:0;width:auto;top:auto;bottom:calc(var(--ph,46vh) - 11px);height:22px;padding:0;align-items:center;cursor:row-resize}
+  #split .tabTxt,#split .tabChev{display:none}
+  #split{background:none;box-shadow:none}
   #split::after{content:'▾ Panel';width:110px;height:24px;border-radius:12px;background:var(--acc);color:var(--acc-fg);opacity:1;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;box-shadow:0 1px 6px #0004}
   #app:has(#panel.min) #split{display:none}
   #app.max #split{left:calc(50% - 55px);right:auto;width:110px;top:auto;bottom:0;height:30px;padding:0;align-items:flex-end}
@@ -346,6 +349,8 @@ body:not(.acoustic) .acOnly{display:none!important}
 .hnote{color:var(--mut);font-size:13px;margin:12px 0 0}
 #heatBtn{border:0;border-left:1px solid var(--line);border-radius:0;background:none;width:44px;min-height:40px;font-size:17px;filter:grayscale(1);opacity:.7}
 #heatBtn.on{filter:none;opacity:1;background:#fc4c0222}
+#bSpark{display:block;width:100%;height:70px;margin-top:8px;color:var(--ink)}
+.wbat{font-weight:700;color:#2f9e44}.wbat.mid{color:#e67700}.wbat.lo{color:#c92a2a}
 </style>
 </head>
 <body>
@@ -365,7 +370,7 @@ body:not(.acoustic) .acOnly{display:none!important}
 </div>
 <div id="app">
 <canvas id="panelForest" aria-hidden="true"></canvas>
-<div id="split" role="separator" aria-label="Przeciągnij, aby zmienić podział mapa/panel (dwuklik = reset)" title="Przeciągnij: podział mapa/panel · dwuklik: reset"></div>
+<div id="split" role="separator" aria-label="Przeciągnij, aby zmienić podział mapa/panel (dwuklik = reset)" title="Kliknij: pokaż / schowaj menu · przeciągnij: szerokość"><span class="tabTxt">Menu</span><span class="tabChev"></span></div>
 <aside id="panel">
   <button id="toggle" hidden>▾</button>
   <div class="card2 profw" id="profW" hidden>
@@ -385,6 +390,7 @@ body:not(.acoustic) .acOnly{display:none!important}
   <div class="batt" id="battBox">
     <div class="bhead"><b id="bPct">–</b><span id="bLbl">battery used</span></div>
     <div class="bbar"><i id="bFill"></i></div>
+    <svg id="bSpark" viewBox="0 0 300 70" preserveAspectRatio="none" aria-label="Bateria wzdłuż trasy"></svg>
     <div class="bmodes" id="bModes"></div>
     <div id="chargePlan" class="wplist"></div>
     <div class="opt" id="bOpt" hidden><span id="bOptTxt"></span> <button id="bOptApply">Use it</button></div>
@@ -1067,6 +1073,7 @@ function render(){
   drawMidHandles();
   drawSteep();
   updBattery();
+  renderList();   // rows show the battery left at each point
   findClimbs();
   layoutRouteIcons();
   if(pts.length>1 && elev){ clearTimeout(window.__corrT); window.__corrT=setTimeout(loadCorridor,1500); }
@@ -1224,6 +1231,25 @@ function battEst(supPct, stops=[]){
   return {wh, pct:wh/capWh*100, left:level/capWh*100, rem, have, capWh, empty, stops:done, resWh};
 }
 let batt=null;
+function drawBattSpark(){
+  const sv=$('bSpark'); if(!sv) return; if(!batt||!batt.rem||!elev){ sv.innerHTML=''; return; }
+  const D=elev.d, tot=D[D.length-1]||1, W=300, H=70, pT=6, pB=14, X=k=>k/tot*W, Y=v=>pT+(1-Math.max(0,Math.min(1,v)))*(H-pT-pB);
+  const n=D.length, step=Math.max(1,Math.floor(n/300)); let line='';
+  for(let i=0;i<n;i+=step) line+=(line?'L':'M')+X(D[i]).toFixed(1)+','+Y(batt.rem[i]/batt.capWh).toFixed(1);
+  line+='L'+W+','+Y(batt.rem[n-1]/batt.capWh).toFixed(1);
+  const res=num('ebRes',10)/100, col=batt.empty!==null?'#c92a2a':batt.left<15?'#f08c00':'#2f9e44';
+  let o=`<path d="${line}L${W},${H-pB}L0,${H-pB}Z" fill="${col}" opacity=".16"/><path d="${line}" fill="none" stroke="${col}" stroke-width="2" vector-effect="non-scaling-stroke"/>`;
+  o+=`<line x1="0" x2="${W}" y1="${Y(res)}" y2="${Y(res)}" stroke="currentColor" stroke-dasharray="3 3" opacity=".35" vector-effect="non-scaling-stroke"/>`;
+  batt.stops.forEach(s=>{ o+=`<text x="${X(s.km)}" y="${pT+9}" font-size="10" text-anchor="middle">⚡</text>`; });
+  pts.forEach((p,i)=>{ const k=ptKm[i]; if(k==null||i===0) return; o+=`<line x1="${X(k)}" x2="${X(k)}" y1="${H-pB}" y2="${H-pB+4}" stroke="currentColor" opacity=".5" vector-effect="non-scaling-stroke"/>`; });
+  o+=`<text x="2" y="${H-2}" font-size="9" opacity=".6">0 km</text><text x="${W-2}" y="${H-2}" font-size="9" opacity=".6" text-anchor="end">${tot.toFixed(1)} km · ${Math.max(0,Math.round(batt.left))}%</text>`;
+  sv.innerHTML=o;
+}
+function battAtKm(k){
+  if(k==null || !batt || !batt.rem || !elev || isAc() || !$('ebOn').checked) return null;
+  const D=elev.d; let lo=0, hi=D.length-1; while(hi-lo>1){ const m=(lo+hi)>>1; if(D[m]<k) lo=m; else hi=m; }
+  return Math.max(0,Math.round(batt.rem[hi]/batt.capWh*100));
+}
 function updBattery(){
   const on=$('ebOn').checked && !isAc(); $('battBox').hidden=!on; batt=null;
   if(!on) return;
@@ -1235,9 +1261,10 @@ function updBattery(){
   const est = s => battEst(s, stops);
   batt = est(sup);
   const left=batt.left, box=$('battBox');
-  $('bPct').textContent = Math.round(batt.pct)+'%';
-  $('bLbl').textContent = `used · ${Math.round(batt.wh)} Wh · ${Math.max(0,Math.round(left))}% left at finish`;
-  $('bFill').style.width = Math.min(100,batt.pct)+'%';
+  $('bPct').textContent = Math.max(0,Math.round(left))+'%';
+  $('bLbl').textContent = `zostanie na mecie · zużyjesz ${Math.round(batt.pct)}% (${Math.round(batt.wh)} Wh)`;
+  $('bFill').style.width = Math.max(0,Math.min(100,left))+'%';
+  drawBattSpark();
   $('bFill').style.background = batt.empty!==null?'#c92a2a':left<15?'#f08c00':'#2f9e44';
   box.classList.toggle('warn',batt.empty!==null);
   const modes=[['Auto','auto'],['Eco','L1'],['Trail','L2'],['Turbo','L3']].map(([n,s])=>`${n} ${Math.round(est(s).pct)}%`).join(' · ');
@@ -1800,7 +1827,9 @@ function renderList(){
     const last=i===pts.length-1, cls=p.charge?'c':i===0?'s':last?'e':'';
     const lab=p.charge?'⚡':i===0?'▶':last?'🏁':i;
     const how = i===0?'start':p.track?'GPX track':p.snap?(p.rt&&LEVEL[p.rt]?`${LEVEL[p.rt].i} ${LEVEL[p.rt].n}`:'routed'):'straight line';
-    const km = ptKm[i]!=null?`km ${ptKm[i].toFixed(1)} · `:'';
+    const seg = i>0 && ptKm[i]!=null && ptKm[i-1]!=null ? ` · +${(ptKm[i]-ptKm[i-1]).toFixed(1)} km` : '';
+    const bl = battAtKm(ptKm[i]);
+    const km = ptKm[i]!=null?`km ${ptKm[i].toFixed(1)}${seg}${bl!=null?` · <b class="wbat ${bl<15?'lo':bl<30?'mid':''}">🔋 ${bl}%</b>`:''} · `:'';
     return `<div class="wpr${i===selIdx?' sel':''}" data-i="${i}"><div class="n ${cls}">${lab}</div>
       <div class="t" data-a="go">${esc(p.name||`${p.lat.toFixed(4)}, ${p.lng.toFixed(4)}`)}<small>${km}${how}</small></div>
       <div class="b"><button data-a="up" title="Move up" ${i===0?'disabled':''}>↑</button><button data-a="dn" title="Move down" ${last?'disabled':''}>↓</button><button data-a="menu" title="More">⋯</button><button data-a="del" title="Delete">✕</button></div></div>`;
