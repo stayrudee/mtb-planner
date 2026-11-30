@@ -387,6 +387,21 @@ body:not(.acoustic) .acOnly{display:none!important}
 .selMag:hover{transform:scale(1.1)}
 .selMag::after{content:attr(data-tip);position:absolute;left:36px;top:50%;transform:translateY(-50%);width:210px;padding:7px 10px;border-radius:9px;background:var(--ink);color:var(--card);font:600 12px/1.35 'DM Sans',system-ui,sans-serif;text-align:left;white-space:normal;box-shadow:0 4px 14px #0005;opacity:0;pointer-events:none;transition:opacity .15s}
 .selMag:hover::after,.selMag:focus-visible::after{opacity:1}
+#mapSearch{position:absolute;z-index:1001;top:10px;left:150px;width:min(340px,calc(100% - 560px));min-width:220px}
+#mapSearch .msIn{display:flex;align-items:center;gap:8px;height:40px;padding:0 10px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;box-shadow:var(--sh)}
+#mapSearch .msIn .ic{flex:none;opacity:.7}
+#mapSearch input{flex:1;border:0;background:none;color:var(--ink);font-size:14px;outline:none;min-width:0;padding:0;height:auto;box-shadow:none}
+#mapSearch input::-webkit-search-cancel-button{display:none}
+#msX{border:0;background:none;color:var(--mut);padding:0 2px;min-height:0;font-size:14px}
+#msList{margin-top:6px;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:var(--sh);overflow:hidden;max-height:60vh;overflow-y:auto;animation:dropIn .15s both}
+.msItem{padding:8px 12px;cursor:pointer;border-bottom:1px solid var(--line)}
+.msItem:last-child{border-bottom:0}
+.msItem b{display:block;font-size:14px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.msItem small{display:block;font-size:11.5px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.msItem.act,.msItem:hover{background:color-mix(in srgb,var(--ink) 8%,var(--card))}
+.msPin{width:26px;height:26px;color:#c92a2a;filter:drop-shadow(0 2px 3px #0006)}
+.msPin .ic{width:26px;height:26px;fill:#fff}
+@media(max-width:760px){ #mapSearch{left:10px;right:10px;width:auto;min-width:0;top:8px} #mapSearch .msIn{height:38px} #map .leaflet-top{top:50px} }
 </style>
 </head>
 <body>
@@ -2874,6 +2889,38 @@ const heatTag=p=>{ if(heatAdd) p.rt='heat'; return p; };
 // the old whole-route manual mode becomes per-point: keep the route as it was drawn, go back to the previous level
 if($('rtype').value==='heat'){ pts.forEach(p=>{ if(!p.rt) p.rt='heat'; }); $('rtype').value=LS.get('rtPrev','bike_mountain'); LS.set('rtype',$('rtype').value); }
 $('tbUndo').onclick=undo; $('tbRedo').onclick=redo;
+// ---------- place search with suggestions (Mapy.com Suggest API; plain coordinates work too) ----------
+{ const box=document.createElement('div'); box.id='mapSearch';
+  box.innerHTML=`<div class="msIn">${IC('M10.5 18a7.5 7.5 0 1 1 0-15 7.5 7.5 0 0 1 0 15z|M16 16l5 5')}<input id="msQ" type="search" placeholder="Szukaj miejsca…" autocomplete="off" enterkeyhint="search" aria-label="Szukaj miejsca"><button id="msX" hidden aria-label="Wyczyść">✕</button></div><div id="msList" role="listbox" hidden></div>`;
+  map.getContainer().appendChild(box); L.DomEvent.disableClickPropagation(box); L.DomEvent.disableScrollPropagation(box);
+  const q=$('msQ'), list=$('msList'); let items=[], act=-1, t=null, seq=0, pin=null;
+  const TYPE={'regional.municipality':'Miejscowość','regional.municipality_part':'Część miejscowości','regional.street':'Ulica','regional.address':'Adres','regional.region':'Region','regional.country':'Kraj',poi:'Miejsce',coordinate:'Współrzędne'};
+  const show=()=>{ list.hidden=!items.length; list.innerHTML=items.map((it,i)=>`<div class="msItem${i===act?' act':''}" data-i="${i}" role="option"><b>${esc(it.name)}</b><small>${esc([TYPE[it.type]||it.label,it.location].filter(Boolean).join(' · '))}</small></div>`).join(''); };
+  async function suggest(text){
+    const my=++seq; const m=text.match(/^\s*(-?\d{1,2}[.,]\d+)[\s,;]+(-?\d{1,3}[.,]\d+)\s*$/);
+    if(m){ items=[{name:`${m[1]}, ${m[2]}`,type:'coordinate',position:{lat:+m[1].replace(',','.'),lon:+m[2].replace(',','.')}}]; act=0; show(); return; }
+    if(text.trim().length<2 || !key){ items=[]; show(); return; }
+    const c=map.getCenter(), base={query:text,lang:'pl',limit:'8',apikey:key};
+    let r=await fetch('https://api.mapy.com/v1/suggest?'+new URLSearchParams({...base,preferNear:`${c.lng.toFixed(5)},${c.lat.toFixed(5)}`})).catch(()=>null);
+    if(!r||!r.ok) r=await fetch('https://api.mapy.com/v1/suggest?'+new URLSearchParams(base)).catch(()=>null);
+    if(my!==seq) return; const j=r&&r.ok?await r.json():{items:[]}; items=(j.items||[]).filter(x=>x.position); act=items.length?0:-1; show();
+  }
+  function go(it){ if(!it) return; list.hidden=true; q.value=it.name; $('msX').hidden=false;
+    const ll=L.latLng(it.position.lat,it.position.lon);
+    if(it.bbox&&it.bbox.length===4) map.fitBounds([[it.bbox[1],it.bbox[0]],[it.bbox[3],it.bbox[2]]],{maxZoom:15}); else map.setView(ll,Math.max(map.getZoom(),14));
+    if(pin) map.removeLayer(pin);
+    pin=L.marker(ll,{zIndexOffset:1800,icon:L.divIcon({className:'',iconSize:[26,26],iconAnchor:[13,26],html:`<div class="msPin">${ICON.pin}</div>`})}).addTo(map);
+    const d=document.createElement('div'); d.className='pop'; d.innerHTML=`<b>${esc(it.name)}</b><div class="k">${esc(it.location||it.label||'')}</div><button class="chgHere" data-a="add">＋ Dodaj do trasy</button>`;
+    d.querySelector('[data-a=add]').onclick=()=>{ map.closePopup(); longPress(ll); map.removeLayer(pin); pin=null; };
+    pin.bindPopup(d); pin.openPopup&&pin.openPopup(); }
+  q.addEventListener('input',()=>{ $('msX').hidden=!q.value; clearTimeout(t); t=setTimeout(()=>suggest(q.value),220); });
+  q.addEventListener('keydown',e=>{ if(e.key==='ArrowDown'){ act=Math.min(items.length-1,act+1); show(); e.preventDefault(); } else if(e.key==='ArrowUp'){ act=Math.max(0,act-1); show(); e.preventDefault(); }
+    else if(e.key==='Enter'){ go(items[act>=0?act:0]); q.blur(); } else if(e.key==='Escape'){ list.hidden=true; q.blur(); } });
+  q.addEventListener('focus',()=>{ if(items.length) list.hidden=false; });
+  list.addEventListener('pointerdown',e=>{ const el=e.target.closest('[data-i]'); if(el){ e.preventDefault(); go(items[+el.dataset.i]); q.blur(); } });
+  $('msX').onclick=()=>{ q.value=''; items=[]; show(); $('msX').hidden=true; if(pin){ map.removeLayer(pin); pin=null; } q.focus(); };
+  q.addEventListener('blur',()=>setTimeout(()=>list.hidden=true,150));
+}
 // left column (logo, zoom, toolbar) always fits above the Mapy.com logo: buttons shrink on a short map
 new ResizeObserver(()=>{ const H=map.getContainer().clientHeight, n=document.querySelectorAll('.tb button').length||1, narrow=innerWidth<=760;
   const free=H-(narrow?48+82:52+90)-40-56; const two=free/n<30, rows=two?Math.ceil(n/2):n; document.querySelector('.tb')?.classList.toggle('two',two); document.documentElement.style.setProperty('--tbh',Math.max(28,Math.min(narrow?36:40,Math.floor(free/rows)))+'px'); }).observe(map.getContainer());
