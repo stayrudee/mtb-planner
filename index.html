@@ -3571,7 +3571,20 @@ $('tbAdd').onclick=()=>setAddMode(!addMode);
   document.body.appendChild(ov);
   const brg=(a,b)=>{ const r=Math.PI/180, y=Math.sin((b[1]-a[1])*r)*Math.cos(b[0]*r), x=Math.cos(a[0]*r)*Math.sin(b[0]*r)-Math.sin(a[0]*r)*Math.cos(b[0]*r)*Math.cos((b[1]-a[1])*r); return Math.atan2(y,x)/r; };
   const at=d=>{ d=Math.max(0,Math.min(L0,d)); let lo=0,hi=C.length-1; while(hi-lo>1){ const k=(lo+hi)>>1; if(C[k]<d) lo=k; else hi=k; } const t=(d-C[lo])/Math.max(1e-9,C[hi]-C[lo]); return [CS[lo][0]+(CS[hi][0]-CS[lo][0])*t, CS[lo][1]+(CS[hi][1]-CS[lo][1])*t]; };
+  const kmE=dm=>elev&&L0?dm/L0*(elev.d[elev.d.length-1]||0):dm/1000;   // route metres → profile km (both measure the same route; keep them in step)
   const eAt=km=>{ if(!elev) return null; const d=elev.d; let lo=0,hi=d.length-1; while(hi-lo>1){ const k=(lo+hi)>>1; if(d[k]<km) lo=k; else hi=k; } return hi; };
+  function routeFC(){
+    const gOn=$('grOn').checked&&elev&&elev.d, g=gOn?gradeArray():null, D=gOn?(elev.d[elev.d.length-1]||1):1, F=[];
+    const colAt=dm=>{ if(!gOn) return '#e8590c'; const i=eAt(kmE(dm)); return GRADE_CLS[gradeCls(g[i]||0)][1]; };
+    let cur=null;
+    for(let i=0;i<CS.length;i++){ const c=colAt(C[i]);
+      if(!cur||cur.c!==c||C[i]-cur.d0>250){ if(cur){ cur.co.push([CS[i][1],CS[i][0]]); F.push(cur); } cur={c,d0:C[i],co:[[CS[i][1],CS[i][0]]]}; if(i===0) continue; }
+      else cur.co.push([CS[i][1],CS[i][0]]); cur.d1=C[i]; }
+    if(cur&&cur.co.length>1) F.push(cur);
+    return {type:'FeatureCollection',features:F.map(f=>({type:'Feature',geometry:{type:'LineString',coordinates:f.co},properties:{c:f.c,d0:f.d0,d1:f.d1??f.d0}}))};
+  }
+  const nowFilter=d=>['all',['>=',['get','d1'],d-1800],['<=',['get','d0'],d+400]];
+  let nowT=0; function nowPass(d,force){ const t=performance.now(); if(!m3||(!force&&t-nowT<300)) return; nowT=t; try{ m3.setFilter('rtNow',nowFilter(d)); m3.setFilter('rtNowCase',nowFilter(d)); }catch(_){} }
   function gradStops(){
     if(!elev||!elev.d||elev.d.length<2) return null; const g=gradeArray(), D=elev.d[elev.d.length-1]||1, st=[], step=Math.max(1,Math.floor(elev.d.length/500)); let last=-1;
     for(let i=0;i<elev.d.length;i+=step){ const f=Math.min(1,elev.d[i]/D); if(f<=last) continue; st.push(f,GRADE_CLS[gradeCls(g[i])][1]); last=f; }
@@ -3587,10 +3600,11 @@ $('tbAdd').onclick=()=>setAddMode(!addMode);
   let hudT=0, UPC=null, TOPO=[], nearT=0, nearKey='';
   function hud(d,force){   // live numbers at distance d (m); text refreshed ~8×/s so the flight stays smooth
     if(rider){ const P=at(d); rider.setLngLat([P[1],P[0]]); }
+    nowPass(d,force);
     $('v3Cur').style.left=(L0?d/L0*100:0)+'%';
     const now=performance.now(); if(!force && now-hudT<120) return; hudT=now;
     if(fly && now-nearT>400){ nearT=now; nearby(d); }
-    const km=d/1000, i=eAt(km); $('v3Km').textContent=km.toFixed(1).replace('.',',');
+    const km=d/1000, i=eAt(kmE(d)); $('v3Km').textContent=km.toFixed(1).replace('.',',');
     if(elev && (!UPC||UPC.length!==elev.h.length)){ UPC=new Float64Array(elev.h.length); for(let k=1;k<elev.h.length;k++){ const dh=elev.h[k]-elev.h[k-1]; UPC[k]=UPC[k-1]+(dh>0?dh:0); } }
     if(i!=null){ const g=gradeArray()[i]||0; $('v3Alt').textContent=Math.round(elev.h[i]); $('v3Gr').textContent=(g>=0?'↗':'↘')+'\uFE0E'+Math.abs(Math.round(g*100))+'%'; $('v3Gr').style.color=GRADE_CLS[gradeCls(g)][1];
       $('v3Up').textContent=Math.round(UPC[i]);
@@ -3619,7 +3633,7 @@ $('tbAdd').onclick=()=>setAddMode(!addMode);
   let HS=null;   // route height smoothed over ±250 m (no steps between profile samples → no vertical camera jumps)
   function smoothH(){ if(!elev) return null; const d=elev.d,h=elev.h,n=h.length,o=new Float64Array(n); let a=0,b=0,sum=0;
     for(let i=0;i<n;i++){ while(b<n&&d[b]-d[i]<=0.25){ sum+=h[b]; b++; } while(d[i]-d[a]>0.25){ sum-=h[a]; a++; } o[i]=sum/Math.max(1,b-a); } return o; }
-  const altAt=dm=>{ if(!elev) return 0; if(!HS||HS.length!==elev.h.length) HS=smoothH(); const km=dm/1000, d=elev.d; let lo=0,hi=d.length-1; if(km<=d[0]) return HS[0]; if(km>=d[hi]) return HS[hi];
+  const altAt=dm=>{ if(!elev) return 0; if(!HS||HS.length!==elev.h.length) HS=smoothH(); const km=kmE(dm), d=elev.d; let lo=0,hi=d.length-1; if(km<=d[0]) return HS[0]; if(km>=d[hi]) return HS[hi];
     while(hi-lo>1){ const k=(lo+hi)>>1; if(d[k]<km) lo=k; else hi=k; } const t=(km-d[lo])/Math.max(1e-9,d[hi]-d[lo]); return HS[lo]+(HS[hi]-HS[lo])*t; };
   // chase camera (like Strava/Komoot flyovers): sits ~520 m behind the rider and well above the terrain, always looking at the rider on
   // the route; the rider's height comes from the route profile, so the view never drifts while terrain tiles are still loading
@@ -3774,11 +3788,15 @@ $('tbAdd').onclick=()=>setAddMode(!addMode);
     m3.on('load',()=>{
       if(has){
         const gj={type:'Feature',geometry:{type:'LineString',coordinates:CS.map(c=>[c[1],c[0]])}};
-        m3.addSource('rt',{type:'geojson',lineMetrics:true,data:gj,tolerance:.2});
-        m3.addLayer({id:'rtGlow',type:'line',source:'rt',layout:{'line-join':'round','line-cap':'round'},paint:{'line-color':'#000','line-width':['interpolate',['linear'],['zoom'],10,6,15,14],'line-opacity':.25,'line-blur':4}});
-        m3.addLayer({id:'rtCase',type:'line',source:'rt',layout:{'line-join':'round','line-cap':'round'},paint:{'line-color':'#fff','line-width':['interpolate',['linear'],['zoom'],10,5,15,11]}});
-        const gs=($('grOn').checked&&gradStops())||null;
-        m3.addLayer({id:'rt',type:'line',source:'rt',layout:{'line-join':'round','line-cap':'round'},paint:Object.assign({'line-width':['interpolate',['linear'],['zoom'],10,3,15,7]},gs?{'line-gradient':gs}:{'line-color':'#e8590c'})});
+        // the route as short pieces coloured by the grade at that distance; where the route runs over itself (up and back down the same
+        // trail) the pass you are riding is redrawn on top, so a descent never shows the colours of the climb underneath it
+        m3.addSource('rt',{type:'geojson',data:routeFC(),tolerance:.2});
+        const W=(a,b)=>['interpolate',['linear'],['zoom'],10,a,15,b], LJ={'line-join':'round','line-cap':'round'};
+        m3.addLayer({id:'rtGlow',type:'line',source:'rt',layout:LJ,paint:{'line-color':'#000','line-width':W(6,14),'line-opacity':.25,'line-blur':4}});
+        m3.addLayer({id:'rtCase',type:'line',source:'rt',layout:LJ,paint:{'line-color':'#fff','line-width':W(5,11)}});
+        m3.addLayer({id:'rt',type:'line',source:'rt',layout:LJ,paint:{'line-color':['get','c'],'line-width':W(3,7)}});
+        m3.addLayer({id:'rtNowCase',type:'line',source:'rt',layout:LJ,filter:nowFilter(0),paint:{'line-color':'#fff','line-width':W(5,11)}});
+        m3.addLayer({id:'rtNow',type:'line',source:'rt',layout:LJ,filter:nowFilter(0),paint:{'line-color':['get','c'],'line-width':W(3,7)}});
         const re=document.createElement('div'); re.className='v3rider'; rider=new gl.Marker({element:re}).setLngLat([CS[0][1],CS[0][0]]).addTo(m3);
         const b=gj.geometry.coordinates.reduce((a,c)=>[[Math.min(a[0][0],c[0]),Math.min(a[0][1],c[1])],[Math.max(a[1][0],c[0]),Math.max(a[1][1],c[1])]],[[180,90],[-180,-90]]);
         m3.fitBounds(b,{padding:{top:90,bottom:170,left:60,right:60},pitch:58,bearing:-20,duration:1400});
