@@ -297,7 +297,7 @@ body:not(.acoustic) .acOnly{display:none!important}
 /* ===== motion & polish ===== */
 @keyframes fadeIn{from{opacity:0}to{opacity:1}}
 @keyframes dropIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
-.supP,.foodP,.chgP,.gpl,.stp,.arr,.chg{animation:fadeIn .28s cubic-bezier(.2,.8,.2,1) both}
+.supP,.foodP,.chgP,.gpl,.stp,.chg{animation:fadeIn .28s cubic-bezier(.2,.8,.2,1) both}
 .supP,.foodP,.chgP,.gpl{box-shadow:0 1px 2px #0003,0 4px 12px #0002;letter-spacing:.01em}
 #lyrPanel:not([hidden]),#bkMenu:not([hidden]){animation:dropIn .2s cubic-bezier(.2,.8,.2,1) both}
 .tb button,.trh .seg button,.exrow>*,#bkMenu button,.bkc .bkh,#lyrBtn{transition:background-color .18s,color .18s,transform .12s}
@@ -692,7 +692,11 @@ function updLinks(){
 map.on('moveend',updLinks);
 
 // ---------- route drawing ----------
-const routeLine = L.polyline([], {color:'#e8590c',weight:6,opacity:.95,bubblingMouseEvents:false,lineJoin:'round',lineCap:'round',smoothFactor:0.6}).addTo(map);
+// ---- fast drawing: long lines go to canvas (one bitmap instead of hundreds of SVG paths) ----
+map.createPane('routePane').style.zIndex=450;
+const trailR=L.canvas({padding:0.5}).addTo(map);
+const routeR=L.canvas({padding:0.5,tolerance:10,pane:'routePane'}).addTo(map);
+const routeLine = L.polyline([], {renderer:routeR,color:'#e8590c',weight:6,opacity:.95,bubblingMouseEvents:false,lineJoin:'round',lineCap:'round',smoothFactor:1}).addTo(map);
 routeLine.on('click',e=>{ if(Date.now()-lpFired<900) return; if(moveIdx===null && !addMode && closedByThisTap()) return; if(moveIdx!==null){ finishMove(e.latlng); return; } if(addMode){ spotForm(e.latlng); return; } showInfo(e.latlng,true); });
 const markers = L.layerGroup().addTo(map);
 
@@ -825,7 +829,7 @@ function toast(t){ const el=$('toast'); el.textContent=t; el.classList.add('on')
 // ---------- drag the route to add a point (rubber band) ----------
 {
   const mc=map.getContainer(); let rd=null;
-  const band=L.polyline([],{color:'#e8590c',weight:3,dashArray:'6 6',opacity:.9,interactive:false});
+  const band=L.polyline([],{renderer:routeR,color:'#e8590c',weight:3,dashArray:'6 6',opacity:.9,interactive:false});
   const dot=L.marker([0,0],{interactive:false,zIndexOffset:2000,icon:L.divIcon({className:'',html:'<div class="wp mv" style="width:18px;height:18px"></div>',iconSize:[18,18],iconAnchor:[9,9]})});
   mc.addEventListener('pointerdown',e=>{
     if(rd || pts.length<2 || moveIdx!==null || addMode || e.button>0) return;
@@ -1006,6 +1010,8 @@ function applyRouteShift(){
   elevLLs = elev&&elev.ll ? elev.d.map(k=>dispAtKm(k)) : null;
 }
 map.on('zoomend',()=>{ if(routeRaw.length){ applyRouteShift(); drawGrade(); } layoutRouteIcons(); });
+// arrows follow the view; redrawn when the map is idle after a pan
+let arrT=null; map.on('moveend',()=>{ clearTimeout(arrT); arrT=setTimeout(()=>{ if(routeRaw.length) drawArrows(); },120); });
 
 function render(){
   const cs = allCoords();
@@ -1313,7 +1319,7 @@ function drawGrade(){
   $('grLegend').hidden=!on;
   if(!on) return;
   // colours cut from the smooth display line by km; butt ends so neighbouring colours meet cleanly
-  runsByClass().forEach(r=>gradLayer.addLayer(L.polyline(disp.km.length?dispSlice(elev.d[r.a],elev.d[r.b]):elev.ll.slice(r.a,r.b+1),{interactive:false,color:GRADE_CLS[r.c][1],weight:5,opacity:1,lineCap:'butt',lineJoin:'round'})));
+  runsByClass().forEach(r=>gradLayer.addLayer(L.polyline(disp.km.length?dispSlice(elev.d[r.a],elev.d[r.b]):elev.ll.slice(r.a,r.b+1),{renderer:routeR,interactive:false,color:GRADE_CLS[r.c][1],weight:5,opacity:1,lineCap:'butt',lineJoin:'round'})));
 }
 
 // ---------- Strava Slide: pull a rough line onto the brightest heatmap trail ----------
@@ -1422,7 +1428,7 @@ function drawArrows(){
   const LLd=elevLLs||(elev&&elev.ll);
   arrowLayer.clearLayers();
   const cs=routeLine.getLatLngs(); if(cs.length<2) return;
-  const SP=map.getZoom()>=15?45:55, vb={contains:()=>true}; let acc=SP/2; if(map.getZoom()<11) return;
+  const SP=map.getZoom()>=15?45:55, vb=map.getBounds().pad(0.6); let acc=SP/2; if(map.getZoom()<11) return;
   let prev=map.latLngToLayerPoint(cs[0]);
   for(let i=1;i<cs.length;i++){
     const cur=map.latLngToLayerPoint(cs[i]), seg=prev.distanceTo(cur);
@@ -1605,7 +1611,7 @@ function drawSteep(){
   if(!steep.length){ box.innerHTML = elev?'<div class="note">No sections steeper than your limits.</div>':''; return; }
   steep.forEach((x,i)=>{
     const col=x.kind==='push'?'#c92a2a':'#7048e8';
-    steepLayer.addLayer(L.polyline(x.ll,{interactive:false,color:col,weight:11,opacity:.45,lineCap:'butt'}));
+    steepLayer.addLayer(L.polyline(x.ll,{renderer:routeR,interactive:false,color:col,weight:11,opacity:.45,lineCap:'butt'}));
     const mid=x.ll[Math.floor(x.ll.length/2)];
     const sm=L.marker(mid,{zIndexOffset:400,icon:L.divIcon({className:'',html:`<div class="stp ${x.kind}">${x.kind==='push'?'🚶':'⚠️'}</div>`,iconSize:[26,26],iconAnchor:[13,13]})})
       .bindPopup(`<div class="pop"><b>${x.kind==='push'?'🚶 Uwaga wypych!':'⚠️ Uwaga dzida!'}</b><div>${esc(steepText(x))}</div><div class="k">km ${x.from.toFixed(2)}–${x.to.toFixed(2)}</div></div>`);
@@ -2163,7 +2169,7 @@ function drawTrails(){
     const lv=trailLevel(w.t), has=lv!==null;
     // non-interactive so a tap on a trail adds a route point instead of opening a popup
     const nmd=!!(w.t.name||w.t['mtb:name']);
-    trailLayer.addLayer(L.polyline(w.c,{interactive:false,color:has?DIFF_COL[lv]:nmd?'#5c5f66':'#868e96',weight:has?(z>=15?5:4):nmd?3:2.5,opacity:has?.9:.75,dashArray:has?null:nmd?'8 4':'4 5'}));
+    trailLayer.addLayer(L.polyline(w.c,{renderer:trailR,interactive:false,color:has?DIFF_COL[lv]:nmd?'#5c5f66':'#868e96',weight:has?(z>=15?5:4):nmd?3:2.5,opacity:has?.9:.75,dashArray:has?null:nmd?'8 4':'4 5'}));
     const nm=w.t.name||w.t['mtb:name']||w.t.ref;
     if(nm && z>=14 && w.c.length>1 && map.getBounds().intersects(w.b)){
       let px=0; for(let i=1;i<w.c.length;i++) px+=map.latLngToLayerPoint(w.c[i]).distanceTo(map.latLngToLayerPoint(w.c[i-1]));
@@ -2738,6 +2744,9 @@ const panelForest=makeForest($('panelForest'),{fs:11,horizon:.5,speed:.7,fpsMs:1
 // keep the background canvas exactly behind the panel (side column on iPad landscape, bottom sheet on phones)
 function placePanelBg(){ const p=$('panel'), c=$('panelForest'); Object.assign(c.style,{left:p.offsetLeft+'px',top:p.offsetTop+'px',width:p.offsetWidth+'px',height:p.offsetHeight+'px'}); panelForest.resize(); }
 new ResizeObserver(placePanelBg).observe($('panel'));
+{ let rest=null; const pause=()=>{ clearTimeout(rest); panelForest.stop(); }, resume=()=>{ clearTimeout(rest); rest=setTimeout(()=>{ if(!$('app').classList.contains('max') && !document.hidden) panelForest.start(); },700); };
+  map.on('movestart zoomstart',pause); map.on('moveend zoomend',resume);
+  document.addEventListener('visibilitychange',()=>document.hidden?pause():resume()); }
 addEventListener('resize',()=>{ forest.resize(); placePanelBg(); });
 function showSplash(){
   const saved=LS.get('routes',[]), last=LS.get('pts',[]);
