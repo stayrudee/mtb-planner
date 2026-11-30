@@ -150,7 +150,8 @@ details summary{cursor:pointer;font-size:13px;color:var(--mut);margin-top:6px}
   .sum b{font-size:12.5px}.sum small{font-size:9px}
   .bkc .brand{width:62px;height:24px;font-size:8px}
   .bkc .bks{font-size:11px} .bkc .kg{display:none}
-  .tb button,.leaflet-control-zoom.leaflet-bar a{width:38px!important;height:36px!important;line-height:36px!important}
+  .tb button{width:38px!important;height:var(--tbh,36px)!important}
+  .leaflet-control-zoom.leaflet-bar a{width:38px!important;height:36px!important;line-height:36px!important}
   .tb{width:38px}
 }
 .batt{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:8px;margin-top:6px}
@@ -180,7 +181,7 @@ h2 span{font-weight:400}
 .wpr .n.p{background:var(--danger)}
 .legend.grl{margin:4px 0 0}
 .tb{width:42px;display:flex;flex-direction:column;background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--sh);overflow:hidden}
-.tb button{width:42px;height:40px;border:0;border-radius:0;border-bottom:1px solid var(--line);font-size:19px;line-height:1;padding:0;background:var(--card);color:var(--ink);min-height:0}
+.tb button{width:42px;height:var(--tbh,40px);border:0;border-radius:0;border-bottom:1px solid var(--line);font-size:19px;line-height:1;padding:0;background:var(--card);color:var(--ink);min-height:0}
 .tb button:last-child{border-bottom:0}
 .tb button:disabled{opacity:.35}
 .tb button.on,.seg button.on{background:var(--acc);color:var(--acc-fg)}
@@ -283,7 +284,7 @@ body:not(.acoustic) .acOnly{display:none!important}
   #app:has(#panel.min) #split{display:none}
   #app.max #split{left:calc(50% - 55px);right:auto;width:110px;top:auto;bottom:0;height:30px;padding:0;align-items:flex-end}
   #app.max #split::after{content:'▴ Panel';width:110px;height:26px;border-radius:12px 12px 0 0;font-size:14px;font-weight:600}
-  #toggle{display:inline-block;float:right}
+  #toggle{display:none}
   #prof{height:130px} body:not(.acoustic) #prof{height:166px}
   #mapCol{grid-row:1}
 }
@@ -301,6 +302,12 @@ body:not(.acoustic) .acOnly{display:none!important}
 .leaflet-fade-anim .leaflet-popup{transition:opacity .2s}
 .leaflet-popup-content-wrapper{border-radius:12px;box-shadow:0 6px 24px #0003}
 @media(prefers-reduced-motion:reduce){.supP,.foodP,.chgP,.gpl,.stp,.arr,.chg,#lyrPanel,#bkMenu{animation:none!important}#app{transition:none}}
+.mapLogo h1{margin:0;font-size:15px;padding:0 12px 0 8px;height:38px;gap:6px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;box-shadow:var(--sh);text-shadow:none!important;white-space:nowrap}
+.mapLogo h1::before{width:22px;height:22px}
+#panel>.profw:first-of-type{margin-top:0}
+.tb.two{display:grid!important;grid-template-columns:repeat(2,auto);width:auto!important}
+.tb.two button{border-right:1px solid var(--line)}
+.tb.two button:nth-child(2n){border-right:0}
 </style>
 </head>
 <body>
@@ -322,8 +329,7 @@ body:not(.acoustic) .acOnly{display:none!important}
 <canvas id="panelForest" aria-hidden="true"></canvas>
 <div id="split" role="separator" aria-label="Przeciągnij, aby zmienić podział mapa/panel (dwuklik = reset)" title="Przeciągnij: podział mapa/panel · dwuklik: reset"></div>
 <aside id="panel">
-  <button id="toggle">▾</button>
-  <div class="phead"><h1 id="appTitle" title="Strona startowa">Outrider</h1></div>
+  <button id="toggle" hidden>▾</button>
   <div class="card2 profw" id="profW" hidden>
     <div class="hint" id="profHint" hidden><b>Korzystanie z wykresu</b><button id="profHintX" aria-label="Zamknij">✕</button>
       <span>Przytrzymaj palec na wykresie profilu, żeby zobaczyć dane punktu i jego miejsce na mapie. Rozsuń dwa palce (albo kręć kółkiem myszy), żeby powiększyć wykres.</span></div>
@@ -568,6 +574,9 @@ if(!$('stAct').value) $('stAct').value='sport_MountainBikeRide';
 // ---------- map ----------
 const view = LS.get('view',{c:[50.06,19.94],z:12}); // default: Kraków
 const map = L.map('map',{zoomControl:true}).setView(view.c, view.z);
+{ const LogoCtl=L.Control.extend({options:{position:'topleft'},onAdd(){ const d=L.DomUtil.create('div','mapLogo'); d.innerHTML='<h1 id="appTitle" title="Strona startowa">Outrider</h1>'; L.DomEvent.disableClickPropagation(d); return d; }});
+  new LogoCtl().addTo(map);
+  const lg=document.querySelector('.mapLogo'); if(lg){ const c=lg.closest('.leaflet-control')||lg; c.parentNode.insertBefore(c,c.parentNode.firstChild); } }
 const MAPY_ATTR = '<a href="https://api.mapy.com/copyright" target="_blank">&copy; Seznam.cz a.s. a další</a>';
 let baseLayer = null, stLayer = null, tfLayer = null;
 
@@ -2365,6 +2374,9 @@ $('lyrPanel').addEventListener('change',e=>{
 $('lyrSeg').onclick=()=>{ $('lyrPanel').hidden=true; if(!$('stvOn').checked){ $('stvOn').checked=true; $('stvOn').dispatchEvent(new Event('change')); } loadSegments(); };
 map.on('click',()=>{ $('lyrPanel').hidden=true; });
 $('tbUndo').onclick=undo; $('tbRedo').onclick=redo;
+// left column (logo, zoom, toolbar) always fits above the Mapy.com logo: buttons shrink on a short map
+new ResizeObserver(()=>{ const H=map.getContainer().clientHeight, n=document.querySelectorAll('.tb button').length||1, narrow=innerWidth<=760;
+  const free=H-(narrow?48+82:52+90)-40-56; const two=free/n<30, rows=two?Math.ceil(n/2):n; document.querySelector('.tb')?.classList.toggle('two',two); document.documentElement.style.setProperty('--tbh',Math.max(28,Math.min(narrow?36:40,Math.floor(free/rows)))+'px'); }).observe(map.getContainer());
 // ---- selected bike card (bottom right) – own line-art icons ----
 const BRAND={kenevo2:'SPECIALIZED',levosl2:'SPECIALIZED',custom:'E‑BIKE',acoustic:'ACOUSTIC'};
 const brandBadge=k=>`<span class="brand">${BRAND[k]||'E‑BIKE'}</span>`;
