@@ -512,6 +512,7 @@ body:not(.acoustic) .acOnly{display:none!important}
   <label class="chk"><input type="checkbox" id="poiOn" checked> 🛖 Nazwy schronisk i barów przy trasie</label>
   <label class="chk"><input type="checkbox" id="supOn" checked> ⚡ Plakietki wspomagania przy podjazdach</label>
   <label class="chk"><input type="checkbox" id="legOn" checked> ↔ Odległość i czas między punktami</label>
+  <label class="chk"><input type="checkbox" id="penAuto" checked> ✏️ Apple Pencil zawsze rysuje trasę (palec przesuwa mapę)</label>
   <div id="msg"></div>
   <div id="steepList" class="wplist steep"></div>
 
@@ -1789,7 +1790,7 @@ function drawGradLabels(phase=0){   // phase 1: one label per class (placed earl
 
 { const v=LS.get('gpOn',null); if(v!==null) $('gpOn').checked=v; }
 $('gpOn').onchange=()=>{ LS.set('gpOn',$('gpOn').checked); drawGradLabels(); };
-['poiOn','supOn','legOn'].forEach(id=>{ const v=LS.get(id,null); if(v!==null) $(id).checked=v; $(id).onchange=()=>{ LS.set(id,$(id).checked); layoutRouteIcons(); }; });
+['poiOn','supOn','legOn','penAuto'].forEach(id=>{ const v=LS.get(id,null); if(v!==null) $(id).checked=v; $(id).onchange=()=>{ LS.set(id,$(id).checked); layoutRouteIcons(); }; });
 
 // ---------- direction arrows ----------
 const arrowLayer = L.layerGroup().addTo(map);
@@ -3136,19 +3137,25 @@ $('tbAdd').onclick=()=>setAddMode(!addMode);
   const setMode=on=>{ penMode=on; $('tbPen').classList.toggle('on',on); mc.classList.toggle('penMode',on);
     if(on) toast(penSeen?'✏️ Rysuj Pencilem – palcem przesuwasz mapę':'✏️ Rysuj trasę: od końca przedłużasz, od środka zmieniasz odcinek'); };
   $('tbPen').onclick=()=>setMode(!penMode);
-  const mine=e=> penMode && !e.target.closest('.leaflet-control,.leaflet-popup,#mapSearch') && (e.pointerType==='pen' || e.pointerType==='mouse' || (e.pointerType==='touch' && !penSeen));
+  // Apple Pencil draws whenever it touches the map (setting, on by default) – finger keeps panning; the button is for finger / mouse drawing.
+  // Styluses with a barrel / eraser button (Surface, Wacom, S Pen) toggle drawing with it. (Safari does not pass Pencil double-tap / squeeze to web pages.)
+  const auto=()=>$('penAuto').checked;
+  const mine=e=> !e.target.closest('.leaflet-control,.leaflet-popup,#mapSearch,.leaflet-marker-icon') &&
+    ((e.pointerType==='pen' && (penMode||auto())) || (penMode && (e.pointerType==='mouse' || (e.pointerType==='touch' && !penSeen))));
   const ink=()=>{ const r=mc.getBoundingClientRect(), d=devicePixelRatio||1; if(cv.width!==Math.round(r.width*d)){ cv.width=r.width*d; cv.height=r.height*d; }
     g.setTransform(d,0,0,d,0,0); g.clearRect(0,0,r.width,r.height); if(!dr||dr.p.length<2) return;
     g.lineCap=g.lineJoin='round'; g.beginPath(); dr.p.forEach((q,i)=>i?g.lineTo(q.x,q.y):g.moveTo(q.x,q.y));
     g.strokeStyle='rgba(255,255,255,.9)'; g.lineWidth=8; g.stroke(); g.strokeStyle='#e03131'; g.lineWidth=4; g.stroke(); };
-  host.addEventListener('pointerdown',e=>{ if(e.pointerType==='pen') penSeen=true; if(!mine(e) || dr) return;
+  host.addEventListener('pointerdown',e=>{ if(e.pointerType==='pen'){ penSeen=true; if(e.button===2||e.button===5){ e.preventDefault(); e.stopPropagation(); setMode(!penMode); return; } } if(!mine(e) || dr) return;
     e.stopPropagation(); e.preventDefault(); const r=mc.getBoundingClientRect();
     dr={id:e.pointerId,p:[{x:e.clientX-r.left,y:e.clientY-r.top}]}; try{ host.setPointerCapture(e.pointerId); }catch(_){}
     map.closePopup(); if(map.dragging) map.dragging.disable(); ink(); },true);
   host.addEventListener('pointermove',e=>{ if(!dr||e.pointerId!==dr.id) return; e.stopPropagation(); e.preventDefault();
-    const r=mc.getBoundingClientRect(), evs=e.getCoalescedEvents?e.getCoalescedEvents():[e];
+    const r=mc.getBoundingClientRect(), evs=(e.getCoalescedEvents&&e.getCoalescedEvents().length)?e.getCoalescedEvents():[e];
     evs.forEach(c=>{ const q={x:c.clientX-r.left,y:c.clientY-r.top}, l=dr.p[dr.p.length-1]; if(Math.hypot(q.x-l.x,q.y-l.y)>=2) dr.p.push(q); }); ink(); },true);
   const fin=e=>{ if(!dr||e.pointerId!==dr.id) return; e.stopPropagation(); const d=dr; dr=null; if(map.dragging) map.dragging.enable();
+    let len=0; for(let i=1;i<d.p.length;i++) len+=Math.hypot(d.p[i].x-d.p[i-1].x,d.p[i].y-d.p[i-1].y);
+    if(len<12 && e.type==='pointerup'){ ink(); onMapClick({latlng:map.containerPointToLatLng(L.point(d.p[0].x,d.p[0].y))}); return; }   // a Pencil tap stays a tap
     lpFired=Date.now(); setTimeout(()=>{ ink(); },250); if(e.type==='pointerup') penApply(d.p); };
   host.addEventListener('pointerup',fin,true); host.addEventListener('pointercancel',fin,true);
   // stroke (container px) → waypoints; snapping/routing then follows the trails as usual
