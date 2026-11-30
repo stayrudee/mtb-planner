@@ -261,6 +261,7 @@ body:not(.acoustic) .acOnly{display:none!important}
 #foodList{margin:0 0 4px;padding-left:18px;font-size:14px}#foodList li{margin:2px 0}
 .fxrow{display:grid;grid-template-columns:1fr 1fr;gap:0 8px}
 .gpl{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;font:700 11px/1 'DM Sans',system-ui,sans-serif;padding:3px 5px;border-radius:9px;border:1.5px solid #fff;box-shadow:0 1px 3px #0006;pointer-events:none}
+.gpl.sm{font-size:10px;padding:1px 4px}
 .wiz .wbtn{display:flex;gap:10px;align-items:center;padding:9px 10px;margin:6px 0;border:1px solid var(--line);border-radius:var(--r);background:var(--bg);color:var(--ink);text-decoration:none;font-size:14px;line-height:1.3}
 .wiz .wbtn>b:first-child{flex:none;width:22px;height:22px;border-radius:50%;background:var(--acc);color:var(--acc-fg);display:flex;align-items:center;justify-content:center;font-size:13px}
 .legend{font-size:12px;color:var(--mut);display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;margin:2px 0 4px 26px}
@@ -901,14 +902,22 @@ let menuOpenAtDown=false;
 map.getContainer().addEventListener('pointerdown',e=>{ if(e.target.closest('.leaflet-control,.leaflet-popup,.leaflet-marker-icon')) return; const lp=document.getElementById('lyrPanel'); const bm=document.getElementById('bkMenu'), tm=document.getElementById('tbMore'); menuOpenAtDown = popupOpen || (lp && !lp.hidden) || (bm && !bm.hidden) || (tm && !tm.hidden) || selIdx>=0; },true);
 function closeMenus(){ if(selIdx>=0) selectPoint(-1); const lp=document.getElementById('lyrPanel'); if(lp) lp.hidden=true; const bm=document.getElementById('bkMenu'); if(bm) bm.hidden=true; const tm=document.getElementById('tbMore'); if(tm){ tm.hidden=true; document.getElementById('tbMoreBtn').classList.remove('on'); } map.closePopup(); }
 const closedByThisTap = () => { const was=menuOpenAtDown; menuOpenAtDown=false; if(was||popupOpen){ closeMenus(); return true; } return Date.now()-lastPopupClose<350; };
+// taps: 1 = info (or add a point with a mouse), 2 = zoom in, 3 = zoom out – the single tap waits a moment to see if more follow
+let tapN=0, tapTm=null, tapE=null;
 function onMapClick(e){
   if(Date.now()-lpFired<900) return;          // the click that ends a long press
-  if(moveIdx===null && !addMode && closedByThisTap()) return;
   if(moveIdx!==null){ finishMove(e.latlng); return; }
-  if(addMode){ spotForm(e.latlng); return; }
-  if(DESK){ longPress(e.latlng); return; }      // computer with a mouse: a click plans (the first click is the start)
-  showInfo(e.latlng,false);
+  if(addMode){ if(!closedByThisTap()) spotForm(e.latlng); return; }
+  if(!tapN && closedByThisTap()) return;
+  if(!tapN) tapE=e; tapN++; clearTimeout(tapTm);
+  const z=map.getZoom(), at=tapE.latlng;
+  if(tapN===2) map.setZoomAround(at,Math.min(map.getMaxZoom?map.getMaxZoom():19,z+1));        // zoom in right away
+  if(tapN>=3){ map.setZoomAround(at,z-2); tapN=0; return; }   // undo the double-tap zoom-in and go one further out
+  tapTm=setTimeout(()=>{ const n=tapN, ev=tapE; tapN=0; tapE=null; if(n!==1) return;
+    if(DESK){ longPress(ev.latlng); return; }      // computer with a mouse: a click plans (the first click is the start)
+    showInfo(ev.latlng,false); }, 280);
 }
+map.doubleClickZoom&&map.doubleClickZoom.disable();
 const DESK = matchMedia('(hover: hover) and (pointer: fine)').matches;
 map.on('click',onMapClick);
 if(DESK) map.on('contextmenu',e=>{ if(closedByThisTap()) return; showInfo(e.latlng,false); });
@@ -1654,25 +1663,34 @@ async function slideLegs(ks){
 // ---------- gradient % labels along the track ----------
 window.__wyDbg = { elev:()=>elev, steep:()=>steep, pts:()=>pts, occ:()=>occ, setSteepIcons:a=>{steepIcons=a;}, layout:()=>layoutRouteIcons(), climbs:()=>climbs, corr:()=>corr, zoom:()=>map.getZoom(), rc:()=>recompute(), legs:()=>legs, gl:()=>{ try{ drawGradLabels(); }catch(e){ return 'ERR '+e.message; } return [occ.filter(o=>o.lab).length, runsByClass().length, runsByClass().map(r=>r.c).join(',')]; }, disp:()=>({wmax:routeW?Math.max(...routeW):-1, wsum:routeW?routeW.reduce((a,b)=>a+b,0):0, n:disp.ll.length, raw:routeRaw.length}) };   // read-only hook for automated tests
 const gradLabLayer = L.layerGroup().addTo(map);
-function drawGradLabels(){
+function drawGradLabels(phase=0){   // phase 1: one label per class (placed early, high priority) · phase 2: fill-in · 0: both
   const LLd=elevLLs||(elev&&elev.ll);
-  gradLabLayer.clearLayers(); occ=occ.filter(o=>!o.lab);
-  if(!$('gpOn').checked || !elev || !elev.ll || pts.length<2 || map.getZoom()<12) return;
-  const vb={contains:()=>true}, placed=[];
-  const items=runsByClass().map(r=>{
+  if(phase!==2){ gradLabLayer.clearLayers(); occ=occ.filter(o=>!o.lab); }
+  if(!$('gpOn').checked || !elev || !elev.ll || pts.length<2) return;
+  const z=map.getZoom(), far=z<12, placed=[];
+  const all=runsByClass().map(r=>{
     const lenM=(elev.d[r.b]-elev.d[r.a])*1000, g=lenM>0?(elev.h[r.b]-elev.h[r.a])/lenM:0, ll=L.latLng(LLd[Math.floor((r.a+r.b)/2)]);
-    return {r,g,ll,px:map.latLngToLayerPoint(LLd[r.a]).distanceTo(map.latLngToLayerPoint(LLd[r.b]))};
-  }).filter(x=>Math.abs(x.g)>=0.03 && x.px>=45 && vb.contains(x.ll));
-  // steepest first, keep labels ~46 px apart, at most 70 on screen
-  items.sort((a,b)=>Math.abs(b.g)-Math.abs(a.g)||b.px-a.px).forEach(x=>{
-    if(placed.length>=160) return; const km=elev.d[Math.floor((x.r.a+x.r.b)/2)], sd=disp.km.length?sideAtKm(km):0;
-    if(sd){ x.ll=map.layerPointToLatLng(besideKm(km,sd,15)); }
-    const p=map.latLngToLayerPoint(x.ll), bx=BOX(p.x,p.y,textW(Math.round(Math.abs(x.g)*100),7)+24,18); if(placed.some(q=>q.distanceTo(p)<46) || !freeBox(bx)) return; placed.push(p);
-    occ.push({...bx,lab:true});
+    return {r,g,lenM,ll,px:map.latLngToLayerPoint(LLd[r.a]).distanceTo(map.latLngToLayerPoint(LLd[r.b]))};
+  }).filter(x=>Math.abs(x.g)>=0.03);
+  const put=(x,minGap)=>{
+    const km=elev.d[Math.floor((x.r.a+x.r.b)/2)], sd=disp.km.length?sideAtKm(km):0;
+    const ll=sd?map.layerPointToLatLng(besideKm(km,sd,far?11:15)):x.ll;
+    const p=map.latLngToLayerPoint(ll), bx=BOX(p.x,p.y,textW(Math.round(Math.abs(x.g)*100),7)+(far?18:24),far?15:18);
+    if(placed.some(q=>q.distanceTo(p)<minGap) || !freeBox(bx)) return false;
+    placed.push(p); occ.push({...bx,lab:true});
     const bg=GRADE_CLS[x.r.c][1], fg=[4,6,7].includes(x.r.c)?'#1a1f2e':'#fff';
-    gradLabLayer.addLayer(L.marker(x.ll,{interactive:false,keyboard:false,zIndexOffset:150,icon:L.divIcon({className:'',iconSize:[0,0],
-      html:`<span class="gpl" style="background:${bg};color:${fg}">${x.g>0?'↗':'↘'}${Math.round(Math.abs(x.g)*100)}%</span>`})}));
-  });
+    gradLabLayer.addLayer(L.marker(ll,{interactive:false,keyboard:false,zIndexOffset:150,icon:L.divIcon({className:'',iconSize:[0,0],
+      html:`<span class="gpl${far?' sm':''}" style="background:${bg};color:${fg}">${x.g>0?'↗':'↘'}${Math.round(Math.abs(x.g)*100)}%</span>`})}));
+    return true;
+  };
+  // 1) at every zoom: one label per gradient class (its longest, steepest section), so the legend is always on the map
+  const byC=new Map(); all.forEach(x=>{ if(!byC.has(x.r.c)) byC.set(x.r.c,[]); byC.get(x.r.c).push(x); });
+  if(phase!==2) [...byC.entries()].sort((a,b)=>Math.max(...b[1].map(x=>Math.abs(x.g)))-Math.max(...a[1].map(x=>Math.abs(x.g)))).forEach(([c,xs])=>{
+    xs.sort((a,b)=>b.lenM*Math.abs(b.g)-a.lenM*Math.abs(a.g)); for(const x of xs) if(put(x,far?30:46)) break; });
+  // 2) closer in: fill in more, steepest first, ~46 px apart (fewer when zoomed out)
+  if(phase===1) return;
+  const cap=far?0:z<13?40:160;
+  all.filter(x=>x.px>=45).sort((a,b)=>Math.abs(b.g)-Math.abs(a.g)||b.px-a.px).forEach(x=>{ if(placed.length<cap) put(x,46); });
 }
 
 { const v=LS.get('gpOn',null); if(v!==null) $('gpOn').checked=v; }
@@ -1843,8 +1861,9 @@ function layoutRouteIcons(){
     if(best){ m.setLatLng(best.c); m.setOpacity(1); takeAt(best.p,15); } else m.setOpacity(0);
     const el=m.getElement&&m.getElement(); if(el) el.style.pointerEvents=best?'':'none';
   });
+  drawGradLabels(1);
   drawMagnets(); drawFood(); drawSupport();
-  drawGradLabels(); drawArrows(); drawSpots();
+  drawGradLabels(2); drawArrows(); drawSpots();
 }
 
 
