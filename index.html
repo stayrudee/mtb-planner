@@ -352,8 +352,8 @@ body:not(.acoustic) .acOnly{display:none!important}
 #bSpark{display:block;width:100%;height:70px;margin-top:8px;color:var(--ink)}
 .wbat{font-weight:700;color:#2f9e44}.wbat.mid{color:#e67700}.wbat.lo{color:#c92a2a}
 /* card polish: no clipped labels, one style for all export buttons */
-@media(min-width:761px){ .tr{width:330px} }
-.trh .seg button{gap:5px;font-size:13px;font-weight:600}
+@media(min-width:761px){ .tr{width:360px} }
+.trh .seg button{gap:4px;font-size:12.5px;font-weight:600;padding:0 3px}
 .trh .seg button span{overflow:hidden;text-overflow:ellipsis}
 .exrow .gpxb,.exrow .gpxb.mapyb{background:var(--card)!important;color:var(--ink)!important;border:0!important;display:flex;align-items:center;justify-content:center;gap:4px;font-weight:600;text-decoration:none}
 .exrow .gpxb:hover{background:color-mix(in srgb,var(--acc) 18%,var(--card))!important}
@@ -481,6 +481,7 @@ body:not(.acoustic) .acOnly{display:none!important}
     <option value="bike_road">🚴 Gravel – drogi i szlaki rowerowe, spokojne drogi</option>
     <option value="bike_mountain" selected>🚵 MTB – leśne drogi i ścieżki</option>
     <option value="foot_hiking">🤘🚵 Hardcore – jak trasy piesze, po szlakach turystycznych</option>
+    <option value="heat">🧲 Heat – tryb ręczny: każdy odcinek po heatmapie Stravy</option>
   </select>
   <p class="note">Mapy.com has no gravel profile, so <b>Gravel</b> = Mapy's road-bike routing (prefers bike paths and quiet roads). <b>Hardcore</b> = Mapy's hiking profile: it can lead onto trails closed to bikes – check signs on the spot. Any single leg can use a different level: tap the point at its end → “Ten odcinek”.</p>
   <label class="chk"><input type="checkbox" id="snap" checked> Snap to trails (off = straight line for next points)</label>
@@ -1007,6 +1008,7 @@ async function routeChunk(chunk, rt){
 }
 
 async function recompute(){
+  if(!window.__offMig){ window.__offMig=true; if(!LS.get('offRule80',false)){ pts.forEach(p=>{ if(p.offTrail && !p.track){ p.snap=true; delete p.offTrail; delete p.heat; } }); LS.set('offRule80',true); } }
   profZoom=null;
   drawMarkers(); updHistBtns(); renderList(); LS.set('pts',pts);
   const my = ++reqId;
@@ -1019,14 +1021,15 @@ async function recompute(){
   try{
     while(i < pts.length-1){
       if(pts[i+1].track){ out.push(pts[i+1].track); i++; continue; }
+      if(pts[i+1].snap && rtOf(pts[i+1])==='heat'){ if(!pts[i+1].heatFail) pts[i+1].heat=true; out.push([[pts[i].lat,pts[i].lng],[pts[i+1].lat,pts[i+1].lng]]); i++; continue; }   // manual mode: heat router fills it in
       if(!pts[i+1].snap || !key){ out.push([[pts[i].lat,pts[i].lng],[pts[i+1].lat,pts[i+1].lng]]); i++; continue; }
       let j = i+1;
       while(j+1 < pts.length && pts[j+1].snap && !pts[j+1].track && rtOf(pts[j+1])===rtOf(pts[i+1]) && j-i < 16) j++;
       msg('Routing…');
       const coords = await routeChunk(pts.slice(i,j+1), rtOf(pts[i+1]));
       if(my!==reqId) return;
-      // a point 20 m+ from where the router could go = off any trail: that leg becomes a straight line (🧲 can glue it to the heatmap)
-      const off=[]; for(let k=i;k<=j;k++){ const p=pts[k]; let best=Infinity; for(let q=0;q<coords.length;q+=1){ const d=map.distance([p.lat,p.lng],coords[q]); if(d<best) best=d; if(best<20) break; } if(best>=20) off.push(k); }
+      // off-trail only when there is no ordinary way: the router could not get within 80 m of the point (a click a bit beside a path is just snapped to it) that leg becomes a straight line (🧲 can glue it to the heatmap)
+      const off=[]; for(let k=i;k<=j;k++){ const p=pts[k]; let best=Infinity; for(let q=0;q<coords.length;q+=1){ const d=map.distance([p.lat,p.lng],coords[q]); if(d<best) best=d; if(best<80) break; } if(best>=80 && !p.heatFail) off.push(k); }
       if(off.length){ off.forEach(k=>{ if(k>i){ pts[k].snap=false; pts[k].offTrail=true; pts[k].heat=true; } if(pts[k+1] && pts[k+1].snap && !pts[k+1].track){ pts[k+1].snap=false; pts[k+1].offTrail=true; pts[k+1].heat=true; } });
         toast(heatReady()?'Punkt poza szlakiem → prowadzę po heatmapie 🔥':'Punkt poza szlakiem → prosta linia (🔥 heatmapa poprowadzi ją po śladach)'); return recompute(); }
       out.push(coords);
@@ -1157,7 +1160,7 @@ function render(){
 function mapyRouteUrl(){
   const f=p=>`${p.lng.toFixed(6)},${p.lat.toFixed(6)}`, mid=pts.slice(1,-1);
   let w=mid; if(mid.length>15){ w=[]; for(let i=0;i<15;i++) w.push(mid[Math.round(i*(mid.length-1)/14)]); }
-  const q=new URLSearchParams({start:f(pts[0]),end:f(pts[pts.length-1]),routeType:$('rtype').value}); if(w.length) q.set('waypoints',w.map(f).join(';'));
+  const q=new URLSearchParams({start:f(pts[0]),end:f(pts[pts.length-1]),routeType:$('rtype').value==='heat'?'bike_mountain':$('rtype').value}); if(w.length) q.set('waypoints',w.map(f).join(';'));
   return 'https://mapy.com/fnc/v1/route?'+q;
 }
 
@@ -1165,7 +1168,8 @@ function mapyRouteUrl(){
 const LEVEL = { // v = typical moving speed on an eBike (km/h), crr = rolling resistance for the battery model
   bike_road:    {n:'Gravel',   i:'🚴', v:18, va:20, crr:'0.015'},
   bike_mountain:{n:'MTB',      i:'🚵', v:14, va:13, crr:'0.025'},
-  foot_hiking:  {n:'Hardcore', i:'🤘🚵', v:9,  va:8,  crr:'0.035'}};
+  foot_hiking:  {n:'Hardcore', i:'🤘🚵', v:9,  va:8,  crr:'0.035'},
+  heat:         {n:'Heat (manual)', i:'🧲', v:12, va:11, crr:'0.03'}};   // manual mode: every leg follows the Strava heatmap
 
 // ---------- bike type: eBike or acoustic ----------
 const isAc = () => document.body.classList.contains('acoustic');
@@ -1573,7 +1577,8 @@ async function heatRoute(A,B){
 function segDist(p,a,b){ const k=111320, cl=Math.cos(p[0]*Math.PI/180), px=p[1]*k*cl, py=p[0]*k, ax=a[1]*k*cl, ay=a[0]*k, bx=b[1]*k*cl, by=b[0]*k, dx=bx-ax, dy=by-ay, L2=dx*dx+dy*dy;
   const t=L2?Math.max(0,Math.min(1,((px-ax)*dx+(py-ay)*dy)/L2)):0; return Math.hypot(px-ax-t*dx, py-ay-t*dy); }
 let heatBusy=false;
-async function autoHeat(my){
+const rtOfP = p => p.rt || $('rtype').value;
+async function autoHeat(my){ const rtOf=rtOfP;
   if(heatBusy || !heatReady()) return;
   const ks=pts.map((p,i)=>i).filter(i=>i>0 && pts[i].heat && !pts[i].track && !pts[i].heatFail);
   if(!ks.length) return;
@@ -1581,12 +1586,12 @@ async function autoHeat(my){
   try{
     for(const k of ks){ if(my!==reqId) break; msg(`🔥 Prowadzę po heatmapie (${ok+1}/${ks.length})…`);
       try{ const c=await heatRoute([pts[k-1].lat,pts[k-1].lng],[pts[k].lat,pts[k].lng]); if(my!==reqId) break; pts[k].track=c; pts[k].heatTrack=true; ok++; }
-      catch(e){ pts[k].heatFail=e.message; } }
+      catch(e){ pts[k].heatFail=e.message; if(rtOf(pts[k])!=='heat'){ pts[k].snap=true; delete pts[k].heat; delete pts[k].offTrail; } } }
   } finally { heatBusy=false; }
   if(my!==reqId) return;
   const fail=ks.filter(k=>pts[k].heatFail);
-  msg(fail.length?`🔥 Część odcinków została prostą linią: ${pts[fail[0]].heatFail}. 🧲 spróbuje jeszcze raz.`:'');
-  if(ok){ LS.set('pts',pts); recompute(); }
+  msg(fail.length?`🔥 Po heatmapie się nie dało (${pts[fail[0]].heatFail})`+($('rtype').value==='heat'?' – został prosty odcinek, 🧲 spróbuje ponownie.':' – poprowadziłem zwykłą drogą.'):'');
+  if(ok||fail.length){ LS.set('pts',pts); recompute(); }
 }
 async function slideLegs(ks){
   if(!ks.length){ msg('Brak prostych odcinków do dopasowania. Wyłącz 〰 (prosta linia) i narysuj szkic trasy.',true); return; }
@@ -1741,7 +1746,7 @@ const MAG_SVG='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" strok
 function drawMagnets(){
   magLayer.clearLayers();
   if(legs.length!==pts.length-1) return;
-  for(let k=1;k<pts.length;k++){ const p=pts[k]; const heatLeg=p.track&&p.heatTrack; if(p.snap || (p.track&&!heatLeg)) continue;
+  for(let k=1;k<pts.length;k++){ const p=pts[k]; const heatLeg=p.track&&p.heatTrack; if((p.snap&&!heatLeg&&!p.heat) || (p.track&&!heatLeg)) continue;
     const c=legs[k-1]; if(!c||c.length<2) continue; const a=c[0], b=c[c.length-1];
     if(map.distance(a,b)<40) continue;
     const mid=c[Math.floor(c.length/2)], q=map.latLngToLayerPoint(mid); occ.push(BOX(q.x,q.y,34,34));
@@ -2497,6 +2502,8 @@ $('rev').onclick = ()=>{ if(pts.length<2) return; commit();
 $('loop').onclick = ()=>{ if(pts.length>1){ commit(); pts.push({lat:pts[0].lat,lng:pts[0].lng,snap:$('snap').checked}); recompute(); } };
 if(!LEVEL[$('rtype').value]) $('rtype').value='bike_mountain';
 $('rtype').onchange = ()=>{ const L_=LEVEL[$('rtype').value]; if(L_){ $('ebCrr').value=L_.crr; LS.set('ebCrr',L_.crr); }
+  // leaving manual Heat mode: legs it drew go back to normal routing; entering it: retry earlier failures
+  pts.forEach(p=>{ delete p.heatFail; if($('rtype').value!=='heat' && p.heatTrack && !p.offTrail && !p.rt){ delete p.track; delete p.heatTrack; delete p.heat; } });
   LS.set('rtype',$('rtype').value); msg(`Poziom: ${L_?L_.n:''}. Trasa przeliczona.`+($('rtype').value==='foot_hiking'?' Uwaga: profil pieszy może prowadzić szlakami zamkniętymi dla rowerów.':'')); recompute(); };
 $('base').onchange = ()=>{ LS.set('base',$('base').value); setBase(); };
 $('baseFx').onchange = ()=>{ LS.set('baseFx',$('baseFx').value); applyBaseFx(); };
@@ -2781,7 +2788,7 @@ const TB = L.Control.extend({options:{position:'topleft'},onAdd(){
 const TR = L.Control.extend({options:{position:'topright'},onAdd(){
   const d=L.DomUtil.create('div','tr');
   d.innerHTML=`<div class="trh"><div class="seg" id="tbType">
-      <button data-v="bike_road" title="Gravel – drogi i szlaki rowerowe">🚴<span>Gravel</span></button><button data-v="bike_mountain" title="MTB – leśne drogi i ścieżki">🚵<span>MTB</span></button><button data-v="foot_hiking" title="Hardcore – jak trasy piesze">🤘<span>Hard</span></button></div></div>
+      <button data-v="bike_road" title="Gravel – drogi i szlaki rowerowe">🚴<span>Gravel</span></button><button data-v="bike_mountain" title="MTB – leśne drogi i ścieżki">🚵<span>MTB</span></button><button data-v="foot_hiking" title="Hardcore – jak trasy piesze">🤘<span>Hard</span></button><button data-v="heat" title="Heat – tryb ręczny: trasa po heatmapie Stravy">🧲<span>Heat</span></button></div></div>
     <div class="sum" id="tbSum" hidden></div>
     <div class="exrow"><a class="gpxb mapyb" id="tbMapy" target="_blank" rel="noopener" title="Otwórz trasę w planerze Mapy.com">🧭<span> Mapy.com</span></a><button class="gpxb" id="tbGpx" title="Eksport GPX">⤓<span> GPX</span></button><a class="gpxb mapyb" id="tbGmap" target="_blank" rel="noopener" title="Start jako pinezka w Google Maps">📍<span> Start</span></a><button class="gpxb" id="tbShare" title="Udostępnij trasę linkiem">🔗<span> Link</span></button></div>`;
   L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d);
