@@ -366,6 +366,9 @@ body:not(.acoustic) .acOnly{display:none!important}
 #heatCtl b{font-size:11px;min-width:28px;text-align:right;color:var(--ink);flex:none}
 #heatCtl select{flex:none;padding:0 2px!important;width:62px;min-height:28px;height:28px;padding:0 4px;font-size:12px;margin:0}
 @media(max-width:760px){ #heatCtl{flex-wrap:wrap} #heatCtl label{flex-basis:100%} #heatCtl select{flex:1;max-width:none} }
+.magBtn{width:30px;height:30px;border-radius:50%;border:2px solid #fff;background:var(--ink);color:var(--card);display:flex;align-items:center;justify-content:center;padding:0;box-shadow:0 2px 8px #0006;cursor:pointer;animation:fadeIn .25s both}
+.magBtn.off{background:#fc4c02;color:#fff}
+.magBtn:hover{transform:scale(1.12)}
 </style>
 </head>
 <body>
@@ -551,7 +554,7 @@ body:not(.acoustic) .acOnly{display:none!important}
     <option value="custom">🔗 Własne proxy (np. Cloudflare Worker) – działa też na iPadzie</option>
   </select>
   <input type="text" id="stUrl" placeholder="https://your-proxy…/{sport}/{color}/{z}/{x}/{y}.png" hidden>
-  <label>Opacity</label><input type="range" id="stOp" min="0.05" max="1" step="0.05" value="0.3">
+  <label>Opacity</label><input type="range" id="stOp" min="0.05" max="1" step="0.05" value="0.6">
   <div class="card2 wiz" id="extWiz">
     <div class="ch">🧩 Heatmapa z Twoim kontem Strava – Chrome na komputerze</div>
     <a class="wbtn" href="https://chromewebstore.google.com/detail/tampermonkey/dhdgffkkebhmkfjojejmpbldmpobfkfo" target="_blank" rel="noopener"><b>1</b> Zainstaluj <b>Tampermonkey</b> (Chrome Web Store)</a>
@@ -631,7 +634,7 @@ if(!['custom','ext'].includes($('stSrc').value)) $('stSrc').value='ext';   // ol
 if(!$('stAct').value) $('stAct').value='sport_MountainBikeRide';
 ['stOn'].forEach(id => { const v = LS.get(id,null); if(v!==null) $(id).checked = v; });
 ['stOp'].forEach(id => { const v = LS.get(id,null); if(v!==null) $(id).value = v; });
-if(!LS.get('stOp30',false)){ $('stOp').value='0.3'; LS.set('stOp','0.3'); LS.set('stOp30',true); }   // heatmap starts as a light 30 % overlay
+if(!LS.get('heatDef60',false)){ $('stOp').value='0.6'; LS.set('stOp','0.6'); $('stCol').value='purple'; LS.set('stCol','purple'); LS.set('stBlend','hard-light'); LS.set('heatDef60',true); }   // standard: 60 %, purple, strong blend
 
 // ---------- map ----------
 const view = LS.get('view',{c:[50.06,19.94],z:12}); // default: Kraków
@@ -1012,6 +1015,10 @@ async function recompute(){
       msg('Routing…');
       const coords = await routeChunk(pts.slice(i,j+1), rtOf(pts[i+1]));
       if(my!==reqId) return;
+      // a point far from where the router could go = off any trail: that leg becomes a straight line (🧲 can glue it to the heatmap)
+      const off=[]; for(let k=i;k<=j;k++){ const p=pts[k]; let best=Infinity; for(let q=0;q<coords.length;q+=1){ const d=map.distance([p.lat,p.lng],coords[q]); if(d<best) best=d; if(best<45) break; } if(best>=45) off.push(k); }
+      if(off.length){ off.forEach(k=>{ if(k>i){ pts[k].snap=false; pts[k].offTrail=true; } if(pts[k+1] && pts[k+1].snap && !pts[k+1].track){ pts[k+1].snap=false; pts[k+1].offTrail=true; } });
+        toast('Punkt poza szlakiem → prosta linia. 🧲 przyklei ją do heatmapy.'); return recompute(); }
       out.push(coords);
       i = j;
     }
@@ -1505,12 +1512,12 @@ async function slideLegs(ks){
   if(!ks.length){ msg('Brak prostych odcinków do dopasowania. Wyłącz 〰 (prosta linia) i narysuj szkic trasy.',true); return; }
   msg('🧲 Dopasowuję do heatmapy…'); const res=[]; let ok=0, err=null;
   for(const k of ks){ try{ res.push([k, await slideCoords(legCoords(k))]); ok++; }catch(e){ err=e; } }
-  if(ok){ commit(); res.forEach(([k,c])=>{ pts[k].track=c; pts[k].snap=false; }); await recompute(); }
+  if(ok){ commit(); res.forEach(([k,c])=>{ pts[k].track=c; pts[k].snap=false; delete pts[k].offTrail; }); await recompute(); }
   if(err && !ok) msg('🧲 '+err.message,true); else { msg(`🧲 Dopasowano ${ok} odcin${ok===1?'ek':'ki'} do heatmapy.`+(err?' Niektórych nie: '+err.message:'')); toast('🧲 Strava Slide'); }
 }
 
 // ---------- gradient % labels along the track ----------
-window.__wyDbg = { elev:()=>elev, steep:()=>steep, pts:()=>pts, occ:()=>occ, setSteepIcons:a=>{steepIcons=a;}, layout:()=>layoutRouteIcons(), climbs:()=>climbs, corr:()=>corr, zoom:()=>map.getZoom(), rc:()=>recompute(), gl:()=>{ try{ drawGradLabels(); }catch(e){ return 'ERR '+e.message; } return [occ.filter(o=>o.lab).length, runsByClass().length, runsByClass().map(r=>r.c).join(',')]; }, disp:()=>({wmax:routeW?Math.max(...routeW):-1, wsum:routeW?routeW.reduce((a,b)=>a+b,0):0, n:disp.ll.length, raw:routeRaw.length}) };   // read-only hook for automated tests
+window.__wyDbg = { elev:()=>elev, steep:()=>steep, pts:()=>pts, occ:()=>occ, setSteepIcons:a=>{steepIcons=a;}, layout:()=>layoutRouteIcons(), climbs:()=>climbs, corr:()=>corr, zoom:()=>map.getZoom(), rc:()=>recompute(), legs:()=>legs, gl:()=>{ try{ drawGradLabels(); }catch(e){ return 'ERR '+e.message; } return [occ.filter(o=>o.lab).length, runsByClass().length, runsByClass().map(r=>r.c).join(',')]; }, disp:()=>({wmax:routeW?Math.max(...routeW):-1, wsum:routeW?routeW.reduce((a,b)=>a+b,0):0, n:disp.ll.length, raw:routeRaw.length}) };   // read-only hook for automated tests
 const gradLabLayer = L.layerGroup().addTo(map);
 function drawGradLabels(){
   const LLd=elevLLs||(elev&&elev.ll);
@@ -1648,6 +1655,21 @@ function drawFood(){
         .bindPopup(`<div class="pop"><b>${hut?'🛖':'🍴'} ${esc(c.s.name||'')}</b><div class="k">${hut?'Schronisko turystyczne – jedzenie, woda, często gniazdko':'Jedzenie / napoje'} · km ${c.km.toFixed(1)} · ${Math.round(c.dist)} m od trasy</div>${c.s.note?`<div>${esc(c.s.note)}</div>`:''}${isAc()?'':`<button class="chgHere" data-chg="${esc(c.s.id)}">⚡ Ładuj tutaj</button>`}</div>`); fm.__id=c.s.id; foodLayer.addLayer(fm);
     });
 }
+// ---------- 🧲 on straight legs: one tap glues that leg to the heatmap (Strava Slide) ----------
+const magLayer=L.layerGroup().addTo(map);
+const MAG_SVG='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4h4v8a2 2 0 0 0 4 0V4h4v8a6 6 0 0 1-12 0z"/><path d="M6 8h4M14 8h4"/></svg>';
+function drawMagnets(){
+  magLayer.clearLayers();
+  if(legs.length!==pts.length-1) return;
+  for(let k=1;k<pts.length;k++){ const p=pts[k]; if(p.snap||p.track) continue;
+    const c=legs[k-1]; if(!c||c.length<2) continue; const a=c[0], b=c[c.length-1];
+    if(map.distance(a,b)<40) continue;
+    const mid=L.latLng((a[0]+b[0])/2,(a[1]+b[1])/2), q=map.latLngToLayerPoint(mid), bx=BOX(q.x,q.y,30,30);
+    if(!freeBox(bx)) continue; occ.push(bx);
+    const m=L.marker(mid,{zIndexOffset:1550,icon:L.divIcon({className:'',iconSize:[30,30],iconAnchor:[15,15],html:`<button class="magBtn${p.offTrail?' off':''}" title="Przyklej ten odcinek do heatmapy (Strava Slide)">${MAG_SVG}</button>`})});
+    m.on('click',()=>slideLegs([k])); magLayer.addLayer(m);
+  }
+}
 // ---------- choose / drop a charging place ----------
 const noCharge=new Set(LS.get('noCharge',[]));
 function spotById(id){ return spots.get(id) || ((corr.list||[]).find(c=>c.s.id===id)||{}).s; }
@@ -1681,7 +1703,7 @@ function layoutRouteIcons(){
     if(best){ m.setLatLng(best.c); m.setOpacity(1); takeAt(best.p,15); } else m.setOpacity(0);
     const el=m.getElement&&m.getElement(); if(el) el.style.pointerEvents=best?'':'none';
   });
-  drawFood(); drawSupport();
+  drawMagnets(); drawFood(); drawSupport();
   drawGradLabels(); drawArrows(); drawSpots();
 }
 
@@ -2689,14 +2711,14 @@ $('tbType').parentNode.appendChild(makeLayerCtl());   // layers button sits in t
   const SH={sport_MountainBikeRide:'MTB',ride:'Rower',sport_EMountainBikeRide:'eMTB',sport_EBikeRide:'eBike',sport_GravelRide:'Gravel',sport_Ride:'Szosa',all:'Wszystko',run:'Pieszo',winter:'Zima'};
   $('hcAct').innerHTML=[...$('stAct').options].map(o=>`<option value="${o.value}">${SH[o.value]||o.textContent}</option>`).join('');
   $('hcCol').innerHTML=[...$('stCol').options].map(o=>`<option value="${o.value}">${o.textContent}</option>`).join('');
-  const fill=()=>{ hc.hidden=!$('stOn').checked; $('hcOp').value=$('stOp').value; $('hcOpV').textContent=Math.round($('stOp').value*100)+'%'; $('hcAct').value=$('stAct').value; $('hcCol').value=$('stCol').value; $('hcBl').value=LS.get('stBlend','normal'); applyHeatBlend(); };
+  const fill=()=>{ hc.hidden=!$('stOn').checked; $('hcOp').value=$('stOp').value; $('hcOpV').textContent=Math.round($('stOp').value*100)+'%'; $('hcAct').value=$('stAct').value; $('hcCol').value=$('stCol').value; $('hcBl').value=LS.get('stBlend','hard-light'); applyHeatBlend(); };
   window.__heatCtlFill=fill;
   $('hcOp').oninput=()=>{ $('stOp').value=$('hcOp').value; $('stOp').oninput(); $('hcOpV').textContent=Math.round($('hcOp').value*100)+'%'; };
   $('hcAct').onchange=()=>{ $('stAct').value=$('hcAct').value; $('stAct').dispatchEvent(new Event('change')); };
   $('hcCol').onchange=()=>{ $('stCol').value=$('hcCol').value; $('stCol').dispatchEvent(new Event('change')); };
   $('hcBl').onchange=()=>{ LS.set('stBlend',$('hcBl').value); applyHeatBlend(); };
   ['stOn','stOp','stAct','stCol'].forEach(id=>$(id).addEventListener('change',fill)); fill(); }
-function applyHeatBlend(){ const el=stLayer&&stLayer.getContainer&&stLayer.getContainer(); if(el) el.style.mixBlendMode=LS.get('stBlend','normal'); }
+function applyHeatBlend(){ const el=stLayer&&stLayer.getContainer&&stLayer.getContainer(); if(el) el.style.mixBlendMode=LS.get('stBlend','hard-light'); }
 { const hb=document.createElement('button'); hb.id='heatBtn'; hb.title='Heatmapa Stravy'; hb.textContent='🔥'; $('tbType').parentNode.insertBefore(hb,$('tbType').nextSibling);
   const sync=()=>hb.classList.toggle('on',$('stOn').checked); sync();
   hb.onclick=()=>{ $('stOn').checked=!$('stOn').checked; $('stOn').dispatchEvent(new Event('change')); sync(); };
