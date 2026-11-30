@@ -704,7 +704,7 @@ function drawMarkers(){
     const m = L.marker([p.lat,p.lng],{draggable:true,zIndexOffset:p.charge?1500:isS?1700:isF?1650:1600,title:p.name||(isS?'Start':isF?'Meta':'Punkt '+i),icon:L.divIcon({className:'',html:`<div class="wpHit"><div class="${cls}">${ic}</div></div>`,iconSize:[sz,sz],iconAnchor:[sz/2,sz/2]})});
     m.on('dragstart',()=>commit());
     m.on('dragend',e=>{ const ll=e.target.getLatLng(); pts[i].lat=ll.lat; pts[i].lng=ll.lng; delete pts[i].track; if(pts[i].auto) delete pts[i].name; recompute(); nameLater(pts[i]); });
-    m.on('click',()=>selectPoint(i===selIdx?-1:i));
+    m.on('click',()=>selectPoint(i===selIdx?-1:i,{open:false}));
     markers.addLayer(m);
   });
 }
@@ -1679,7 +1679,7 @@ function selectPoint(i,{open=true,pan=false}={}){
   drawMarkers(); renderList();
   if(selIdx<0) return;
   if(pan) map.panTo([pts[selIdx].lat,pts[selIdx].lng]);
-  if($('app').classList.contains('max')) setMax(false);
+  if(open && $('app').classList.contains('max')) setMax(false);
   setTimeout(()=>{ const row=$('wpList').querySelector(`.wpr[data-i="${selIdx}"]`); if(row) row.scrollIntoView({block:'nearest',behavior:'smooth'}); },60);
 }
 function closeOpts(){ optsOpen=-1; renderList(); }
@@ -1687,7 +1687,7 @@ $('wpList').addEventListener('click',e=>{
   const row=e.target.closest('.wpr'), a=e.target.closest('[data-a]')?.dataset.a; if(!row||!a) return;
   const i=+row.dataset.i;
   if(e.target.closest('.wpOpts')) return;
-  if(a==='go'){ map.setView([pts[i].lat,pts[i].lng],Math.max(map.getZoom(),15)); selectPoint(i,{open:optsOpen!==i}); return; }
+  if(a==='go'){ map.setView([pts[i].lat,pts[i].lng],Math.max(map.getZoom(),15)); selectPoint(i,{open:optsOpen===i}); return; }
   if(a==='menu'){ if(optsOpen===i) closeOpts(); else selectPoint(i); return; }
   selIdx=-1; optsOpen=-1;
   commit();
@@ -1697,7 +1697,7 @@ $('wpList').addEventListener('click',e=>{
   if(a==='del' && pts[i]) delete pts[i].track;
   recompute();
 });
-function pointMenu(i){ selectPoint(i); }
+function pointMenu(i){ selectPoint(i,{open:false}); }
 function buildPointMenu(i){
   const p=pts[i]; const pop=null;
   const d=document.createElement('div'); d.className='pop wpOpts';
