@@ -338,6 +338,8 @@ body:not(.acoustic) .acOnly{display:none!important}
     <div class="pshead"><div class="pstats" id="profStats"></div><button id="profFold" title="Zwiń / rozwiń profil">▾</button></div>
     <div class="pbox"><svg id="prof"></svg><div id="profTip" hidden></div><button id="profReset" hidden title="Pokaż całość">⤢ Całość</button></div>
   </div>
+  <h2>Punkty trasy <span id="wpCount"></span></h2>
+  <div id="wpList" class="wplist"></div>
 
   <div class="stats">
     <div><b id="sDist">0</b><span>km</span></div>
@@ -434,8 +436,6 @@ body:not(.acoustic) .acOnly{display:none!important}
     <div><label>⚠️ Uwaga piec (zjazd) above %</label><input type="text" inputmode="numeric" id="stDown" value="35"></div>
   </div>
   <p class="note">Measured over 60 m from the Mapy.com terrain model. On the Kenevo most riders push above ~25%; lower it if you push earlier.</p>
-  <h2>Waypoints <span id="wpCount"></span></h2>
-  <div id="wpList" class="wplist"></div>
   <div class="row">
     <button class="pri" id="gpx">Export GPX</button>
     <button id="imp">Import GPX</button>
