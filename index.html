@@ -381,6 +381,7 @@ body:not(.acoustic) .acOnly{display:none!important}
 #heatCtl label .ic{width:18px;height:18px}
 .bkc .brand{background:var(--ink);color:var(--card)}
 .tr .sum b{font-weight:700}
+.bkc .brand{width:34px!important;height:34px!important;border-radius:50%!important;background:#111!important;color:#fff!important;font:800 17px/1 'DM Sans',system-ui,sans-serif!important;letter-spacing:0!important;box-shadow:0 0 0 1px var(--line)}
 </style>
 </head>
 <body>
@@ -2858,7 +2859,7 @@ $('tbUndo').onclick=undo; $('tbRedo').onclick=redo;
 new ResizeObserver(()=>{ const H=map.getContainer().clientHeight, n=document.querySelectorAll('.tb button').length||1, narrow=innerWidth<=760;
   const free=H-(narrow?48+82:52+90)-40-56; const two=free/n<30, rows=two?Math.ceil(n/2):n; document.querySelector('.tb')?.classList.toggle('two',two); document.documentElement.style.setProperty('--tbh',Math.max(28,Math.min(narrow?36:40,Math.floor(free/rows)))+'px'); }).observe(map.getContainer());
 // ---- selected bike card (bottom right) – own line-art icons ----
-const BRAND={kenevo2:'SPECIALIZED',levosl2:'SPECIALIZED',custom:'E‑BIKE',acoustic:'ACOUSTIC'};
+const BRAND={kenevo2:'S',levosl2:'S',custom:'E',acoustic:'A'};   // a plain initial in the app's font – not the maker's logo artwork
 const brandBadge=k=>`<span class="brand">${BRAND[k]||'E‑BIKE'}</span>`;
 const BIKE_NAMES={kenevo2:'Turbo Kenevo 2',levosl2:'Turbo Levo SL 2',custom:'Mój eBike'};
 function makeBikeCard(){
