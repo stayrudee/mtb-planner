@@ -605,7 +605,8 @@ new LogoControl().addTo(map);
 const BASE_FX={'':'',dim:'',bw:'grayscale(1)',bwdim:'grayscale(1)'};
 function applyBaseFx(){
   const fx=$('baseFx').value, el=baseLayer && baseLayer.getContainer && baseLayer.getContainer(); if(!el) return;
-  el.style.filter = BASE_FX[fx]||''; el.style.opacity = (fx==='dim'||fx==='bwdim') ? '0.5' : '';
+  // opacity through Leaflet (it rewrites the container's style.opacity whenever tiles load, which undid the dimming on every pan)
+  el.style.filter = BASE_FX[fx]||''; baseLayer.setOpacity((fx==='dim'||fx==='bwdim') ? 0.5 : 1);
 }
 function setBase(){
   if(baseLayer) map.removeLayer(baseLayer);
@@ -1377,7 +1378,7 @@ async function slideLegs(ks){
 }
 
 // ---------- gradient % labels along the track ----------
-window.__wyDbg = { elev:()=>elev, steep:()=>steep, pts:()=>pts, occ:()=>occ, setSteepIcons:a=>{steepIcons=a;}, layout:()=>layoutRouteIcons(), climbs:()=>climbs, corr:()=>corr, zoom:()=>map.getZoom(), rc:()=>recompute(), disp:()=>({wmax:routeW?Math.max(...routeW):-1, wsum:routeW?routeW.reduce((a,b)=>a+b,0):0, n:disp.ll.length, raw:routeRaw.length}) };   // read-only hook for automated tests
+window.__wyDbg = { elev:()=>elev, steep:()=>steep, pts:()=>pts, occ:()=>occ, setSteepIcons:a=>{steepIcons=a;}, layout:()=>layoutRouteIcons(), climbs:()=>climbs, corr:()=>corr, zoom:()=>map.getZoom(), rc:()=>recompute(), gl:()=>{ try{ drawGradLabels(); }catch(e){ return 'ERR '+e.message; } return [occ.filter(o=>o.lab).length, runsByClass().length, runsByClass().map(r=>r.c).join(',')]; }, disp:()=>({wmax:routeW?Math.max(...routeW):-1, wsum:routeW?routeW.reduce((a,b)=>a+b,0):0, n:disp.ll.length, raw:routeRaw.length}) };   // read-only hook for automated tests
 const gradLabLayer = L.layerGroup().addTo(map);
 function drawGradLabels(){
   const LLd=elevLLs||(elev&&elev.ll);
