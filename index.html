@@ -3543,13 +3543,13 @@ $('tbAdd').onclick=()=>setAddMode(!addMode);
   });
 }
 // ---------- 3D view (like Strava / Komoot / Mapy.com 3D): MapLibre GL terrain + Mapy.com map, follow-cam flyover with live stats ----------
-{ const ML='https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl'; let libP=null, m3=null, fly=null, exag=LS.get('v3ex',1.3), C=[], CS=[], L0=0, rider=null, pos=0, speed=1, v3base=LS.get('v3base','aerial'), lblOn=LS.get('v3lbl',true);
+{ const ML='https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl'; let libP=null, m3=null, fly=null, exag=1, C=[], CS=[], L0=0, rider=null, pos=0, speed=1, v3base=LS.get('v3base','aerial'), lblOn=LS.get('v3lbl',true);
   const loadLib=()=>libP||(libP=new Promise((res,rej)=>{ const c=document.createElement('link'); c.rel='stylesheet'; c.href=ML+'.css'; document.head.appendChild(c);
     const sc=document.createElement('script'); sc.src=ML+'.js'; sc.onload=()=>res(window.maplibregl); sc.onerror=()=>{ libP=null; rej(new Error('Nie udało się wczytać silnika 3D')); }; document.head.appendChild(sc); }));
   const ov=document.createElement('div'); ov.id='v3d'; ov.hidden=true;
   ov.innerHTML=`<div id="v3dMap"></div>
    <div class="v3top"><div class="v3title"><b>OUTRIDER</b><span id="v3Name"></span></div>
-     <div class="v3bar"><button id="v3Ex" title="Przewyższenie terenu"></button><button id="v3Top" title="Widok z góry / pochylony">2D</button><button id="v3Base" title="Satelita / mapa turystyczna">Satelita</button><button id="v3Lbl" class="on" title="Opisy: szczyty, przełęcze, schroniska, nachylenia, odcinki">▲ Opisy</button><button id="v3X" aria-label="Zamknij widok 3D">✕</button></div></div>
+     <div class="v3bar"><button id="v3Top" title="Widok z góry / pochylony">2D</button><button id="v3Base" title="Satelita / mapa turystyczna">Satelita</button><button id="v3Lbl" class="on" title="Opisy: szczyty, przełęcze, schroniska, nachylenia, odcinki">▲ Opisy</button><button id="v3X" aria-label="Zamknij widok 3D">✕</button></div></div>
    <div class="v3hud" id="v3Hud" hidden>
      <div class="v3stats"><div><b id="v3Km">0,0</b><small>km z <span id="v3Kt"></span></small></div><div><b id="v3Alt">–</b><small>m n.p.m.</small></div><div><b id="v3Gr">–</b><small>nachylenie</small></div><div><b id="v3Up">0</b><small>↗ m</small></div><div><b id="v3T">0:00</b><small>czas</small></div></div>
      <div class="v3ctl"><button id="v3Play" class="v3p" aria-label="Przelot">▶</button><div class="v3prof" id="v3Prof"><svg id="v3Svg" viewBox="0 0 1000 80" preserveAspectRatio="none"></svg><i id="v3Cur"></i></div><button id="v3Sp" title="Prędkość przelotu">1×</button></div>
@@ -3587,7 +3587,7 @@ $('tbAdd').onclick=()=>setAddMode(!addMode);
   function stopFly(){ if(fly){ cancelAnimationFrame(fly); fly=null; } $('v3Play').textContent='▶'; $('v3Play').classList.remove('on'); }
   function startFly(){
     if(!m3||CS.length<2) return; if(pos>=L0-5) pos=0; camB=null; lastT=0; $('v3Play').textContent='❚❚'; $('v3Play').classList.add('on');
-    const v=Math.max(L0/38,120);   // m per second at 1× (≈38 s for the route, at least 120 m/s)
+    const v=Math.min(Math.max(L0/75,60),220);   // m per second at 1× (≈75 s for the route, 60–220 m/s) – the camera keeps up with the terrain
     const step=now=>{ if(!fly) return; const dt=lastT?now-lastT:16; lastT=now; pos=Math.min(L0,pos+v*speed*dt/1000); camAt(pos,dt); if(pos<L0) fly=requestAnimationFrame(step); else stopFly(); };
     fly=requestAnimationFrame(step);
   }
@@ -3663,7 +3663,6 @@ $('tbAdd').onclick=()=>setAddMode(!addMode);
     CS=(routeRaw||[]).slice(); C=[0]; for(let i=1;i<CS.length;i++) C.push(C[i-1]+map.distance(CS[i-1],CS[i])); L0=C[C.length-1]||0; pos=0;
     const has=CS.length>1; $('v3Hud').hidden=!has; $('v3Kt').textContent=(L0/1000).toFixed(1).replace('.',',');
     const cur=curRouteId&&libAll().find(r=>r.id===curRouteId); $('v3Name').textContent=cur?cur.name:(has?`${(L0/1000).toFixed(1).replace('.',',')} km · ↗${$('sUp').textContent} m`:'');
-    $('v3Ex').textContent=`⛰ ${String(exag).replace('.',',')}×`;
     const ms=v3base==='aerial'?'aerial':($('base').value==='winter'?'winter':'outdoor'), size=(devicePixelRatio>1&&ms!=='aerial'&&netQ()==='hi')?'256@2x':'256'; $('v3Base').textContent=v3base==='aerial'?'Mapa':'Satelita';
     const DEM='https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png';
     const style={version:8,
@@ -3701,7 +3700,6 @@ $('tbAdd').onclick=()=>setAddMode(!addMode);
   $('tb3d').onclick=open3d; $('v3X').onclick=close3d;
   $('v3Play').onclick=()=>fly?stopFly():startFly();
   $('v3Sp').onclick=()=>{ speed=speed>=4?.5:speed*2; $('v3Sp').textContent=(speed===.5?'½':speed)+'×'; };
-  $('v3Ex').onclick=()=>{ exag=exag>=2?1:Math.round((exag+.3)*10)/10; if(exag>2) exag=2; LS.set('v3ex',exag); $('v3Ex').textContent=`⛰ ${String(exag).replace('.',',')}×`; if(m3) m3.setTerrain({source:(m3.getTerrain&&m3.getTerrain()?.source)||'dem',exaggeration:exag}); };
   $('v3Top').onclick=()=>{ if(!m3) return; const flat=m3.getPitch()<10; m3.easeTo({pitch:flat?65:0,duration:700}); $('v3Top').textContent=flat?'2D':'3D'; };
   $('v3Lbl').onclick=()=>{ lblOn=$('v3Lbl').classList.toggle('on'); LS.set('v3lbl',lblOn); if(m3) ['info','topo'].forEach(l=>{ try{ m3.setLayoutProperty(l,'visibility',lblOn?'visible':'none'); }catch(_){} }); };
   $('v3Base').onclick=()=>{ v3base=v3base==='aerial'?'map':'aerial'; LS.set('v3base',v3base); const keep=m3&&{c:m3.getCenter(),z:m3.getZoom(),b:m3.getBearing(),p:m3.getPitch()}; open3d().then(()=>{ if(keep&&m3) m3.once('load',()=>m3.jumpTo({center:keep.c,zoom:keep.z,bearing:keep.b,pitch:keep.p})); }); };
