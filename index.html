@@ -696,6 +696,15 @@ const grayUrl=(a,z,x,y)=>`https://content-a.strava.com/identified/globalheat/${a
 const RAMPS={hot:[[0,0,0,0],[110,0,0,170],[230,40,0,230],[255,170,0,255],[255,255,200,255]],blue:[[0,0,0,0],[0,40,140,170],[0,110,230,230],[90,190,255,255],[220,245,255,255]],
   purple:[[0,0,0,0],[70,0,110,170],[150,40,200,230],[210,120,255,255],[250,220,255,255]],gray:[[0,0,0,0],[90,90,90,170],[150,150,150,230],[210,210,210,255],[255,255,255,255]],
   bluered:[[0,0,0,0],[30,60,200,170],[150,60,200,230],[240,60,60,255],[255,220,200,255]]};
+let heatPngMod=null; const heatPng=()=>heatPngMod||(heatPngMod=import('./vendor/strava-slide/png.js'));
+const heatStat={ok:0,err:0,last:''};
+function colorizeDensity(dec,color){
+  const c=document.createElement('canvas'); c.width=dec.width; c.height=dec.height; const g=c.getContext('2d');
+  const im=g.createImageData(dec.width,dec.height), d=im.data, R=RAMPS[color]||RAMPS.hot, D=dec.density;
+  for(let p=0,i=0;p<D.length;p++,i+=4){ const v=D[p]; if(!(v>0)) continue; const f=Math.min(1,v)*(R.length-1), k=Math.min(R.length-2,Math.floor(f)), t=f-k;
+    for(let j=0;j<4;j++) d[i+j]=R[k][j]+(R[k+1][j]-R[k][j])*t; }
+  g.putImageData(im,0,0); heatStat.ok++; return c.toDataURL();
+}
 function colorize(bmp,color){
   const c=document.createElement('canvas'); c.width=bmp.width; c.height=bmp.height; const g=c.getContext('2d',{willReadFrequently:true}); g.drawImage(bmp,0,0);
   const im=g.getImageData(0,0,c.width,c.height), d=im.data, R=RAMPS[color]||RAMPS.hot;
@@ -721,10 +730,12 @@ const HeatLayer = L.GridLayer.extend({
   initialize(o){ L.GridLayer.prototype.initialize.call(this,o); this.on('tileunload',e=>{ if(e.tile&&e.tile.__job) e.tile.__job.cancelled=true; }); },
   createTile(coords,done){
     const img=document.createElement('img'); img.alt=''; const {a,c}=this.options;
+    // decode the PNG ourselves: Strava's grayscale tiles keep the heat in the colour values, which the browser's
+    // own image decoding can drop (premultiplied alpha) – that is why the layer stayed empty
     heatGet(grayUrl(a,coords.z,coords.x,coords.y),img)
-      .then(buf=>createImageBitmap(new Blob([buf],{type:'image/png'})))
-      .then(bmp=>{ img.onload=()=>done(null,img); img.src=colorize(bmp,c); })
-      .catch(e=>done(e,img));
+      .then(async buf=>{ const png=await heatPng(); return png.decodeHeatmapPNG(new Uint8Array(buf.slice(0))); })
+      .then(dec=>{ img.onload=()=>done(null,img); img.src=colorizeDensity(dec,c); })
+      .catch(e=>{ heatStat.err++; heatStat.last=e&&e.message; done(e,img); });
     return img;
   }
 });
@@ -2427,8 +2438,12 @@ $('brTest').onclick=async()=>{
     catch(e){ out.push(`❌ Kafel ${name}: `+(e.status===0 ? (src==='ext'?'zablokowany – rozszerzenie „Strava Heatmap” nie działa w tej przeglądarce (Chrome na komputerze; na iPadzie rozszerzeń nie ma)':'brak połączenia z proxy')
       : (e.status===401||e.status===403) ? 'HTTP '+e.status+(src==='ext'?' – zaloguj się na strava.com w tym Chrome i otwórz raz heatmapę':' – proxy ma nieważne ciasteczka Stravy') : e.message)); }
   }
+  if(src==='ext'){ try{ const b=await heatFetch(grayUrl($('stAct').value,12,2283,1393)); const dec=(await heatPng()).decodeHeatmapPNG(new Uint8Array(b.slice(0)));
+      const dd=await dec; let n=0; for(const v of dd.density) if(v>0) n++; out.push(`✅ Dekodowanie kafla ${dd.width}×${dd.height}: ${n} pikseli z ruchem`); window.__heatPrev=colorizeDensity(dd,$('stCol').value); }
+    catch(e){ out.push('❌ Dekodowanie kafla: '+e.message); } }
+  out.push(`Kafle na mapie: ${heatStat.ok} OK, ${heatStat.err} błędów${heatStat.last?' ('+heatStat.last+')':''}`);
   out.push('Warstwa heatmapy: '+($('stOn').checked?'włączona':'wyłączona – zaznacz „Show heatmap”'));
-  el.innerHTML=out.map(x=>esc(x)).join('<br>');
+  el.innerHTML=out.map(x=>esc(x)).join('<br>')+(window.__heatPrev?`<br><img src="${window.__heatPrev}" style="width:128px;height:128px;background:#ccc;border-radius:6px;margin-top:6px" alt="podgląd kafla">`:'');
 };
 $('toggle').onclick = ()=>{ $('panel').classList.toggle('min'); $('toggle').textContent=$('panel').classList.contains('min')?'▴':'▾'; setTimeout(()=>map.invalidateSize(),50); };
 new ResizeObserver(()=>{ map.invalidateSize(); drawProfile(); }).observe($('map'));
