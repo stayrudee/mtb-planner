@@ -360,9 +360,9 @@ body:not(.acoustic) .acOnly{display:none!important}
 #heatCtl{display:flex;align-items:center;gap:5px;padding:6px 8px;box-sizing:border-box;overflow:hidden;background:color-mix(in srgb,#fc4c02 8%,var(--card))}
 #heatCtl[hidden]{display:none}
 #heatCtl #hcBl{width:72px}
-#heatCtl #hcCol{width:56px}
+#heatCtl #hcCol{width:66px}
 #heatCtl label{display:flex;align-items:center;gap:4px;flex:1;min-width:70px;margin:0;font-size:13px}
-#heatCtl input[type=range]{flex:1;width:0;min-width:40px;accent-color:#fc4c02;margin:0}
+#heatCtl input[type=range]{flex:1;width:0;min-width:40px;accent-color:var(--ink);margin:0}
 #heatCtl b{font-size:11px;min-width:28px;text-align:right;color:var(--ink);flex:none}
 #heatCtl select{flex:none;padding:0 2px!important;width:62px;min-height:28px;height:28px;padding:0 4px;font-size:12px;margin:0}
 @media(max-width:760px){ #heatCtl{flex-wrap:wrap} #heatCtl label{flex-basis:100%} #heatCtl select{flex:1;max-width:none} }
@@ -370,6 +370,17 @@ body:not(.acoustic) .acOnly{display:none!important}
 .magBtn{width:34px;height:34px;border-radius:50%;border:2px solid #fff;background:var(--ink);color:var(--card);display:flex;align-items:center;justify-content:center;padding:0;box-shadow:0 2px 8px #0006;cursor:pointer;animation:fadeIn .25s both}
 .magBtn.off{background:#fc4c02;color:#fff}
 .magBtn:hover{transform:scale(1.12)}
+/* right card = same language as the left toolbar: line icons, ink text, inverted active state, no colour fills */
+.tr .ic{display:block;flex:none}
+.trh .seg button{color:var(--ink);display:flex;align-items:center;justify-content:center;gap:6px}
+.trh .seg button.on,.trh .seg button[aria-pressed=true]{background:var(--ink)!important;color:var(--card)!important}
+#heatBtn,.trh #lyrBtn{display:flex;align-items:center;justify-content:center;color:var(--ink);filter:none!important;opacity:1!important}
+#heatBtn.on{background:var(--ink)!important;color:var(--card)!important}
+.exrow .gpxb{gap:6px;font-size:12.5px}
+#heatCtl{background:var(--card)!important}
+#heatCtl label .ic{width:18px;height:18px}
+.bkc .brand{background:var(--ink);color:var(--card)}
+.tr .sum b{font-weight:700}
 </style>
 </head>
 <body>
@@ -2752,7 +2763,7 @@ const LAYERS_BASE=[['outdoor','🥾 Turystyczna'],['basic','🗺️ Podstawowa']
 const LAYERS_OVR=[['stOn','🔥 Strava heatmapa'],['osmTr','🚵 Single (trudność + nazwy)'],['stvOn','🟧 Segmenty Strava'],['ovOn','📂 Moje ślady GPX'],['wmOn','🪧 Szlaki MTB oznakowane'],['grOn','🌈 Kolory nachylenia'],['gpOn','％ Podpisy nachylenia'],['poiOn','🛖 Nazwy schronisk i barów'],['supOn','⚡ Plakietki wspomagania'],['chOn','⚡ Miejsca ładowania']];
 function makeLayerCtl(){
   const d=L.DomUtil.create('div','lyr');
-  d.innerHTML=`<button id="lyrBtn" title="Warstwy mapy">🗂️<span>Warstwy</span></button><div id="lyrPanel" hidden>
+  d.innerHTML=`<button id="lyrBtn" title="Warstwy mapy">${ICON.layers}<span>Warstwy</span></button><div id="lyrPanel" hidden>
     <div class="lh">Mapa</div>${LAYERS_BASE.map(([v,t])=>`<label><input type="radio" name="lyrBase" value="${v}"> ${t}</label>`).join('')}
     <div class="lh">Wygląd mapy</div><div class="fxrow">${[['','Normalna'],['dim','50%'],['bw','Cz-b'],['bwdim','Cz-b 50%']].map(([v,t])=>`<label><input type="radio" name="lyrFx" value="${v}"> ${t}</label>`).join('')}</div>
     <div class="lh">Nakładki</div>${LAYERS_OVR.map(([id,t])=>`<label><input type="checkbox" data-src="${id}"> ${t}</label>`).join('')}
@@ -2781,12 +2792,22 @@ const ICON={
   max:IC('M4 9V4h5|M20 9V4h-5|M4 15v5h5|M20 15v5h-5'),
   min:IC('M9 4v5H4|M15 4v5h5|M9 20v-5H4|M15 20v-5h5'),
   trash:IC('M4 7h16|M10 11v6|M14 11v6|M6 7l1 13h10l1-13|M9 7V4h6v3'),
+  line:IC('M5 19 19 5','<circle cx="5" cy="19" r="1.8" fill="currentColor" stroke="none"/><circle cx="19" cy="5" r="1.8" fill="currentColor" stroke="none"/>'),
+  road:IC('M8 3 4 21|M16 3l4 18|M12 4v3|M12 10.5v3|M12 17v3'),
+  bike:IC('M6 17.5 9.5 9h5.5l3 8.5|M9.5 9 12 17.5l3-8.5|M8 6h3','<circle cx="6" cy="17.5" r="3.3"/><circle cx="18" cy="17.5" r="3.3"/>'),
+  peak:IC('M2.5 20 9 8.5l3.5 5.5 2.5-3.5 6.5 9.5z|M7.2 11.8 9 13l1.6-1.4'),
+  flame:IC('M12 3c.8 3.6 5 5.2 5 10a5 5 0 0 1-10 0c0-2.6 1.4-3.9 2.2-6 1.4 1.2 2.1 2.4 2.3 3.9C12.9 8.7 12.6 5.6 12 3z'),
+  layers:IC('M12 3 2.5 8 12 13l9.5-5z|M2.5 12.5 12 17.5l9.5-5|M2.5 17 12 22l9.5-5'),
+  compass:IC('M15.6 8.4 13.4 13.4 8.4 15.6 10.6 10.6z','<circle cx="12" cy="12" r="9"/>'),
+  download:IC('M12 4v11|M7.5 10.5 12 15l4.5-4.5|M5 20h14'),
+  pin:IC('M12 21s-6.5-5.6-6.5-11.2a6.5 6.5 0 0 1 13 0C18.5 15.4 12 21 12 21z','<circle cx="12" cy="9.8" r="2.3"/>'),
+  link:IC('M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1.1 1.1|M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1.1-1.1'),
 };
 const TB = L.Control.extend({options:{position:'topleft'},onAdd(){
   const d=L.DomUtil.create('div','tb');
   d.innerHTML=[
     ['tbUndo','undo','Cofnij (Ctrl+Z)'],['tbRedo','redo','Ponów (Ctrl+Shift+Z)'],['tbRev','rev','Odwróć kierunek'],
-    ['tbLoop','loop','Zamknij pętlę – powrót do startu'],['tbSnap','snap','Prowadzenie po szlakach / prosta linia'],['tbSlide','slide','Strava Slide: dopasuj do heatmapy'],['tbAdd','bolt','Dodaj miejsce ładowania'],
+    ['tbLoop','loop','Zamknij pętlę – powrót do startu'],['tbSnap','snap','Prowadzenie po szlakach / prosta linia'],['tbSlide','slide','Tryb ręczny: prowadź trasę po heatmapie Stravy'],['tbAdd','bolt','Dodaj miejsce ładowania'],
     ['tbFit','fit','Pokaż całą trasę'],['tbLoc','loc','Moja lokalizacja'],['tbMax','max','Maksymalizuj mapę (M)'],['tbClr','trash','Wyczyść trasę']
   ].map(([id,ic,t])=>`<button id="${id}" title="${t}" aria-label="${t}">${ICON[ic]}</button>`).join('');
   L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d);
@@ -2794,15 +2815,15 @@ const TB = L.Control.extend({options:{position:'topleft'},onAdd(){
 const TR = L.Control.extend({options:{position:'topright'},onAdd(){
   const d=L.DomUtil.create('div','tr');
   d.innerHTML=`<div class="trh"><div class="seg" id="tbType">
-      <button data-v="bike_road" title="Gravel – drogi i szlaki rowerowe">🚴<span>Gravel</span></button><button data-v="bike_mountain" title="MTB – leśne drogi i ścieżki">🚵<span>MTB</span></button><button data-v="foot_hiking" title="Hardcore – jak trasy piesze">🤘<span>Hard</span></button><button data-v="heat" title="Heat – tryb ręczny: trasa po heatmapie Stravy">🧲<span>Heat</span></button></div></div>
+      <button data-v="bike_road" title="Gravel – drogi i szlaki rowerowe">${ICON.road}<span>Gravel</span></button><button data-v="bike_mountain" title="MTB – leśne drogi i ścieżki">${ICON.bike}<span>MTB</span></button><button data-v="foot_hiking" title="Hard – jak trasy piesze">${ICON.peak}<span>Hard</span></button></div></div>
     <div class="sum" id="tbSum" hidden></div>
-    <div class="exrow"><a class="gpxb mapyb" id="tbMapy" target="_blank" rel="noopener" title="Otwórz trasę w planerze Mapy.com">🧭<span> Mapy.com</span></a><button class="gpxb" id="tbGpx" title="Eksport GPX">⤓<span> GPX</span></button><a class="gpxb mapyb" id="tbGmap" target="_blank" rel="noopener" title="Start jako pinezka w Google Maps">📍<span> Start</span></a><button class="gpxb" id="tbShare" title="Udostępnij trasę linkiem">🔗<span> Link</span></button></div>`;
+    <div class="exrow"><a class="gpxb mapyb" id="tbMapy" target="_blank" rel="noopener" title="Otwórz trasę w planerze Mapy.com">${ICON.compass}<span>Mapy.com</span></a><button class="gpxb" id="tbGpx" title="Eksport GPX">${ICON.download}<span>GPX</span></button><a class="gpxb mapyb" id="tbGmap" target="_blank" rel="noopener" title="Start jako pinezka w Google Maps">${ICON.pin}<span>Start</span></a><button class="gpxb" id="tbShare" title="Udostępnij trasę linkiem">${ICON.link}<span>Link</span></button></div>`;
   L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d);
   return d; }});
 new TB().addTo(map); new TR().addTo(map);
 $('tbType').parentNode.appendChild(makeLayerCtl());   // layers button sits in the card header
 { const hc=document.createElement('div'); hc.id='heatCtl'; hc.hidden=true;
-  hc.innerHTML=`<label title="Przezroczystość heatmapy">🔥<input type="range" id="hcOp" min="0.05" max="1" step="0.05"><b id="hcOpV"></b></label>
+  hc.innerHTML=`<label title="Przezroczystość heatmapy">${ICON.flame}<input type="range" id="hcOp" min="0.05" max="1" step="0.05"><b id="hcOpV"></b></label>
     <select id="hcAct" title="Rodzaj aktywności"></select><select id="hcCol" title="Kolory"></select><select id="hcBl" title="Dopasowanie do mapy">
       <option value="normal">Zwykła</option><option value="multiply">Ciemna</option><option value="screen">Jasna</option><option value="hard-light">Mocna</option></select>`;
   $('tbType').parentNode.after(hc);
@@ -2817,7 +2838,7 @@ $('tbType').parentNode.appendChild(makeLayerCtl());   // layers button sits in t
   $('hcBl').onchange=()=>{ LS.set('stBlend',$('hcBl').value); applyHeatBlend(); };
   ['stOn','stOp','stAct','stCol'].forEach(id=>$(id).addEventListener('change',fill)); fill(); }
 function applyHeatBlend(){ const el=stLayer&&stLayer.getContainer&&stLayer.getContainer(); if(el) el.style.mixBlendMode=LS.get('stBlend','hard-light'); }
-{ const hb=document.createElement('button'); hb.id='heatBtn'; hb.title='Heatmapa Stravy'; hb.textContent='🔥'; $('tbType').parentNode.insertBefore(hb,$('tbType').nextSibling);
+{ const hb=document.createElement('button'); hb.id='heatBtn'; hb.title='Heatmapa Stravy'; hb.innerHTML=ICON.flame; $('tbType').parentNode.insertBefore(hb,$('tbType').nextSibling);
   const sync=()=>hb.classList.toggle('on',$('stOn').checked); sync();
   hb.onclick=()=>{ $('stOn').checked=!$('stOn').checked; $('stOn').dispatchEvent(new Event('change')); sync(); };
   $('stOn').addEventListener('change',sync); }
@@ -2910,7 +2931,10 @@ $('tbGpx').onclick=()=>$('gpx').click();
 $('tbShare').onclick=()=>shareRoute();
 function updGmap(){ const a=$('tbGmap'); if(!a) return; const p=pts[0]; a.hidden=!p; if(p) a.href=`https://www.google.com/maps/search/?api=1&query=${p.lat.toFixed(6)},${p.lng.toFixed(6)}`; }
 $('tbAdd').onclick=()=>setAddMode(!addMode);
-$('tbSlide').onclick=()=>{ commit(); const straight=pts.map((p,i)=>i).filter(i=>i>0 && !pts[i].snap && !pts[i].track); const ks=straight.length?straight:pts.map((p,i)=>i).filter(i=>i>0 && !pts[i].track); ks.forEach(k=>{ pts[k].heat=true; pts[k].snap=false; delete pts[k].heatFail; }); recompute(); };
+$('tbSlide').onclick=()=>{ const cur=$('rtype').value;
+  if(cur==='heat'){ $('rtype').value=LS.get('rtPrev','bike_mountain'); toast('Tryb ręczny wyłączony – zwykłe routowanie'); }
+  else { LS.set('rtPrev',cur); $('rtype').value='heat'; toast(heatReady()?'🧲 Tryb ręczny: trasa po heatmapie Stravy':'🧲 Tryb ręczny – włącz 🔥 heatmapę, żeby prowadzić po śladach'); }
+  $('rtype').dispatchEvent(new Event('change')); LS.set('rtype',$('rtype').value); syncTb(); recompute(); };
 $('tbSnap').onclick=()=>{ $('snap').checked=!$('snap').checked; syncTb(); msg($('snap').checked?'Kolejne punkty: prowadzenie po szlakach.':'Kolejne punkty: prosta linia (poza szlakiem).'); };
 $('snap').addEventListener('change',syncTb);
 $('tbFit').onclick=()=>{ if(routeLine.getLatLngs().length>1) map.fitBounds(routeLine.getBounds(),{padding:[40,40]}); else if(pts.length) map.setView([pts[0].lat,pts[0].lng],15); };
@@ -2929,7 +2953,8 @@ $('tbType').addEventListener('click',e=>{ const b=e.target.closest('[data-v]'); 
 $('rtype').addEventListener('change',syncTb);
 function syncTb(){
   $('tbSnap').classList.toggle('on',!$('snap').checked);
-  $('tbSnap').textContent=$('snap').checked?'〰':'📏';
+  $('tbSnap').innerHTML=$('snap').checked?ICON.snap:ICON.line;
+  $('tbSlide').classList.toggle('on',$('rtype').value==='heat'); $('tbSlide').title=$('rtype').value==='heat'?'Tryb ręczny po heatmapie: WŁĄCZONY (kliknij, żeby wrócić)':'Tryb ręczny: prowadź trasę po heatmapie Stravy';
   $('tbAdd').classList.toggle('on',addMode);
   $('tbUndo').disabled=!hist.length; $('tbRedo').disabled=!fut.length;
   [...$('tbType').children].forEach(b=>b.classList.toggle('on',b.dataset.v===$('rtype').value));
@@ -2941,7 +2966,7 @@ function syncTb(){
     const push=steep.filter(x=>x.kind==='push').length;
     const kc=window.__eff?` · 🔥 ${window.__eff.kcal.toLocaleString('pl-PL')} kcal`:'';
     const cells=[[$('sDist').textContent,'km'],[$('sUp').textContent,'↑ m'],[$('sTime').textContent,'czas']];
-    if(!isAc()&&$('ebOn').checked&&batt) cells.push([Math.max(0,Math.round(batt.left))+'%', batt.stops.length?`🔋 ⚡${batt.stops.length}`:'🔋 meta', batt.empty!==null]);
+    if(!isAc()&&$('ebOn').checked&&batt) cells.push([Math.max(0,Math.round(batt.left))+'%', batt.stops.length?`meta · ⚡${batt.stops.length}`:'meta', batt.empty!==null]);
     if(window.__eff) cells.push([window.__eff.kcal.toLocaleString('pl-PL'),'kcal']);
     sum.style.setProperty('--sc',cells.length);
     sum.innerHTML=cells.map(([v,l,bad])=>`<div class="${bad?'bad':''}"><b>${v}</b><small>${l}</small></div>`).join(''); }
