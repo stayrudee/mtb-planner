@@ -1952,7 +1952,11 @@ function routeSig(){ const cs=allCoords(); if(cs.length<2) return null; const m=
 function classify(t){
   const nm=(t.name||'').toLowerCase();
   if(t.amenity==='charging_station') return (t.bicycle==='yes'||t['socket:schuko'])?'charger':null; // car-only chargers are useless here
-  if(t.tourism==='alpine_hut' || /schronisko|bacówka|chata/.test(nm)) return 'hut';
+  // only tourist huts: never animal shelters, homeless shelters or other social facilities named "schronisko"
+  const notTourist = /^(animal_shelter|social_facility|shelter|refugee_site|veterinary|townhall|community_centre)$/.test(t.amenity||'') || t.social_facility || t['social_facility:for'] || t.animal_shelter
+    || /dla\s+(bezdomn|zwierz|ps[óo]w|kot[óo]w|kobiet|m[ęe]żczyzn|matek|ofiar|dzieci|os[óo]b)|bezdomn|zwierz|ps[óo]w|kot[óo]w|azyl|brata alberta|caritas|mops|noclegownia|interwencji/.test(nm);
+  if(notTourist) return null;
+  if(t.tourism==='alpine_hut' || t.tourism==='wilderness_hut' || (/schronisko|bacówka|chata/.test(nm) && (t.tourism || /pttk|górsk|turyst/.test(nm)))) return 'hut';
   if(/^(restaurant|cafe|pub|bar|fast_food|biergarten)$/.test(t.amenity||'')) return 'food';
   if(/^(hostel|guest_house|hotel|chalet|motel)$/.test(t.tourism||'')) return 'stay';
   return null;
