@@ -310,6 +310,12 @@ body:not(.acoustic) .acOnly{display:none!important}
 .tb.two button:nth-child(2n){border-right:0}
 .pop .chgHere,.leaflet-popup .chgHere{display:block;width:100%;margin-top:8px;min-height:36px;border:0;border-radius:9px;background:#fab005;color:#1a1a1a;font-weight:700;font-size:14px}
 .pop .chgHere.off{background:var(--line);color:var(--ink)}
+.wp.sel{outline:3px solid #fff;outline-offset:2px;box-shadow:0 0 0 7px #e8590c88,0 2px 8px #0008;transform:scale(1.25);transition:transform .2s}
+.wpr.sel{background:color-mix(in srgb,var(--acc) 16%,transparent);border-radius:8px}
+.wpOpts{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:8px 6px 10px;border-bottom:1px solid var(--line);animation:dropIn .2s both}
+.wpOpts>b{display:none}
+.wpOpts>input,.wpOpts>select,.wpOpts>label{grid-column:1/-1;margin:0}
+.wpOpts button{margin:0;min-height:36px;font-size:13px}
 </style>
 </head>
 <body>
@@ -688,12 +694,12 @@ function drawMarkers(){
   markers.clearLayers();
   pts.forEach((p,i)=>{
     const isS=i===0, isF=i===pts.length-1 && i>0, loop=isF && map.distance([p.lat,p.lng],[pts[0].lat,pts[0].lng])<30;
-    const cls = (p.charge?'wp c':isS?'wp s flag':isF?'wp e flag':'wp n'+(i>99?' w2':''))+(i===moveIdx?' mv':'')+(loop?' loop':''), sz=44;
+    const cls = (p.charge?'wp c':isS?'wp s flag':isF?'wp e flag':'wp n'+(i>99?' w2':''))+(i===moveIdx?' mv':'')+(i===selIdx?' sel':'')+(loop?' loop':''), sz=44;
     const ic = p.charge?'⚡':isS?'<svg viewBox="0 0 24 24" width="14" height="14"><path d="M7 4l13 8-13 8z" fill="#fff"/></svg>':isF?'🏁':String(i);
     const m = L.marker([p.lat,p.lng],{draggable:true,zIndexOffset:p.charge?1500:isS?1700:isF?1650:1600,title:p.name||(isS?'Start':isF?'Meta':'Punkt '+i),icon:L.divIcon({className:'',html:`<div class="wpHit"><div class="${cls}">${ic}</div></div>`,iconSize:[sz,sz],iconAnchor:[sz/2,sz/2]})});
     m.on('dragstart',()=>commit());
     m.on('dragend',e=>{ const ll=e.target.getLatLng(); pts[i].lat=ll.lat; pts[i].lng=ll.lng; delete pts[i].track; if(pts[i].auto) delete pts[i].name; recompute(); nameLater(pts[i]); });
-    m.on('click',()=>pointMenu(i));
+    m.on('click',()=>selectPoint(i===selIdx?-1:i));
     markers.addLayer(m);
   });
 }
@@ -1655,16 +1661,30 @@ function renderList(){
     const lab=p.charge?'⚡':i===0?'▶':last?'🏁':i;
     const how = i===0?'start':p.track?'GPX track':p.snap?(p.rt&&LEVEL[p.rt]?`${LEVEL[p.rt].i} ${LEVEL[p.rt].n}`:'routed'):'straight line';
     const km = ptKm[i]!=null?`km ${ptKm[i].toFixed(1)} · `:'';
-    return `<div class="wpr" data-i="${i}"><div class="n ${cls}">${lab}</div>
+    return `<div class="wpr${i===selIdx?' sel':''}" data-i="${i}"><div class="n ${cls}">${lab}</div>
       <div class="t" data-a="go">${esc(p.name||`${p.lat.toFixed(4)}, ${p.lng.toFixed(4)}`)}<small>${km}${how}</small></div>
       <div class="b"><button data-a="up" title="Move up" ${i===0?'disabled':''}>↑</button><button data-a="dn" title="Move down" ${last?'disabled':''}>↓</button><button data-a="menu" title="More">⋯</button><button data-a="del" title="Delete">✕</button></div></div>`;
   }).join('');
+  if(selIdx>=0 && optsOpen===selIdx){ const row=L_.querySelector(`.wpr[data-i="${selIdx}"]`); if(row) row.after(buildPointMenu(selIdx)); }
 }
+// tap a point on the map → it lights up and its row (with the options) opens in the list; no menu over the map
+let selIdx=-1, optsOpen=-1;
+function selectPoint(i,{open=true,pan=false}={}){
+  selIdx = i>=0 && i<pts.length ? i : -1; optsOpen = selIdx>=0 && open ? selIdx : -1;
+  drawMarkers(); renderList();
+  if(selIdx<0) return;
+  if(pan) map.panTo([pts[selIdx].lat,pts[selIdx].lng]);
+  if($('app').classList.contains('max')) setMax(false);
+  setTimeout(()=>{ const row=$('wpList').querySelector(`.wpr[data-i="${selIdx}"]`); if(row) row.scrollIntoView({block:'nearest',behavior:'smooth'}); },60);
+}
+function closeOpts(){ optsOpen=-1; renderList(); }
 $('wpList').addEventListener('click',e=>{
   const row=e.target.closest('.wpr'), a=e.target.closest('[data-a]')?.dataset.a; if(!row||!a) return;
   const i=+row.dataset.i;
-  if(a==='go'){ map.setView([pts[i].lat,pts[i].lng],Math.max(map.getZoom(),15)); pointMenu(i); return; }
-  if(a==='menu'){ pointMenu(i); return; }
+  if(e.target.closest('.wpOpts')) return;
+  if(a==='go'){ map.setView([pts[i].lat,pts[i].lng],Math.max(map.getZoom(),15)); selectPoint(i,{open:optsOpen!==i}); return; }
+  if(a==='menu'){ if(optsOpen===i) closeOpts(); else selectPoint(i); return; }
+  selIdx=-1; optsOpen=-1;
   commit();
   if(a==='del') pts.splice(i,1);
   if(a==='up' && i>0){ [pts[i-1],pts[i]]=[pts[i],pts[i-1]]; delete pts[i].track; delete pts[i-1].track; }
@@ -1672,9 +1692,10 @@ $('wpList').addEventListener('click',e=>{
   if(a==='del' && pts[i]) delete pts[i].track;
   recompute();
 });
-function pointMenu(i){
-  const p=pts[i]; if(!p) return;
-  const d=document.createElement('div'); d.className='pop';
+function pointMenu(i){ selectPoint(i); }
+function buildPointMenu(i){
+  const p=pts[i]; const pop=null;
+  const d=document.createElement('div'); d.className='pop wpOpts';
   d.innerHTML=`<b>${i===0?'▶ Start':i===pts.length-1?'🏁 Meta':'Punkt '+i}</b><input id="pmName" value="${esc(p.name||'')}" placeholder="Name">
     ${i>0?`<select id="pmHow"><option value="snap">Route along trails</option><option value="line">Straight line to here</option>${p.track?'<option value="track">GPX track</option>':''}</select>
     <label style="font-size:12px;margin-top:6px;display:block">Ten odcinek (do tego punktu):</label>
@@ -1686,17 +1707,17 @@ function pointMenu(i){
     <button data-a="dup">Ride back here later (add as last point)</button>
     <button data-a="del">✕ Delete point</button>`;
   const how=d.querySelector('#pmHow'); if(how) how.value=p.track?'track':p.snap?'snap':'line';
-  const pop=L.popup({autoPan:true}).setLatLng([p.lat,p.lng]).setContent(d).openOn(map);
   d.querySelector('#pmName').onchange=e=>{ commit(); p.name=e.target.value.trim(); delete p.auto; render(); };
   if(how) how.onchange=()=>{ commit(); if(how.value!=='track') delete p.track; p.snap=how.value==='snap'; recompute(); };
   const lvl=d.querySelector('#pmLvl'); if(lvl){ lvl.value=p.rt||''; lvl.onchange=()=>{ commit(); if(lvl.value) p.rt=lvl.value; else delete p.rt; p.snap=true; delete p.track; recompute(); }; }
-  d.querySelector('[data-a=chg]').onclick=()=>{ commit(); p.charge=!p.charge; map.closePopup(pop); recompute(); };
-  d.querySelector('[data-a=mv]').onclick=()=>{ map.closePopup(pop); startMove(i); };
-  const sl=d.querySelector('[data-a=slide]'); if(sl) sl.onclick=()=>{ map.closePopup(pop); slideLegs([i]); };
-  const bf=d.querySelector('[data-a=before]'); if(bf) bf.onclick=()=>{ map.closePopup(pop); insertMid(i); };
-  const af=d.querySelector('[data-a=after]'); if(af) af.onclick=()=>{ map.closePopup(pop); insertMid(i+1); };
-  d.querySelector('[data-a=dup]').onclick=()=>{ commit(); pts.push({lat:p.lat,lng:p.lng,snap:$('snap').checked,name:p.name}); map.closePopup(pop); recompute(); };
-  d.querySelector('[data-a=del]').onclick=()=>{ commit(); pts.splice(i,1); if(pts[i]) delete pts[i].track; map.closePopup(pop); recompute(); };
+  d.querySelector('[data-a=chg]').onclick=()=>{ commit(); p.charge=!p.charge; selIdx=-1; optsOpen=-1; recompute(); };
+  d.querySelector('[data-a=mv]').onclick=()=>{ selIdx=-1; optsOpen=-1; startMove(i); };
+  const sl=d.querySelector('[data-a=slide]'); if(sl) sl.onclick=()=>{ selIdx=-1; optsOpen=-1; slideLegs([i]); };
+  const bf=d.querySelector('[data-a=before]'); if(bf) bf.onclick=()=>{ selIdx=-1; optsOpen=-1; insertMid(i); };
+  const af=d.querySelector('[data-a=after]'); if(af) af.onclick=()=>{ selIdx=-1; optsOpen=-1; insertMid(i+1); };
+  d.querySelector('[data-a=dup]').onclick=()=>{ commit(); pts.push({lat:p.lat,lng:p.lng,snap:$('snap').checked,name:p.name}); selIdx=-1; optsOpen=-1; recompute(); };
+  d.querySelector('[data-a=del]').onclick=()=>{ commit(); pts.splice(i,1); if(pts[i]) delete pts[i].track; selIdx=-1; optsOpen=-1; recompute(); };
+  return d;
 }
 function insertPoint(ll){
   if(pts.length<2){ onMapClick({latlng:ll}); return; }
