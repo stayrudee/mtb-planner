@@ -142,7 +142,8 @@ details summary{cursor:pointer;font-size:13px;color:var(--mut);margin-top:6px}
 .sum .bad b{color:var(--danger)}
 .miniW{position:relative;border-top:0!important}
 .miniEl{display:block;width:calc(100% - 20px);height:46px;margin:0 10px 8px;color:var(--ink);cursor:crosshair;touch-action:none}
-#miniTip{position:absolute;bottom:calc(100% + 2px);padding:4px 8px;border-radius:var(--r);background:var(--ink);color:var(--bg);font-size:11.5px;white-space:nowrap;pointer-events:none;box-shadow:var(--sh);z-index:5}
+#miniTip{position:absolute;bottom:calc(100% + 4px);padding:5px 10px;border-radius:999px;background:var(--card);color:var(--ink);border:1px solid var(--line);font:500 11.5px/1.2 'DM Sans',system-ui,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap;pointer-events:none;box-shadow:var(--sh);z-index:5}
+#miniTip b{font-weight:700}
 #miniTip[hidden]{display:none}
 .miniEl[hidden]{display:none}
 .dragBin{position:absolute;z-index:700;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;display:grid;place-items:center;pointer-events:none;
@@ -293,6 +294,13 @@ body:not(.acoustic) .acOnly{display:none!important}
 .effg b{display:block;font-size:17px;letter-spacing:-.02em}.effg span{font-size:11px;color:var(--mut)}
 #foodList{margin:0 0 4px;padding-left:18px;font-size:14px}#foodList li{margin:2px 0}
 .fxrow{display:grid;grid-template-columns:1fr 1fr;gap:0 8px}
+.legLab{position:absolute;transform:translate(-50%,-50%);display:inline-flex;align-items:center;gap:6px;white-space:nowrap;pointer-events:none;
+  font:600 11px/1 'DM Sans',system-ui,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.01em;padding:4px 8px;border-radius:999px;
+  background:var(--card);color:var(--ink);border:1px solid var(--line);box-shadow:var(--sh)}
+.legLab i{width:1px;height:10px;background:currentColor;opacity:.3}
+.legLab s{width:10px;height:10px;flex:none;margin-right:-3px;opacity:.7;background:currentColor;
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='12' cy='13' r='8'/%3E%3Cpath d='M12 9v4l2.5 2M9.5 2.5h5'/%3E%3C/svg%3E") center/contain no-repeat;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='12' cy='13' r='8'/%3E%3Cpath d='M12 9v4l2.5 2M9.5 2.5h5'/%3E%3C/svg%3E") center/contain no-repeat}
 .gpl{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;font:700 11px/1 'DM Sans',system-ui,sans-serif;padding:3px 5px;border-radius:9px;border:1.5px solid #fff;box-shadow:0 1px 3px #0006;pointer-events:none}
 .gpl.sm{font-size:10px;padding:1px 4px}
 .wiz .wbtn{display:flex;gap:10px;align-items:center;padding:9px 10px;margin:6px 0;border:1px solid var(--line);border-radius:var(--r);background:var(--bg);color:var(--ink);text-decoration:none;font-size:14px;line-height:1.3}
@@ -503,6 +511,7 @@ body:not(.acoustic) .acOnly{display:none!important}
   <label class="chk"><input type="checkbox" id="gpOn" checked> Gradient % labels along the route</label>
   <label class="chk"><input type="checkbox" id="poiOn" checked> 🛖 Nazwy schronisk i barów przy trasie</label>
   <label class="chk"><input type="checkbox" id="supOn" checked> ⚡ Plakietki wspomagania przy podjazdach</label>
+  <label class="chk"><input type="checkbox" id="legOn" checked> ↔ Odległość i czas między punktami</label>
   <div id="msg"></div>
   <div id="steepList" class="wplist steep"></div>
 
@@ -1249,6 +1258,7 @@ function render(){
     const LV = LEVEL[$('rtype').value]||{}, V = (isAc()?LV.va:LV.v) || 14;
     // acoustic: climbing speed from your power (VAM = P / (m·g)), eBike: +1 h per 600 m
     const vam = isAc() ? Math.max(200, num('ebPow',150)/((num('ebRider',85)+bikeKg())*9.81)*3600*0.85) : 600;
+    window.__tm={vam, V:rt=>{ const L2=LEVEL[rt]||LV; return (isAc()?L2.va:L2.v)||V; }};
     const hrs = km/V + up/vam + pushKm*(1/2.5-1/V);
     window.__baseHrs=hrs;
     $('sTime').textContent = Math.floor(hrs)+':'+String(Math.round(hrs%1*60)).padStart(2,'0');
@@ -1719,8 +1729,34 @@ async function slideLegs(ks){
 }
 
 // ---------- gradient % labels along the track ----------
-window.__wyDbg = { elev:()=>elev, steep:()=>steep, pts:()=>pts, occ:()=>occ, setSteepIcons:a=>{steepIcons=a;}, layout:()=>layoutRouteIcons(), climbs:()=>climbs, corr:()=>corr, zoom:()=>map.getZoom(), rc:()=>recompute(), legs:()=>legs, gl:()=>{ try{ drawGradLabels(); }catch(e){ return 'ERR '+e.message; } return [occ.filter(o=>o.lab).length, runsByClass().length, runsByClass().map(r=>r.c).join(',')]; }, disp:()=>({wmax:routeW?Math.max(...routeW):-1, wsum:routeW?routeW.reduce((a,b)=>a+b,0):0, n:disp.ll.length, raw:routeRaw.length}) };   // read-only hook for automated tests
+window.__wyDbg = { elev:()=>elev, steep:()=>steep, pts:()=>pts, occ:()=>occ, setSteepIcons:a=>{steepIcons=a;}, layout:()=>layoutRouteIcons(), climbs:()=>climbs, corr:()=>corr, zoom:()=>map.getZoom(), rc:()=>recompute(), legs:()=>legs, legLab:()=>{ try{ layoutRouteIcons(); }catch(e){ return "ERR "+e.message; } return legLabLayer.getLayers().map(m=>((m.options||m.o).icon.options||(m.options||m.o).icon).html.replace(/<[^>]+>/g," ")); }, gl:()=>{ try{ drawGradLabels(); }catch(e){ return 'ERR '+e.message; } return [occ.filter(o=>o.lab).length, runsByClass().length, runsByClass().map(r=>r.c).join(',')]; }, disp:()=>({wmax:routeW?Math.max(...routeW):-1, wsum:routeW?routeW.reduce((a,b)=>a+b,0):0, n:disp.ll.length, raw:routeRaw.length}) };   // read-only hook for automated tests
 const gradLabLayer = L.layerGroup().addTo(map);
+// ---------- leg labels like on hiking maps: distance + estimated time to the next point ----------
+const legLabLayer = L.layerGroup().addTo(map);
+function legHours(a,b,rt){   // same model as the route total, for km a..b with that leg's route type
+  const tm=window.__tm; if(!elev||!tm) return null; const d=elev.d, h=elev.h; let up=0;
+  for(let i=1;i<d.length;i++){ if(d[i]<=a) continue; if(d[i-1]>=b) break; const dh=h[i]-h[i-1]; if(dh>0) up+=dh; }
+  const push=steep.filter(x=>x.kind==='push').reduce((s2,x)=>s2+Math.max(0,Math.min(b,x.to)-Math.max(a,x.from)),0), V=tm.V(rt);
+  return (b-a)/V + up/tm.vam + push*(1/2.5-1/V);
+}
+function drawLegLabels(){
+  legLabLayer.clearLayers(); if(!$('legOn').checked || pts.length<2 || !disp.km.length) return;
+  const glob=$('rtype').value;
+  for(let i=0;i<pts.length-1;i++){
+    const a=ptKm[i], b=ptKm[i+1]; if(a==null||b==null||b-a<0.05) continue;
+    const pa=map.latLngToLayerPoint(dispAtKm(a)), pb=map.latLngToLayerPoint(dispAtKm(b)); if(pa.distanceTo(pb)<70) continue;
+    const hrs=legHours(a,b,pts[i+1].rt&&pts[i+1].rt!=='heat'?pts[i+1].rt:glob), km=b-a;
+    const t=hrs==null?'':`${Math.floor(hrs)}:${String(Math.round(hrs%1*60)).padStart(2,'0')}`.replace(/^(\d+):60$/,(m,h2)=>`${+h2+1}:00`);
+    const kt=`${km<10?km.toFixed(1).replace('.',','):Math.round(km)} km`, txt=kt+(t?`<i></i><s></s>${t}`:''), w=textW(kt+t,6.3)+(t?42:30), hgt=22;
+    let best=null; const sd=sideAtKm((a+b)/2);
+    for(const f of [.5,.4,.6,.3,.7,.22,.78]){ const k=a+(b-a)*f;
+      for(const side of sd?[1]:[1,-1]){ const q=besideKm(k,side,20), bx=BOX(q.x,q.y,w,hgt); if(freeBox(bx)){ best={q,bx}; break; } }
+      if(best) break; }
+    if(!best) continue; occ.push(best.bx);
+    legLabLayer.addLayer(L.marker(map.layerPointToLatLng(best.q),{interactive:false,keyboard:false,zIndexOffset:120,
+      icon:L.divIcon({className:'',iconSize:[0,0],html:`<span class="legLab">${txt}</span>`})}));
+  }
+}
 function drawGradLabels(phase=0){   // phase 1: one label per class (placed early, high priority) · phase 2: fill-in · 0: both
   const LLd=elevLLs||(elev&&elev.ll);
   if(phase!==2){ gradLabLayer.clearLayers(); occ=occ.filter(o=>!o.lab); }
@@ -1753,7 +1789,7 @@ function drawGradLabels(phase=0){   // phase 1: one label per class (placed earl
 
 { const v=LS.get('gpOn',null); if(v!==null) $('gpOn').checked=v; }
 $('gpOn').onchange=()=>{ LS.set('gpOn',$('gpOn').checked); drawGradLabels(); };
-['poiOn','supOn'].forEach(id=>{ const v=LS.get(id,null); if(v!==null) $(id).checked=v; $(id).onchange=()=>{ LS.set(id,$(id).checked); layoutRouteIcons(); }; });
+['poiOn','supOn','legOn'].forEach(id=>{ const v=LS.get(id,null); if(v!==null) $(id).checked=v; $(id).onchange=()=>{ LS.set(id,$(id).checked); layoutRouteIcons(); }; });
 
 // ---------- direction arrows ----------
 const arrowLayer = L.layerGroup().addTo(map);
@@ -1919,6 +1955,7 @@ function layoutRouteIcons(){
     if(best){ m.setLatLng(best.c); m.setOpacity(1); takeAt(best.p,15); } else m.setOpacity(0);
     const el=m.getElement&&m.getElement(); if(el) el.style.pointerEvents=best?'':'none';
   });
+  drawLegLabels();
   drawGradLabels(1);
   drawMagnets(); drawFood(); drawSupport();
   drawGradLabels(2); drawArrows(); drawSpots();
@@ -2883,7 +2920,7 @@ ovDB.all().then(v=>{ ovTracks=v||[]; drawOv(); renderOvList(); });
 
 // ---------- layer switcher ----------
 const LAYERS_BASE=[['outdoor','🥾 Turystyczna'],['basic','🗺️ Podstawowa'],['aerial','🛰️ Satelitarna'],['winter','❄️ Zimowa']];
-const LAYERS_OVR=[['stOn','🔥 Strava heatmapa'],['osmTr','🚵 Single (trudność + nazwy)'],['stvOn','🟧 Segmenty Strava'],['ovOn','📂 Moje ślady GPX'],['wmOn','🪧 Szlaki MTB oznakowane'],['grOn','🌈 Kolory nachylenia'],['gpOn','％ Podpisy nachylenia'],['poiOn','🛖 Nazwy schronisk i barów'],['supOn','⚡ Plakietki wspomagania'],['chOn','⚡ Miejsca ładowania']];
+const LAYERS_OVR=[['stOn','🔥 Strava heatmapa'],['osmTr','🚵 Single (trudność + nazwy)'],['stvOn','🟧 Segmenty Strava'],['ovOn','📂 Moje ślady GPX'],['wmOn','🪧 Szlaki MTB oznakowane'],['grOn','🌈 Kolory nachylenia'],['gpOn','％ Podpisy nachylenia'],['poiOn','🛖 Nazwy schronisk i barów'],['supOn','⚡ Plakietki wspomagania'],['legOn','↔ Odległość i czas między punktami'],['chOn','⚡ Miejsca ładowania']];
 function makeLayerCtl(){
   const d=L.DomUtil.create('div','lyr');
   d.innerHTML=`<button id="lyrBtn" title="Warstwy mapy">${ICON.layers}<span>Warstwy</span></button><div id="lyrPanel" hidden>
