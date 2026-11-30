@@ -179,6 +179,18 @@ details summary{cursor:pointer;font-size:13px;color:var(--mut);margin-top:6px}
 .v3rider{width:20px;height:20px;border-radius:50%;background:#7c9082;border:3px solid #fff;box-shadow:0 0 0 0 #7c9082aa,0 3px 10px #0008;animation:v3pulse 1.6s infinite}
 @keyframes v3pulse{0%{box-shadow:0 0 0 0 #9aab9eaa,0 3px 10px #0008}100%{box-shadow:0 0 0 18px #9aab9e00,0 3px 10px #0008}}
 .v3lbl{display:flex;flex-direction:column;align-items:center;pointer-events:none}
+#v3d,#v3dMap{background:#d9e0d6}
+.v3g span{display:block;font:700 12px/1 'DM Sans',system-ui,sans-serif;padding:4px 7px;border-radius:9px;border:1.5px solid #fff;box-shadow:0 2px 6px #0006;white-space:nowrap}
+.v3leg .legLab{position:static;transform:none}
+.v3st span{display:block;padding:4px 9px;border-radius:999px;font:700 12px/1.1 'DM Sans',system-ui,sans-serif;white-space:nowrap;box-shadow:0 2px 8px #0006;background:#c92a2a;color:#fff;border:1.5px solid #fff}
+.v3st.push span{background:#e8590c}
+.v3chg span{display:block;padding:5px 10px;border-radius:999px;font:700 12px/1.1 'DM Sans',system-ui,sans-serif;white-space:nowrap;background:#fab005;color:#000;border:1.5px solid #fff;box-shadow:0 2px 8px #0006}
+.v3place span{font:700 13px/1 'DM Sans',system-ui,sans-serif;color:#1a1f2e;text-shadow:0 0 3px #fff,0 0 6px #fff,0 0 2px #fff;white-space:nowrap;letter-spacing:.02em}
+.v3place.town span{font-size:15px;text-transform:uppercase;letter-spacing:.08em}
+.v3place.hamlet span{font-size:11.5px;font-weight:600}
+.v3lbl.pass span{background:#ffffffe6;color:#1a1f2e}.v3lbl.pass em{color:#5c6b60}.v3lbl.pass i{border-top-color:#ffffffe6}
+.v3lbl.view span{background:#1c7ed6}.v3lbl.view i{border-top-color:#1c7ed6}
+.v3leg,.v3g,.v3st,.v3chg,.v3lbl,.v3place{pointer-events:none}
 .v3lbl span{padding:3px 8px;border-radius:8px;background:#0a0a0acc;color:#fff;font:700 11.5px/1.2 'DM Sans',system-ui,sans-serif;white-space:nowrap;box-shadow:0 2px 8px #0006}
 .v3lbl em{font-style:normal;color:#ced4bf;font-weight:600}
 .v3lbl i{order:2;width:0;height:0;border:6px solid transparent;border-top:7px solid #0a0a0acc;border-bottom:0}
@@ -3516,13 +3528,13 @@ $('tbAdd').onclick=()=>setAddMode(!addMode);
   });
 }
 // ---------- 3D view (like Strava / Komoot / Mapy.com 3D): MapLibre GL terrain + Mapy.com map, follow-cam flyover with live stats ----------
-{ const ML='https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl'; let libP=null, m3=null, fly=null, exag=LS.get('v3ex',1.3), C=[], CS=[], L0=0, rider=null, pos=0, speed=1;
+{ const ML='https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl'; let libP=null, m3=null, fly=null, exag=LS.get('v3ex',1.3), C=[], CS=[], L0=0, rider=null, pos=0, speed=1, v3base=LS.get('v3base','aerial'), MK=[], lblOn=true;
   const loadLib=()=>libP||(libP=new Promise((res,rej)=>{ const c=document.createElement('link'); c.rel='stylesheet'; c.href=ML+'.css'; document.head.appendChild(c);
     const sc=document.createElement('script'); sc.src=ML+'.js'; sc.onload=()=>res(window.maplibregl); sc.onerror=()=>{ libP=null; rej(new Error('Nie udało się wczytać silnika 3D')); }; document.head.appendChild(sc); }));
   const ov=document.createElement('div'); ov.id='v3d'; ov.hidden=true;
   ov.innerHTML=`<div id="v3dMap"></div>
    <div class="v3top"><div class="v3title"><b>OUTRIDER</b><span id="v3Name"></span></div>
-     <div class="v3bar"><button id="v3Ex" title="Przewyższenie terenu"></button><button id="v3Top" title="Widok z góry / pochylony">2D</button><button id="v3Lbl" class="on" title="Szczyty i schroniska">▲</button><button id="v3X" aria-label="Zamknij widok 3D">✕</button></div></div>
+     <div class="v3bar"><button id="v3Ex" title="Przewyższenie terenu"></button><button id="v3Top" title="Widok z góry / pochylony">2D</button><button id="v3Base" title="Satelita / mapa turystyczna">Satelita</button><button id="v3Lbl" class="on" title="Opisy: szczyty, przełęcze, schroniska, nachylenia, odcinki">▲ Opisy</button><button id="v3X" aria-label="Zamknij widok 3D">✕</button></div></div>
    <div class="v3hud" id="v3Hud" hidden>
      <div class="v3stats"><div><b id="v3Km">0,0</b><small>km z <span id="v3Kt"></span></small></div><div><b id="v3Alt">–</b><small>m n.p.m.</small></div><div><b id="v3Gr">–</b><small>nachylenie</small></div><div><b id="v3Up">0</b><small>↗ m</small></div><div><b id="v3T">0:00</b><small>czas</small></div></div>
      <div class="v3ctl"><button id="v3Play" class="v3p" aria-label="Przelot">▶</button><div class="v3prof" id="v3Prof"><svg id="v3Svg" viewBox="0 0 1000 80" preserveAspectRatio="none"></svg><i id="v3Cur"></i></div><button id="v3Sp" title="Prędkość przelotu">1×</button></div>
@@ -3540,13 +3552,13 @@ $('tbAdd').onclick=()=>setAddMode(!addMode);
     const sv=$('v3Svg'); if(!elev||elev.h.length<2){ sv.innerHTML=''; return; } const d=elev.d,h=elev.h,D=d[d.length-1]||1; let mn=1e9,mx=-1e9; h.forEach(v=>{ if(v<mn) mn=v; if(v>mx) mx=v; });
     const rg=Math.max(50,mx-mn), X=k=>k/D*1000, Y=v=>76-(v-mn)/rg*66, g=gradeArray(), st=Math.max(1,Math.floor(d.length/400)); let o='', line='';
     for(let i=0;i<d.length;i+=st){ line+=(line?'L':'M')+X(d[i]).toFixed(1)+','+Y(h[i]).toFixed(1); }
-    for(let i=st;i<d.length;i+=st){ const a=i-st; o+=`<path d="M${X(d[a]).toFixed(1)},80L${X(d[a]).toFixed(1)},${Y(h[a]).toFixed(1)}L${X(d[i]).toFixed(1)},${Y(h[i]).toFixed(1)}L${X(d[i]).toFixed(1)},80Z" fill="${GRADE_CLS[gradeCls(g[i])][1]}" opacity=".55"/>`; }
+    secByLen(Math.max(0.15,D/120)).forEach(x=>{ let pth=`M${X(d[x.a]).toFixed(1)},80`; for(let i=x.a;i<=x.b;i+=Math.max(1,Math.floor((x.b-x.a)/30))) pth+=`L${X(d[i]).toFixed(1)},${Y(h[i]).toFixed(1)}`; pth+=`L${X(d[x.b]).toFixed(1)},${Y(h[x.b]).toFixed(1)}L${X(d[x.b]).toFixed(1)},80Z`; o+=`<path d="${pth}" fill="${GRADE_CLS[x.c][1]}" opacity=".85"/>`; });
     sv.innerHTML=o+`<path d="${line}" fill="none" stroke="#fff" stroke-width="2" vector-effect="non-scaling-stroke"/><rect id="v3Done" x="0" y="0" height="80" width="0" fill="#000" opacity=".0"/>`;
   }
   function hud(d){   // live numbers at distance d (m)
     const km=d/1000, i=eAt(km); $('v3Km').textContent=km.toFixed(1).replace('.',',');
     $('v3Cur').style.left=(L0?d/L0*100:0)+'%';
-    if(i!=null){ const g=gradeArray()[i]||0; $('v3Alt').textContent=Math.round(elev.h[i]); $('v3Gr').textContent=(g>=0?'↗':'↘')+Math.abs(Math.round(g*100))+'%'; $('v3Gr').style.color=GRADE_CLS[gradeCls(g)][1];
+    if(i!=null){ const g=gradeArray()[i]||0; $('v3Alt').textContent=Math.round(elev.h[i]); $('v3Gr').textContent=(g>=0?'↗':'↘')+'\uFE0E'+Math.abs(Math.round(g*100))+'%'; $('v3Gr').style.color=GRADE_CLS[gradeCls(g)][1];
       let up=0; for(let k=1;k<=i;k++){ const dh=elev.h[k]-elev.h[k-1]; if(dh>0) up+=dh; } $('v3Up').textContent=Math.round(up);
       const D=elev.d[elev.d.length-1]||1; $('v3T').textContent=hm((window.__baseHrs||0)*Math.min(1,km/D)); }
     if(rider){ const P=at(d); rider.setLngLat([P[1],P[0]]); }
@@ -3555,22 +3567,68 @@ $('tbAdd').onclick=()=>setAddMode(!addMode);
   function camAt(d,dt){   // follow-cam: centre on the rider, heading = chord over the next ~800 m, eased so turns feel smooth
     const P=at(d), A=at(d-250), B=at(d+800), H=brg(A,B);
     if(camB==null) camB=H; const k=1-Math.exp(-(dt||16)/900); camB+=(((H-camB+540)%360)-180)*k;
-    m3.jumpTo({center:[P[1],P[0]],bearing:camB,pitch:70,zoom:14.6}); hud(d);
+    m3.jumpTo({center:[P[1],P[0]],bearing:camB,pitch:60,zoom:14.1}); hud(d);
   }
   function stopFly(){ if(fly){ cancelAnimationFrame(fly); fly=null; } $('v3Play').textContent='▶'; $('v3Play').classList.remove('on'); }
   function startFly(){
     if(!m3||CS.length<2) return; if(pos>=L0-5) pos=0; camB=null; lastT=0; $('v3Play').textContent='❚❚'; $('v3Play').classList.add('on');
     const v=Math.max(L0/38,120);   // m per second at 1× (≈38 s for the route, at least 120 m/s)
-    const step=now=>{ if(!fly) return; const dt=lastT?now-lastT:16; lastT=now; pos=Math.min(L0,pos+v*speed*dt/1000); camAt(pos,dt); if(pos<L0) fly=requestAnimationFrame(step); else stopFly(); };
+    const step=now=>{ if(!fly) return; const dt=lastT?now-lastT:16; lastT=now; pos=Math.min(L0,pos+v*speed*dt/1000); camAt(pos,dt); dcSoon(); if(pos<L0) fly=requestAnimationFrame(step); else stopFly(); };
     fly=requestAnimationFrame(step);
   }
-  async function labels(gl){   // named peaks + mountain huts around the route (OpenStreetMap)
-    if(CS.length<2) return; const la=CS.map(c=>c[0]), lo=CS.map(c=>c[1]), pad=.03, bb=`${Math.min(...la)-pad},${Math.min(...lo)-pad},${Math.max(...la)+pad},${Math.max(...lo)+pad}`;
-    const els=await overpass(`[out:json][timeout:25];(node["natural"="peak"]["name"](${bb});nwr["tourism"="alpine_hut"]["name"](${bb}););out center tags 120;`).catch(()=>[]);
-    if(!m3) return; const pk=(els||[]).map(e=>({n:e.tags.name,ele:parseFloat(e.tags.ele)||0,hut:e.tags.tourism==='alpine_hut',lat:e.lat??e.center?.lat,lon:e.lon??e.center?.lon})).filter(x=>x.lat!=null);
-    pk.sort((a,b)=>(b.hut?1500:b.ele)-(a.hut?1500:a.ele)); m3.__lbl=[];
-    pk.slice(0,40).forEach(x=>{ const el=document.createElement('div'); el.className='v3lbl'+(x.hut?' hut':''); el.innerHTML=`<i></i><span>${esc(x.n)}${x.ele&&!x.hut?` <em>${Math.round(x.ele)}</em>`:''}</span>`;
-      m3.__lbl.push(new gl.Marker({element:el,anchor:'bottom'}).setLngLat([x.lon,x.lat]).addTo(m3)); });
+  // ---- on-map info like the 2D map (upright HTML labels; decluttered by priority) + OSM topography ----
+  const U='︎', AR=(g,left)=>(g>0?(left?'↖':'↗'):(left?'↙':'↘'))+U;
+  function addMk(gl,lng,lat,html,cls,pri,anchor='center',topo=false){ const el=document.createElement('div'); el.className=cls; el.innerHTML=html;
+    const mk=new gl.Marker({element:el,anchor,opacityWhenCovered:'0.25'}).setLngLat([lng,lat]).addTo(m3); MK.push({mk,el,pri,ll:[lng,lat],anchor,topo}); return mk; }
+  let dcT=0;
+  function declutter(){
+    if(!m3) return; const W=m3.getContainer().clientWidth, H=m3.getContainer().clientHeight, placed=[];
+    MK.slice().sort((a,b)=>b.pri-a.pri).forEach(m=>{
+      if(!lblOn && m.pri<95){ m.el.style.visibility='hidden'; return; }
+      const p=m3.project(m.ll); if(!m.w){ m.w=m.el.offsetWidth||40; m.h=m.el.offsetHeight||20; }
+      const x1=p.x-m.w/2-3, x2=p.x+m.w/2+3, y1=m.anchor==='bottom'?p.y-m.h-3:p.y-m.h/2-3, y2=m.anchor==='bottom'?p.y+3:p.y+m.h/2+3;
+      const ok=x2>0&&x1<W&&y2>0&&y1<H&&!placed.some(b=>x1<b[2]&&x2>b[0]&&y1<b[3]&&y2>b[1]);
+      m.el.style.visibility=ok?'':'hidden'; if(ok) placed.push([x1,y1,x2,y2]); });
+  }
+  const dcSoon=()=>{ if(dcT) return; dcT=requestAnimationFrame(()=>{ dcT=0; declutter(); }); };
+  function secByLen(minKm){   // grade sections merged to at least minKm, averaged
+    const d=elev.d,h=elev.h, G=r=>{ const m=(d[r.b]-d[r.a])*1000; return m>0?(h[r.b]-h[r.a])/m:0; };
+    let R=runsByClass().map(r=>({a:r.a,b:r.b})); R.forEach(r=>r.g=G(r));
+    for(let guard=0;R.length>1&&guard<5000;guard++){ let k=-1,mn=minKm; R.forEach((r,i)=>{ const L=d[r.b]-d[r.a]; if(L<mn){ mn=L; k=i; } }); if(k<0) break;
+      const l=k>0?Math.abs(R[k-1].g-R[k].g):Infinity, rr=k<R.length-1?Math.abs(R[k+1].g-R[k].g):Infinity, j=l<=rr?k-1:k+1, lo=Math.min(k,j), x={a:R[lo].a,b:R[lo+1].b}; x.g=G(x); R.splice(lo,2,x); }
+    for(let i=R.length-2;i>=0;i--) if(gradeCls(R[i].g)===gradeCls(R[i+1].g)){ const x={a:R[i].a,b:R[i+1].b}; x.g=G(x); R.splice(i,2,x); }
+    return R.map(r=>({...r,c:gradeCls(r.g)}));
+  }
+  const llAtKm=km=>{ const i=eAt(km); return i==null?null:elev.ll[i]; };
+  function routeInfo(gl){
+    if(!elev||!elev.ll) return;
+    // grade % per section
+    secByLen(0.45).filter(x=>Math.abs(x.g)>=0.03).forEach(x=>{ const mi=Math.floor((x.a+x.b)/2), ll=elev.ll[mi], A=elev.ll[x.a], B=elev.ll[x.b];
+      const left=B[1]<A[1], bg=GRADE_CLS[x.c][1], fg=[4,6,7].includes(x.c)?'#1a1f2e':'#fff', pct=Math.round(Math.abs(x.g)*100);
+      addMk(gl,ll[1],ll[0],`<span style="background:${bg};color:${fg}">${AR(x.g,left)}${pct}%</span>`,'v3g',40+pct); });
+    // distance + time to the next point
+    const glob=$('rtype').value;
+    for(let i=0;i<pts.length-1;i++){ const a=ptKm[i], b=ptKm[i+1]; if(a==null||b==null||b-a<0.2) continue; const ll=llAtKm((a+b)/2); if(!ll) continue;
+      const hrs=legHours(a,b,pts[i+1].rt&&pts[i+1].rt!=='heat'?pts[i+1].rt:glob), km=b-a;
+      addMk(gl,ll[1],ll[0],`<span class="legLab">${km<10?km.toFixed(1).replace('.',','):Math.round(km)} km<i></i><s></s>${hm(hrs)}</span>`,'v3leg',60,'bottom'); }
+    // steep warnings
+    (steep||[]).forEach(z=>{ const ll=llAtKm((z.from+z.to)/2); if(!ll) return; addMk(gl,ll[1],ll[0],`<span>${z.kind==='push'?'🚶 Uwaga wypych!':'⚠️ Uwaga dzida!'}</span>`,'v3st '+z.kind,85,'bottom'); });
+    // charging stops
+    if(batt&&batt.stops) batt.stops.forEach(st=>{ const ll=llAtKm(st.km); if(!ll) return; addMk(gl,ll[1],ll[0],`<span>⚡ ${esc((st.name||'Ładowanie').slice(0,28))}</span>`,'v3chg',92,'bottom'); });
+  }
+  async function topo(gl){   // peaks, passes, huts, viewpoints and villages around the route (OpenStreetMap)
+    if(CS.length<2) return; const la=CS.map(c=>c[0]), lo=CS.map(c=>c[1]), pad=.04, bb=`${Math.min(...la)-pad},${Math.min(...lo)-pad},${Math.max(...la)+pad},${Math.max(...lo)+pad}`;
+    const els=await overpass(`[out:json][timeout:25];(node["natural"~"^(peak|saddle)$"]["name"](${bb});node["mountain_pass"="yes"]["name"](${bb});nwr["tourism"~"^(alpine_hut|wilderness_hut|viewpoint)$"]["name"](${bb});node["place"~"^(town|village|hamlet)$"]["name"](${bb}););out center tags 300;`).catch(()=>[]);
+    if(!m3) return;
+    const it=(els||[]).map(e=>{ const t=e.tags||{}, k=t.natural==='peak'?'peak':(t.natural==='saddle'||t.mountain_pass==='yes')?'pass':t.tourism==='viewpoint'?'view':/hut/.test(t.tourism||'')?'hut':'place';
+      return {k,n:t.name,ele:parseFloat(t.ele)||0,lat:e.lat??e.center?.lat,lon:e.lon??e.center?.lon,pl:t.place}; }).filter(x=>x.lat!=null);
+    const take=(k,n,sort)=>it.filter(x=>x.k===k).sort(sort).slice(0,n);
+    take('peak',45,(a,b)=>b.ele-a.ele).forEach((x,i)=>addMk(gl,x.lon,x.lat,`<i></i><span>▲${U} ${esc(x.n)}${x.ele?` <em>${Math.round(x.ele)}</em>`:''}</span>`,'v3lbl peak',75+Math.min(15,x.ele/150),'bottom',true));
+    take('hut',25,()=>0).forEach(x=>addMk(gl,x.lon,x.lat,`<i></i><span>⌂${U} ${esc(x.n)}</span>`,'v3lbl hut',78,'bottom',true));
+    take('pass',20,(a,b)=>b.ele-a.ele).forEach(x=>addMk(gl,x.lon,x.lat,`<i></i><span>)(${U} ${esc(x.n)}${x.ele?` <em>${Math.round(x.ele)}</em>`:''}</span>`,'v3lbl pass',58,'bottom',true));
+    take('view',15,()=>0).forEach(x=>addMk(gl,x.lon,x.lat,`<i></i><span>◉${U} ${esc(x.n)}</span>`,'v3lbl view',50,'bottom',true));
+    take('place',30,(a,b)=>({town:0,village:1,hamlet:2}[a.pl]-{town:0,village:1,hamlet:2}[b.pl])).forEach(x=>addMk(gl,x.lon,x.lat,`<span>${esc(x.n)}</span>`,'v3place '+x.pl,x.pl==='town'?55:x.pl==='village'?45:30,'center',true));
+    dcSoon();
   }
   async function open3d(){
     let gl; try{ gl=await loadLib(); }catch(e){ toast('⚠️ '+e.message); return; }
@@ -3579,7 +3637,7 @@ $('tbAdd').onclick=()=>setAddMode(!addMode);
     const has=CS.length>1; $('v3Hud').hidden=!has; $('v3Kt').textContent=(L0/1000).toFixed(1).replace('.',',');
     const cur=curRouteId&&libAll().find(r=>r.id===curRouteId); $('v3Name').textContent=cur?cur.name:(has?`${(L0/1000).toFixed(1).replace('.',',')} km · ↗${$('sUp').textContent} m`:'');
     $('v3Ex').textContent=`⛰ ${String(exag).replace('.',',')}×`;
-    const size=devicePixelRatio>1?'256@2x':'256', ms=$('base').value==='aerial'?'aerial':($('base').value==='winter'?'winter':'outdoor');
+    const ms=v3base==='aerial'?'aerial':($('base').value==='winter'?'winter':'outdoor'), size=(devicePixelRatio>1&&ms!=='aerial')?'256@2x':'256'; $('v3Base').textContent=v3base==='aerial'?'Mapa':'Satelita';
     const DEM='https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png';
     const style={version:8,
       sources:{ base:{type:'raster',tiles:[key?`https://api.mapy.com/v1/maptiles/${ms}/${size}/{z}/{x}/{y}?apikey=${encodeURIComponent(key)}`:'https://tile.openstreetmap.org/{z}/{x}/{y}.png'],tileSize:256,maxzoom:19,attribution:key?MAPY_ATTR:'© OpenStreetMap'},
@@ -3591,7 +3649,8 @@ $('tbAdd').onclick=()=>setAddMode(!addMode);
       sky:{'sky-color':'#7fa2c4','horizon-color':'#e6ebe4','fog-color':'#e6ebe4','sky-horizon-blend':.5,'horizon-fog-blend':.7,'fog-ground-blend':.25,'atmosphere-blend':['interpolate',['linear'],['zoom'],0,1,12,0]}};
     if(m3) m3.remove();
     m3=new gl.Map({container:'v3dMap',style,center:[map.getCenter().lng,map.getCenter().lat],zoom:Math.min(13,map.getZoom()),pitch:65,bearing:-20,maxPitch:80,
-      antialias:true,pixelRatio:Math.min(2,devicePixelRatio||1),fadeDuration:0,maxTileCacheSize:800,attributionControl:{compact:true}});
+      antialias:true,pixelRatio:Math.min(2,devicePixelRatio||1),fadeDuration:0,maxTileCacheSize:800,attributionControl:{compact:true}}); MK=[];
+    m3.on('move',dcSoon); m3.on('moveend',dcSoon);
     m3.addControl(new gl.NavigationControl({visualizePitch:true}),'top-left');
     m3.on('load',()=>{
       if(has){
@@ -3605,8 +3664,8 @@ $('tbAdd').onclick=()=>setAddMode(!addMode);
           new gl.Marker({element:el}).setLngLat([p.lng,p.lat]).addTo(m3); });
         const re=document.createElement('div'); re.className='v3rider'; rider=new gl.Marker({element:re}).setLngLat([CS[0][1],CS[0][0]]).addTo(m3);
         const b=gj.geometry.coordinates.reduce((a,c)=>[[Math.min(a[0][0],c[0]),Math.min(a[0][1],c[1])],[Math.max(a[1][0],c[0]),Math.max(a[1][1],c[1])]],[[180,90],[-180,-90]]);
-        m3.fitBounds(b,{padding:{top:90,bottom:170,left:60,right:60},pitch:62,bearing:-20,duration:1400});
-        drawProf(); hud(0); labels(gl);
+        m3.fitBounds(b,{padding:{top:90,bottom:170,left:60,right:60},pitch:58,bearing:-20,duration:1400});
+        drawProf(); hud(0); routeInfo(gl); topo(gl); setTimeout(dcSoon,300);
       }
     });
   }
@@ -3616,7 +3675,8 @@ $('tbAdd').onclick=()=>setAddMode(!addMode);
   $('v3Sp').onclick=()=>{ speed=speed>=4?.5:speed*2; $('v3Sp').textContent=(speed===.5?'½':speed)+'×'; };
   $('v3Ex').onclick=()=>{ exag=exag>=2?1:Math.round((exag+.3)*10)/10; if(exag>2) exag=2; LS.set('v3ex',exag); $('v3Ex').textContent=`⛰ ${String(exag).replace('.',',')}×`; if(m3) m3.setTerrain({source:'dem',exaggeration:exag}); };
   $('v3Top').onclick=()=>{ if(!m3) return; const flat=m3.getPitch()<10; m3.easeTo({pitch:flat?65:0,duration:700}); $('v3Top').textContent=flat?'2D':'3D'; };
-  $('v3Lbl').onclick=()=>{ const on=!$('v3Lbl').classList.toggle('on'); (m3&&m3.__lbl||[]).forEach(mk=>mk.getElement().style.display=on?'none':''); };
+  $('v3Lbl').onclick=()=>{ lblOn=$('v3Lbl').classList.toggle('on'); declutter(); };
+  $('v3Base').onclick=()=>{ v3base=v3base==='aerial'?'map':'aerial'; LS.set('v3base',v3base); const keep=m3&&{c:m3.getCenter(),z:m3.getZoom(),b:m3.getBearing(),p:m3.getPitch()}; open3d().then(()=>{ if(keep&&m3) m3.once('load',()=>m3.jumpTo({center:keep.c,zoom:keep.z,bearing:keep.b,pitch:keep.p})); }); };
   // scrub the profile: jump the camera there (like Strava's flyover timeline)
   { const pf=$('v3Prof'); let dn=false; const seek=e=>{ const r=pf.getBoundingClientRect(); pos=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width))*L0; camB=null; if(m3) camAt(pos,400); };
     pf.addEventListener('pointerdown',e=>{ dn=true; stopFly(); try{ pf.setPointerCapture(e.pointerId); }catch(_){} seek(e); });
