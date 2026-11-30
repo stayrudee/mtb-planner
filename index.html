@@ -3556,7 +3556,6 @@ $('tbAdd').onclick=()=>setAddMode(!addMode);
 }
 // ---------- 3D view (like Strava / Komoot / Mapy.com 3D): MapLibre GL terrain + Mapy.com map, follow-cam flyover with live stats ----------
 { const ML='https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl'; let libP=null, m3=null, fly=null, exag=1, C=[], CS=[], L0=0, rider=null, pos=0, speed=1, v3base=LS.get('v3base2','vector'), lblOn=LS.get('v3lbl',true);
-  let ctP=null; const loadContour=()=>ctP||(ctP=new Promise((res,rej)=>{ if(window.mlcontour) return res(); const sc=document.createElement('script'); sc.src='https://unpkg.com/maplibre-contour@0.1.0/dist/index.min.js'; sc.onload=res; sc.onerror=()=>{ ctP=null; rej(); }; document.head.appendChild(sc); }));
   const loadLib=()=>libP||(libP=new Promise((res,rej)=>{ const c=document.createElement('link'); c.rel='stylesheet'; c.href=ML+'.css'; document.head.appendChild(c);
     const sc=document.createElement('script'); sc.src=ML+'.js'; sc.onload=()=>res(window.maplibregl); sc.onerror=()=>{ libP=null; rej(new Error('Nie udało się wczytać silnika 3D')); }; document.head.appendChild(sc); }));
   const ov=document.createElement('div'); ov.id='v3d'; ov.hidden=true;
@@ -3768,14 +3767,9 @@ $('tbAdd').onclick=()=>setAddMode(!addMode);
           layout:{'text-field':['concat','▲ ',['get','name'],['case',['has','ele'],['concat','\n',['to-string',['get','ele']],' m'],'']],'text-font':tf,'text-size':['interpolate',['linear'],['zoom'],10,11,15,14],
             'text-anchor':'bottom','text-offset':[0,-0.2],'symbol-sort-key':['-',3000,['coalesce',['get','ele'],0]],'text-padding':4,'text-max-width':9},
           paint:{'text-color':'#2b2016','text-halo-color':'rgba(255,255,255,.95)','text-halo-width':1.6}});
-        // contour lines from the same terrain (maplibre-contour), like a topo map
-        try{ await loadContour(); const ds=new window.mlcontour.DemSource({url:'https://tiles.mapterhorn.com/{z}/{x}/{y}.webp',encoding:'terrarium',maxzoom:13,worker:true,cacheSize:200,timeoutMs:15000}); ds.setupMaplibre(gl);
-          vs.sources.contours={type:'vector',tiles:[ds.contourProtocolUrl({thresholds:{11:[100,500],12:[50,250],13:[25,100],14:[20,100],15:[10,50]},elevationKey:'ele',levelKey:'level',contourLayer:'contours'})],maxzoom:15};
-          const ic=vs.layers.findIndex(l=>l.type==='symbol'); vs.layers.splice(ic<0?vs.layers.length:ic,0,
-            {id:'contours',type:'line',source:'contours','source-layer':'contours',paint:{'line-color':'#6f4b28','line-opacity':['match',['get','level'],1,.75,.42],'line-width':['interpolate',['linear'],['zoom'],11,['match',['get','level'],1,1,.5],15,['match',['get','level'],1,1.8,1]]}});
-          vs.layers.push({id:'contour-text',type:'symbol',source:'contours','source-layer':'contours',filter:['>',['get','level'],0],
-            layout:{'symbol-placement':'line','text-field':['concat',['number-format',['get','ele'],{}],' m'],'text-font':tf,'text-size':10,'text-padding':30},paint:{'text-color':'#7a5c3a','text-halo-color':'rgba(255,255,255,.8)','text-halo-width':1}});
-        }catch(_){}
+        // orthophoto (Mapy.com aerial) at 50 % under roads, paths and labels: real forests, clearings and rock in the 3D map
+        if(key){ vs.sources.ortho={type:'raster',tiles:[`https://api.mapy.com/v1/maptiles/aerial/256/{z}/{x}/{y}?apikey=${encodeURIComponent(key)}`],tileSize:256,maxzoom:19,attribution:MAPY_ATTR};
+          const io=vs.layers.findIndex(l=>/^(waterway|tunnel|road|bridge|building)/.test(l.id)); vs.layers.splice(io<0?vs.layers.length:io,0,{id:'ortho',type:'raster',source:'ortho',paint:{'raster-opacity':.5,'raster-fade-duration':250}}); }
         vs.terrain=style.terrain; vs.sky=style.sky; st=vs; }catch(_){ toast('Mapa 3D niedostępna – używam Mapy.com'); } }
     if(m3) m3.remove();
     m3=new gl.Map({container:'v3dMap',style:st,center:[map.getCenter().lng,map.getCenter().lat],zoom:Math.min(13,map.getZoom()),pitch:65,bearing:-20,maxPitch:80,
