@@ -142,6 +142,11 @@ details summary{cursor:pointer;font-size:13px;color:var(--mut);margin-top:6px}
 .sum .bad b{color:var(--danger)}
 .miniEl{display:block;width:calc(100% - 20px);height:46px;margin:0 10px 8px;color:var(--ink);cursor:pointer}
 .miniEl[hidden]{display:none}
+.dragBin{position:absolute;z-index:700;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;display:grid;place-items:center;pointer-events:none;
+  background:var(--card);color:var(--ink);border:1.5px solid var(--line);box-shadow:0 4px 16px #0005;opacity:0;transform:scale(.6);transition:opacity .15s,transform .15s,background .15s,color .15s}
+.dragBin .ic{width:24px;height:24px}
+.dragBin.on{opacity:1;transform:scale(1)}
+.dragBin.hot{background:var(--danger);color:#fff;border-color:var(--danger);transform:scale(1.25)}
 #penInk{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:640}
 #map.penMode,#map.penMode .leaflet-interactive{cursor:crosshair}
 .bkc{border:0;border-radius:0;box-shadow:none;min-width:0;max-width:none;background:none}
@@ -873,8 +878,10 @@ function drawMarkers(){
     const cls = (p.charge?'wp c':isS?'wp s flag':isF?'wp e flag':'wp n'+(i>99?' w2':''))+(i===moveIdx?' mv':'')+(i===selIdx?' sel':'')+(loop?' loop':''), sz=44;
     const ic = p.charge?'⚡':isS?'<svg viewBox="0 0 24 24" width="14" height="14"><path d="M7 4l13 8-13 8z" fill="#fff"/></svg>':isF?'🏁':String(i);
     const m = L.marker([p.lat,p.lng],{draggable:true,zIndexOffset:p.charge?1500:isS?1700:isF?1650:1600,title:p.name||(isS?'Start':isF?'Meta':'Punkt '+i),icon:L.divIcon({className:'',html:`<div class="wpHit"><div class="${cls}">${ic}</div></div>`,iconSize:[sz,sz],iconAnchor:[sz/2,sz/2]})});
-    m.on('dragstart',()=>commit());
-    m.on('dragend',e=>{ const ll=e.target.getLatLng(); pts[i].lat=ll.lat; pts[i].lng=ll.lng; delete pts[i].track; delete pts[i].heatFail; if(pts[i].auto) delete pts[i].name; recompute(); nameLater(pts[i]); });
+    m.on('dragstart',()=>{ commit(); binShow(m.getLatLng()); });
+    m.on('drag',e=>binHover(e.target.getLatLng()));
+    m.on('dragend',e=>{ if(binHide()){ pts.splice(i,1); if(pts[i]) delete pts[i].track; selIdx=-1; optsOpen=-1; recompute(); toast('🗑 Punkt usunięty'); return; }
+      const ll=e.target.getLatLng(); pts[i].lat=ll.lat; pts[i].lng=ll.lng; delete pts[i].track; delete pts[i].heatFail; if(pts[i].auto) delete pts[i].name; recompute(); nameLater(pts[i]); });
     m.on('click',()=>selectPoint(i===selIdx?-1:i,{open:false}));
     markers.addLayer(m);
   });
@@ -957,6 +964,16 @@ function dispKmNear(ll){
     if(d<best){ best=d; bk=disp.km[i-1]+(disp.km[i]-disp.km[i-1])*t; } prev=cur; }
   return bk;
 }
+// drag-to-delete: a bin appears next to the point being dragged; drop on it to remove the point
+let binEl=null, binAt=null, binHot=false;
+function binShow(ll){
+  const mc=map.getContainer(), r=mc.getBoundingClientRect(), p=map.latLngToContainerPoint(ll);
+  binAt=L.point(Math.max(34,Math.min(r.width-34,p.x)), p.y+(p.y<110?84:-84));   // just above the point (below it near the top edge)
+  if(!binEl){ binEl=document.createElement('div'); binEl.className='dragBin'; binEl.innerHTML=ICON.trash; mc.appendChild(binEl); }
+  binEl.style.left=binAt.x+'px'; binEl.style.top=binAt.y+'px'; binEl.classList.remove('hot'); binHot=false; binEl.classList.add('on');
+}
+function binHover(ll){ if(!binAt) return; const hot=map.latLngToContainerPoint(ll).distanceTo(binAt)<38; if(hot!==binHot){ binHot=hot; binEl.classList.toggle('hot',hot); if(hot&&navigator.vibrate) try{ navigator.vibrate(15); }catch(e){} } }
+function binHide(){ const h=binHot; binHot=false; binAt=null; if(binEl) binEl.classList.remove('on','hot'); return h; }
 function nearRoute(ll, px=18){
   const cs=routeLine.getLatLngs(); if(cs.length<2) return false;
   const p=map.latLngToLayerPoint(ll); let prev=map.latLngToLayerPoint(cs[0]);
