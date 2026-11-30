@@ -1262,7 +1262,7 @@ function render(){
     window.__tm={vam, V:rt=>{ const L2=LEVEL[rt]||LV; return (isAc()?L2.va:L2.v)||V; }};
     const hrs = km/V + up/vam + pushKm*(1/2.5-1/V);
     window.__baseHrs=hrs;
-    $('sTime').textContent = Math.floor(hrs)+':'+String(Math.round(hrs%1*60)).padStart(2,'0');
+    { const m=Math.round(hrs*60); $('sTime').textContent = Math.floor(m/60)+':'+String(m%60).padStart(2,'0'); }
   } else { window.__baseHrs=null; steep=[]; $('sUp').textContent='–'; $('sTime').textContent = km? (km/(LEVEL[$('rtype').value]?.v||14)).toFixed(1)+' h':'–'; }
   // waypoint km from the leg lengths (exact also when the route passes the same place twice)
   if(cs.length>1 && legs.length===pts.length-1){ ptKm=[0]; let acc=0; legs.forEach(l=>{ acc+=lengthKm(l); ptKm.push(acc); }); ptKm[pts.length-1]=km; }
@@ -1476,7 +1476,7 @@ function updBattery(){
   drawPlan();
   // total time incl. charging
   const chMin=batt.stops.reduce((a,x)=>a+(x.add>1?Math.ceil(x.min/5)*5:0),0);
-  if(chMin && window.__baseHrs!=null){ const t=window.__baseHrs+chMin/60; $('sTime').textContent=Math.floor(t)+':'+String(Math.round(t%1*60)).padStart(2,'0'); }
+  if(chMin && window.__baseHrs!=null){ const m=Math.round(window.__baseHrs*60+chMin); $('sTime').textContent=Math.floor(m/60)+':'+String(m%60).padStart(2,'0'); }
   // optimal support: highest support % (10% MicroTune steps) that still finishes with the reserve
   const res = num('ebRes',10), ok = s => { const b=est(s); return b.empty===null && b.left>=res-0.5; }, leftAt = s => est(s).left;
   let best = null;
@@ -1747,7 +1747,7 @@ function drawLegLabels(){
     const a=ptKm[i], b=ptKm[i+1]; if(a==null||b==null||b-a<0.05) continue;
     const pa=map.latLngToLayerPoint(dispAtKm(a)), pb=map.latLngToLayerPoint(dispAtKm(b)); if(pa.distanceTo(pb)<70) continue;
     const hrs=legHours(a,b,pts[i+1].rt&&pts[i+1].rt!=='heat'?pts[i+1].rt:glob), km=b-a;
-    const t=hrs==null?'':`${Math.floor(hrs)}:${String(Math.round(hrs%1*60)).padStart(2,'0')}`.replace(/^(\d+):60$/,(m,h2)=>`${+h2+1}:00`);
+    const mins=hrs==null?0:Math.round(hrs*60), t=hrs==null?'':`${Math.floor(mins/60)}:${String(mins%60).padStart(2,'0')}`;
     const kt=`${km<10?km.toFixed(1).replace('.',','):Math.round(km)} km`, txt=kt+(t?`<i></i><s></s>${t}`:''), w=textW(kt+t,6.3)+(t?42:30), hgt=22;
     let best=null; const sd=sideAtKm((a+b)/2);
     for(const f of [.5,.4,.6,.3,.7,.22,.78]){ const k=a+(b-a)*f;
@@ -1779,13 +1779,14 @@ function drawGradLabels(phase=0){   // one label per grade section (averaged at 
   secs.sort((a,b)=>Math.abs(b.g)-Math.abs(a.g)).forEach(x=>{
     const pct=Math.round(Math.abs(x.g)*100), w=(String(pct).length+2)*(small?6.2:7.2)+(small?12:16), hg=small?16:20, d=elev.d;
     const a=d[x.a], b=d[x.b], sd=sideAtKm(x.km); let best=null;
+    const pa=map.latLngToLayerPoint(dispAtKm(a+(b-a)*.3)), pb=map.latLngToLayerPoint(dispAtKm(a+(b-a)*.7)), left=pb.x<pa.x;   // travel direction on screen
     for(const f of [.5,.4,.6,.3,.7,.2,.8]){ const k=a+(b-a)*f;
       for(const side of sd?[1]:[1,-1]){ const q=besideKm(k,side,small?12:16), bx=BOX(q.x,q.y,w,hg); if(freeBox(bx)){ best={q,bx}; break; } }
       if(best) break; }
     if(!best) return; occ.push({...best.bx,lab:true});
     const bg=GRADE_CLS[x.c][1], fg=[4,6,7].includes(x.c)?'#1a1f2e':'#fff';
     gradLabLayer.addLayer(L.marker(map.layerPointToLatLng(best.q),{interactive:false,keyboard:false,zIndexOffset:150,icon:L.divIcon({className:'',iconSize:[0,0],
-      html:`<span class="gpl${small?' sm':''}" style="background:${bg};color:${fg}">${x.g>0?'↗':'↘'}${pct}%</span>`})}));
+      html:`<span class="gpl${small?' sm':''}" style="background:${bg};color:${fg}">${x.g>0?(left?'↖':'↗'):(left?'↙':'↘')}${pct}%</span>`})}));
   });
 }
 
