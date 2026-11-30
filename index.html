@@ -11,7 +11,7 @@
 <meta name="theme-color" content="#7c9082">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700;9..40,800&display=swap">
 <style>
 /* Theme: Sage Garden (21st.dev, serafimcloud) */
 :root{--bg:#f8f7f4;--card:#fff;--ink:#1a1f2e;--mut:#6b7280;--line:#e8e6e1;--muted:#e8e6e1;--sec:#ced4bf;--accent:#bfc9bb;
@@ -236,22 +236,40 @@ h2 span{font-weight:400}
 #splash[hidden]{display:none}
 #splash.out{opacity:0;pointer-events:none}
 #forest{position:absolute;inset:0;width:100%;height:100%}
-.sp-card{position:relative;width:min(420px,calc(100% - 32px));padding:28px 26px 18px;text-align:center;background:color-mix(in srgb,var(--card) 82%,transparent);
-  backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);border:1px solid var(--line);border-radius:calc(var(--r)*3);box-shadow:var(--sh)}
-.sp-card img{display:block;margin:0 auto 10px;border-radius:18px;box-shadow:var(--sh)}
-.sp-title{font-size:44px;line-height:1.05;margin:0 0 8px;border:0;padding:0;color:var(--ink);letter-spacing:-.03em;font-weight:700}
-.sp-tag{color:var(--mut);margin:0 auto 18px;max-width:34ch;text-wrap:balance}
-.sp-card button{display:block;width:100%;margin-top:8px;min-height:46px;font-size:16px}
-.sp-card button[hidden]{display:none}
-.sp-chk{justify-content:center;margin-top:14px;font-size:13px;color:var(--mut)}
-.sp-foot{font-size:11px;color:var(--mut);margin:10px 0 0}
+#splash{background:#060606;color:#f1f1ef;color-scheme:dark}
+.sp-shade{position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(180deg,rgba(6,6,6,.55) 0%,rgba(6,6,6,0) 28%,rgba(6,6,6,0) 45%,rgba(6,6,6,.82) 78%,#060606 100%),
+             radial-gradient(120% 90% at 50% 40%,rgba(0,0,0,0) 40%,rgba(0,0,0,.7) 100%)}
+.sp-hero{position:absolute;left:clamp(20px,6vw,90px);right:clamp(20px,6vw,90px);bottom:clamp(28px,9vh,110px);display:flex;flex-direction:column;align-items:flex-start}
+.sp-logo{border-radius:14px;margin-bottom:14px;box-shadow:0 6px 24px #000a;animation:spIn .7s .05s both}
+.sp-title{position:relative;margin:0;border:0;padding:0;font:400 clamp(72px,17vw,200px)/.82 'Anton','Impact','Arial Narrow Bold',sans-serif;letter-spacing:.01em;
+  color:#f4f4f2;text-transform:uppercase;transform:skewX(-8deg);transform-origin:left bottom;text-shadow:0 10px 40px #000;animation:spInT .8s .1s both}
+.sp-title::before,.sp-title::after{content:attr(data-t);position:absolute;inset:0;pointer-events:none;mix-blend-mode:screen}
+.sp-title::before{color:#e03131;transform:translate(-3px,0);opacity:.75;animation:spGl 4.5s 1.2s infinite steps(1)}
+.sp-title::after{color:#22b8cf;transform:translate(3px,0);opacity:.45;animation:spGl 4.5s 1.25s infinite steps(1) reverse}
+.sp-tag{margin:14px 0 0 4px;font:700 clamp(14px,2.6vw,22px)/1 ui-monospace,'SF Mono',Menlo,Consolas,monospace;letter-spacing:.32em;text-transform:uppercase;color:#d9d9d4;animation:spIn .8s .25s both}
+.sp-tag b{background:#e03131;color:#fff;padding:.18em .4em .14em;margin-right:.35em;letter-spacing:.24em}
+.sp-cta{display:flex;flex-wrap:wrap;gap:10px;margin-top:clamp(22px,4vh,40px);animation:spIn .8s .4s both}
+.sp-cta button{min-height:52px;padding:0 26px;border-radius:0;font:800 15px/1 'DM Sans',system-ui,sans-serif;letter-spacing:.16em;text-transform:uppercase;cursor:pointer;
+  clip-path:polygon(10px 0,100% 0,calc(100% - 10px) 100%,0 100%);transition:transform .15s,background .15s,color .15s}
+.sp-cta button[hidden]{display:none}
+.sp-go{background:#e03131;color:#fff;border:0;box-shadow:none}
+.sp-go span{display:inline-block;margin-left:8px;transition:transform .2s}
+.sp-go:hover span{transform:translateX(5px)}
+.sp-alt{background:rgba(255,255,255,.06);color:#f1f1ef;border:0;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.55);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
+.sp-cta button:active{transform:scale(.97)}
+.sp-alt:hover{background:#f1f1ef;color:#060606}
+@keyframes spIn{from{opacity:0;transform:translateY(24px)}to{opacity:1}}
+@keyframes spInT{from{opacity:0;transform:translateY(30px) skewX(-8deg)}to{opacity:1;transform:skewX(-8deg)}}
+@keyframes spGl{0%,88%,100%{clip-path:inset(0 0 0 0)}90%{clip-path:inset(12% 0 58% 0);transform:translate(-9px,0)}93%{clip-path:inset(62% 0 8% 0);transform:translate(7px,0)}96%{clip-path:inset(35% 0 40% 0);transform:translate(-4px,0)}}
+@media(max-width:560px){ .sp-cta{width:100%} .sp-cta button{flex:1 1 100%} }
+@media(prefers-reduced-motion:reduce){ .sp-title,.sp-tag,.sp-cta,.sp-logo,.sp-title::before,.sp-title::after{animation:none} }
 #toast{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%) scale(.9);background:color-mix(in srgb,var(--ink) 86%,transparent);color:var(--bg);
   padding:10px 18px;border-radius:calc(var(--r)*3);font-weight:600;font-size:16px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:4000}
 #toast.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
 .seg2{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line);border-radius:var(--r);overflow:hidden;background:var(--card);margin-bottom:8px}
 .seg2 button{border:0;border-radius:0;min-height:42px;font-weight:600;background:var(--card)}
 .seg2 button.on{background:var(--acc);color:var(--acc-fg)}
-.sp-seg{margin:0 0 4px}.sp-card .seg2 button{margin:0;display:block}
 body.acoustic .ebOnly{display:none!important}
 body:not(.acoustic) .acOnly{display:none!important}
 .card2{border:1px solid var(--line);border-radius:var(--r);background:var(--card);padding:8px 10px;margin-top:6px}
@@ -410,17 +428,18 @@ body:not(.acoustic) .acOnly{display:none!important}
 <body>
 <div id="splash" hidden>
   <canvas id="forest" aria-hidden="true"></canvas>
-  <div class="sp-card">
-    <img src="assets/logo.svg" alt="" width="84" height="84">
-    <h2 class="sp-title">Outrider</h2>
-    <p class="sp-tag">Planer tras MTB, gravel i e-bike: single z trudnością, zasięg baterii, ładowanie po drodze, kalorie, wypych i strome zjazdy.</p>
-    <div class="seg2 bikeSeg sp-seg"><button data-v="ebike">⚡ eBike</button><button data-v="acoustic">🦵 Acoustic</button></div>
-    <button class="pri sp-go" id="spGo">Planuj trasę →</button>
-    <button id="spLast" hidden></button>
-    <button id="spSaved" hidden></button>
-    <label class="chk sp-chk"><input type="checkbox" id="spOff"> Nie pokazuj przy starcie</label>
-    <p class="sp-foot">Mapy © Seznam.cz · dane © OpenStreetMap</p>
+  <div class="sp-shade" aria-hidden="true"></div>
+  <div class="sp-hero">
+    <img class="sp-logo" src="assets/logo.svg" alt="" width="56" height="56">
+    <h2 class="sp-title" data-t="OUTRIDER">OUTRIDER</h2>
+    <p class="sp-tag"><b>mapy</b> on steroids</p>
+    <div class="sp-cta">
+      <button class="sp-go" id="spGo">Jedziemy <span aria-hidden="true">→</span></button>
+      <button class="sp-alt" id="spLast" hidden></button>
+      <button class="sp-alt" id="spSaved" hidden></button>
+    </div>
   </div>
+  <input type="checkbox" id="spOff" hidden>
 </div>
 <div id="app">
 <canvas id="panelForest" aria-hidden="true"></canvas>
@@ -3132,26 +3151,30 @@ function forestPhoto(W,H,dark){
 }
 // source photo for the ASCII background (the user's own bike shot); cover-fitted around the bike
 const BG_PHOTO=new Image(); BG_PHOTO.src='assets/ascii-bg.jpg';
-function bgPhoto(W,H,dark){
+function bgPhoto(W,H,dark,pl={}){
   if(!(BG_PHOTO.complete && BG_PHOTO.naturalWidth)) return forestPhoto(W,H,dark);
   const c=document.createElement('canvas'); c.width=W; c.height=H; const g=c.getContext('2d'), iw=BG_PHOTO.naturalWidth, ih=BG_PHOTO.naturalHeight;
   // backdrop: the photo cover-fitted (fills any gaps), then the photo scaled so the whole bike shows
-  const kc=Math.max(W/iw,H/ih); g.drawImage(BG_PHOTO,(W-iw*kc)/2,(H-ih*kc)*.6,iw*kc,ih*kc);
-  const k=Math.max(Math.min(W*.92/(iw*.86), H*.5/(ih*.34)), Math.min(W/iw,H/ih)), dw=iw*k, dh=ih*k;   // bike ≈ x 7–93 %, y 45–79 % of the shot
-  const x=W/2-dw*.5, y=Math.min(0,Math.max(H-dh,H*.6-dh*.62));
-  if(dw<W-2){ // feather the sides so the sharp shot melts into the cover-fitted backdrop
+  const sh=ih*.42, kc=Math.max(W/iw,H/sh); g.drawImage(BG_PHOTO,0,0,iw,sh,(W-iw*kc)/2,(H-sh*kc)/2,iw*kc,sh*kc);   // backdrop = the wall with tree shadows (no second bike)
+  const bw=pl.w||.92, bh=pl.h||.5, cx=pl.cx??.5, cy=pl.cy??.6;
+  const k=Math.max(Math.min(W*bw/(iw*.86), H*bh/(ih*.34)), Math.min(W/iw,H/ih)), dw=iw*k, dh=ih*k;   // bike ≈ x 7–93 %, y 45–79 % of the shot
+  const x=W*cx-dw*.5, y=dh>=H?Math.min(0,Math.max(H-dh,H*cy-dh*.62)):H*cy-dh*.62;
+  if(dw<W-2 || y>0 || y+dh<H){ // feather the edges so the sharp shot melts into the cover-fitted backdrop
     const f=document.createElement('canvas'); f.width=W; f.height=H; const fg=f.getContext('2d'); fg.drawImage(BG_PHOTO,x,y,dw,dh);
-    const fe=Math.min(80,dw*.1), gr=fg.createLinearGradient(x,0,x+dw,0);
-    gr.addColorStop(0,'rgba(0,0,0,0)'); gr.addColorStop(fe/dw,'#000'); gr.addColorStop(1-fe/dw,'#000'); gr.addColorStop(1,'rgba(0,0,0,0)');
-    fg.globalCompositeOperation='destination-in'; fg.fillStyle=gr; fg.fillRect(0,0,W,H); g.drawImage(f,0,0);
+    fg.globalCompositeOperation='destination-in';
+    const fade=(x0,y0,x1,y1,len)=>{ const gr=fg.createLinearGradient(x0,y0,x1,y1), fe=Math.min(.2,80/len);
+      gr.addColorStop(0,'rgba(0,0,0,0)'); gr.addColorStop(fe,'#000'); gr.addColorStop(1-fe,'#000'); gr.addColorStop(1,'rgba(0,0,0,0)'); fg.fillStyle=gr; fg.fillRect(0,0,W,H); };
+    if(dw<W-2) fade(x,0,x+dw,0,dw);
+    if(y>0 || y+dh<H) fade(0,y,0,y+dh,dh);
+    g.drawImage(f,0,0);
   } else g.drawImage(BG_PHOTO,x,y,dw,dh);
-  if(dark){ g.globalCompositeOperation='multiply'; g.fillStyle='#6a6a6a'; g.fillRect(0,0,W,H); }
+  if(dark){ g.globalCompositeOperation='multiply'; g.fillStyle=pl.dim||'#6a6a6a'; g.fillRect(0,0,W,H); }
   return c;
 }
 function makeForest(cv, o={}){
-  const P=Object.assign({},FOREST_FX,o.fx||{}), ctx=cv.getContext('2d'), dark=matchMedia('(prefers-color-scheme: dark)').matches;
+  const P=Object.assign({},FOREST_FX,o.fx||{}), ctx=cv.getContext('2d'), dark=o.dark??matchMedia('(prefers-color-scheme: dark)').matches;
   const mk=()=>document.createElement('canvas');
-  const cs=o.cell||P.cellSize, chars=P.customChars||CHARSETS[P.charSet]||CHARSETS.standard, NC=chars.length;
+  const cs=(o.cell||P.cellSize)*(Math.min(innerWidth,innerHeight)<600?.75:1), chars=P.customChars||CHARSETS[P.charSet]||CHARSETS.standard, NC=chars.length;
   const tmp=mk(), tg=tmp.getContext('2d'), out=mk(), og=out.getContext('2d'), sm=mk(), smg=sm.getContext('2d');
   let W,H,dpr,cols,rows,lum,bgImg,atlas,dots,dust=[],raf=0,t0=performance.now(),running=false;
   const clamp=v=>v<0?0:v>1?1:v;
@@ -3163,7 +3186,8 @@ function makeForest(cv, o={}){
     dpr=Math.min(o.dpr||1.25,devicePixelRatio||1); W=cv.clientWidth; H=cv.clientHeight; if(!W||!H) return false;
     cv.width=tmp.width=out.width=Math.round(W*dpr); cv.height=tmp.height=out.height=Math.round(H*dpr);
     ctx.setTransform(dpr,0,0,dpr,0,0); cols=Math.ceil(W/cs); rows=Math.ceil(H/cs);
-    const photo=bgPhoto(Math.round(W),Math.round(H),dark);
+    const pl=typeof o.place==='function'?o.place(W,H):(o.place||{}); if(pl.tilt!=null) P.tiltPosition=pl.tilt;
+    const photo=bgPhoto(Math.round(W),Math.round(H),dark,pl);
     // 1. background: graded photo, blurred by bgBlur
     const pg=photo.getContext('2d'), id=pg.getImageData(0,0,photo.width,photo.height), d=id.data;
     for(let i=0;i<d.length;i+=4){ const y=tone((.2126*d[i]+.7152*d[i+1]+.0722*d[i+2])/255)*255; d[i]=d[i+1]=d[i+2]=y; }
@@ -3248,7 +3272,8 @@ function makeForest(cv, o={}){
     resize(){ if(layout() && (reduce||!running)) frame(performance.now()); }
   };
 }
-const forest=makeForest($('forest'),{cell:10,fpsMs:40});
+// splash: wide screens put the bike on the right (title sits bottom-left), tall screens above the title; sharp band follows the bike
+const forest=makeForest($('forest'),{cell:10,fpsMs:40,dark:true,place:(W,H)=>W>H*1.1?{cx:.66,cy:.5,w:.62,h:.56,tilt:50,dim:'#8c8c8c'}:{cx:.5,cy:.36,w:.96,h:.3,tilt:36,dim:'#8c8c8c'}});
 const panelForest=makeForest($('panelForest'),{cell:8,fpsMs:90});
 BG_PHOTO.addEventListener('load',()=>{ forest.resize(); panelForest.resize(); });
 // keep the background canvas exactly behind the panel (side column on iPad landscape, bottom sheet on phones)
@@ -3260,8 +3285,8 @@ new ResizeObserver(placePanelBg).observe($('panel'));
 addEventListener('resize',()=>{ forest.resize(); placePanelBg(); });
 function showSplash(){
   const saved=LS.get('routes',[]), last=LS.get('pts',[]);
-  $('spLast').hidden=last.length<2; $('spLast').textContent=`↺ Kontynuuj ostatnią trasę (${last.length} pkt)`;
-  $('spSaved').hidden=!saved.length; $('spSaved').textContent=`📁 Zapisane trasy (${saved.length})`;
+  $('spLast').hidden=last.length<2; $('spLast').textContent='Ostatnia trasa';
+  $('spSaved').hidden=!saved.length; $('spSaved').textContent=`Zapisane · ${saved.length}`;
   $('spOff').checked=!!LS.get('noSplash',false);
   $('splash').hidden=false; $('splash').classList.remove('out'); forest.start();
 }
