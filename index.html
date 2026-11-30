@@ -3641,8 +3641,9 @@ $('tbAdd').onclick=()=>setAddMode(!addMode);
     const DEM='https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png';
     const style={version:8,
       sources:{ base:{type:'raster',tiles:[key?`https://api.mapy.com/v1/maptiles/${ms}/${size}/{z}/{x}/{y}?apikey=${encodeURIComponent(key)}`:'https://tile.openstreetmap.org/{z}/{x}/{y}.png'],tileSize:256,maxzoom:19,attribution:key?MAPY_ATTR:'© OpenStreetMap'},
-                dem:{type:'raster-dem',tiles:[DEM],encoding:'terrarium',tileSize:256,maxzoom:14,attribution:'Teren: AWS Terrain Tiles (SRTM, EU-DEM)'},
-                hs:{type:'raster-dem',tiles:[DEM],encoding:'terrarium',tileSize:256,maxzoom:14} },
+                dem:{type:'raster-dem',url:'https://tiles.mapterhorn.com/tilejson.json',encoding:'terrarium',tileSize:512,attribution:'<a href="https://mapterhorn.com/attribution" target="_blank">© Mapterhorn</a>'},
+                hs:{type:'raster-dem',url:'https://tiles.mapterhorn.com/tilejson.json',encoding:'terrarium',tileSize:512},
+                demAws:{type:'raster-dem',tiles:[DEM],encoding:'terrarium',tileSize:256,maxzoom:14,attribution:'Teren: AWS Terrain Tiles'} },
       layers:[{id:'base',type:'raster',source:'base',paint:{'raster-fade-duration':0,'raster-resampling':'linear'}},
               {id:'hs',type:'hillshade',source:'hs',paint:{'hillshade-exaggeration':.22,'hillshade-shadow-color':'#22303a','hillshade-highlight-color':'#ffffff','hillshade-illumination-anchor':'map'}}],
       terrain:{source:'dem',exaggeration:exag},
@@ -3651,6 +3652,8 @@ $('tbAdd').onclick=()=>setAddMode(!addMode);
     m3=new gl.Map({container:'v3dMap',style,center:[map.getCenter().lng,map.getCenter().lat],zoom:Math.min(13,map.getZoom()),pitch:65,bearing:-20,maxPitch:80,
       antialias:true,pixelRatio:Math.min(2,devicePixelRatio||1),fadeDuration:0,maxTileCacheSize:800,attributionControl:{compact:true}}); MK=[];
     m3.on('move',dcSoon); m3.on('moveend',dcSoon);
+    // terrain from Mapterhorn (Copernicus + national lidar, CORS-friendly); if its tiles keep failing, fall back to AWS Terrain Tiles
+    { let bad=0, sw=false; m3.on('error',e=>{ if(sw||!m3||!e||!/^(dem|hs)$/.test(e.sourceId||'')) return; if(++bad>=4){ sw=true; try{ m3.setTerrain({source:'demAws',exaggeration:exag}); }catch(_){} toast('Teren: zapasowe źródło wysokości'); } }); }
     m3.addControl(new gl.NavigationControl({visualizePitch:true}),'top-left');
     m3.on('load',()=>{
       if(has){
@@ -3673,7 +3676,7 @@ $('tbAdd').onclick=()=>setAddMode(!addMode);
   $('tb3d').onclick=open3d; $('v3X').onclick=close3d;
   $('v3Play').onclick=()=>fly?stopFly():startFly();
   $('v3Sp').onclick=()=>{ speed=speed>=4?.5:speed*2; $('v3Sp').textContent=(speed===.5?'½':speed)+'×'; };
-  $('v3Ex').onclick=()=>{ exag=exag>=2?1:Math.round((exag+.3)*10)/10; if(exag>2) exag=2; LS.set('v3ex',exag); $('v3Ex').textContent=`⛰ ${String(exag).replace('.',',')}×`; if(m3) m3.setTerrain({source:'dem',exaggeration:exag}); };
+  $('v3Ex').onclick=()=>{ exag=exag>=2?1:Math.round((exag+.3)*10)/10; if(exag>2) exag=2; LS.set('v3ex',exag); $('v3Ex').textContent=`⛰ ${String(exag).replace('.',',')}×`; if(m3) m3.setTerrain({source:(m3.getTerrain&&m3.getTerrain()?.source)||'dem',exaggeration:exag}); };
   $('v3Top').onclick=()=>{ if(!m3) return; const flat=m3.getPitch()<10; m3.easeTo({pitch:flat?65:0,duration:700}); $('v3Top').textContent=flat?'2D':'3D'; };
   $('v3Lbl').onclick=()=>{ lblOn=$('v3Lbl').classList.toggle('on'); declutter(); };
   $('v3Base').onclick=()=>{ v3base=v3base==='aerial'?'map':'aerial'; LS.set('v3base',v3base); const keep=m3&&{c:m3.getCenter(),z:m3.getZoom(),b:m3.getBearing(),p:m3.getPitch()}; open3d().then(()=>{ if(keep&&m3) m3.once('load',()=>m3.jumpTo({center:keep.c,zoom:keep.z,bearing:keep.b,pitch:keep.p})); }); };
