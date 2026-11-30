@@ -351,6 +351,21 @@ body:not(.acoustic) .acOnly{display:none!important}
 #heatBtn.on{filter:none;opacity:1;background:#fc4c0222}
 #bSpark{display:block;width:100%;height:70px;margin-top:8px;color:var(--ink)}
 .wbat{font-weight:700;color:#2f9e44}.wbat.mid{color:#e67700}.wbat.lo{color:#c92a2a}
+/* card polish: no clipped labels, one style for all export buttons */
+@media(min-width:761px){ .tr{width:330px} }
+.trh .seg button{gap:5px;font-size:13px;font-weight:600}
+.trh .seg button span{overflow:hidden;text-overflow:ellipsis}
+.exrow .gpxb,.exrow .gpxb.mapyb{background:var(--card)!important;color:var(--ink)!important;border:0!important;display:flex;align-items:center;justify-content:center;gap:4px;font-weight:600;text-decoration:none}
+.exrow .gpxb:hover{background:color-mix(in srgb,var(--acc) 18%,var(--card))!important}
+#heatCtl{display:flex;align-items:center;gap:5px;padding:6px 8px;box-sizing:border-box;overflow:hidden;background:color-mix(in srgb,#fc4c02 8%,var(--card))}
+#heatCtl[hidden]{display:none}
+#heatCtl #hcBl{width:72px}
+#heatCtl #hcCol{width:56px}
+#heatCtl label{display:flex;align-items:center;gap:4px;flex:1;min-width:70px;margin:0;font-size:13px}
+#heatCtl input[type=range]{flex:1;width:0;min-width:40px;accent-color:#fc4c02;margin:0}
+#heatCtl b{font-size:11px;min-width:28px;text-align:right;color:var(--ink);flex:none}
+#heatCtl select{flex:none;padding:0 2px!important;width:62px;min-height:28px;height:28px;padding:0 4px;font-size:12px;margin:0}
+@media(max-width:760px){ #heatCtl{flex-wrap:wrap} #heatCtl label{flex-basis:100%} #heatCtl select{flex:1;max-width:none} }
 </style>
 </head>
 <body>
@@ -536,7 +551,7 @@ body:not(.acoustic) .acOnly{display:none!important}
     <option value="custom">🔗 Własne proxy (np. Cloudflare Worker) – działa też na iPadzie</option>
   </select>
   <input type="text" id="stUrl" placeholder="https://your-proxy…/{sport}/{color}/{z}/{x}/{y}.png" hidden>
-  <label>Opacity</label><input type="range" id="stOp" min="0" max="1" step="0.05" value="0.7">
+  <label>Opacity</label><input type="range" id="stOp" min="0.05" max="1" step="0.05" value="0.3">
   <div class="card2 wiz" id="extWiz">
     <div class="ch">🧩 Heatmapa z Twoim kontem Strava – Chrome na komputerze</div>
     <a class="wbtn" href="https://chromewebstore.google.com/detail/tampermonkey/dhdgffkkebhmkfjojejmpbldmpobfkfo" target="_blank" rel="noopener"><b>1</b> Zainstaluj <b>Tampermonkey</b> (Chrome Web Store)</a>
@@ -616,6 +631,7 @@ if(!['custom','ext'].includes($('stSrc').value)) $('stSrc').value='ext';   // ol
 if(!$('stAct').value) $('stAct').value='sport_MountainBikeRide';
 ['stOn'].forEach(id => { const v = LS.get(id,null); if(v!==null) $(id).checked = v; });
 ['stOp'].forEach(id => { const v = LS.get(id,null); if(v!==null) $(id).value = v; });
+if(!LS.get('stOp30',false)){ $('stOp').value='0.3'; LS.set('stOp','0.3'); LS.set('stOp30',true); }   // heatmap starts as a light 30 % overlay
 
 // ---------- map ----------
 const view = LS.get('view',{c:[50.06,19.94],z:12}); // default: Kraków
@@ -708,13 +724,14 @@ function stravaUrl(){
 function setStrava(){
   if(stLayer) map.removeLayer(stLayer); stLayer=null;
   const src=$('stSrc').value; $('stUrl').hidden = src!=='custom'; $('extWiz').hidden = src!=='ext';
+  if(window.__heatCtlFill) setTimeout(window.__heatCtlFill,0);
   if(!$('stOn').checked) return;
   if(src==='custom' && !$('stUrl').value.trim()) return;
   const att='Heatmap &copy; <a href="https://www.strava.com/maps/global-heatmap" target="_blank">Strava</a>';
   const l = src==='ext'
     ? new HeatLayer({a:$('stAct').value,c:$('stCol').value,maxNativeZoom:15,maxZoom:19,opacity:+$('stOp').value,zIndex:5,attribution:att})
     : L.tileLayer(stravaUrl().u,{maxNativeZoom:15,maxZoom:19,opacity:+$('stOp').value,zIndex:5,attribution:att});
-  stLayer=l.addTo(map);
+  stLayer=l.addTo(map); if(typeof applyHeatBlend==='function') applyHeatBlend();
   let fails=0, ok=0; l.on('tileload',()=>ok++);
   l.on('tileerror',e=>{ if(++fails!==6 || ok) return;
     if($('stAct').value==='sport_EMountainBikeRide'){ $('stAct').value='sport_MountainBikeRide'; LS.set('stAct','sport_MountainBikeRide'); msg('Heatmapa eMTB nie przychodzi – przełączam na MTB.',true); setStrava(); return; }
@@ -2637,6 +2654,22 @@ const TR = L.Control.extend({options:{position:'topright'},onAdd(){
   return d; }});
 new TB().addTo(map); new TR().addTo(map);
 $('tbType').parentNode.appendChild(makeLayerCtl());   // layers button sits in the card header
+{ const hc=document.createElement('div'); hc.id='heatCtl'; hc.hidden=true;
+  hc.innerHTML=`<label title="Przezroczystość heatmapy">🔥<input type="range" id="hcOp" min="0.05" max="1" step="0.05"><b id="hcOpV"></b></label>
+    <select id="hcAct" title="Rodzaj aktywności"></select><select id="hcCol" title="Kolory"></select><select id="hcBl" title="Dopasowanie do mapy">
+      <option value="normal">Zwykła</option><option value="multiply">Ciemna</option><option value="screen">Jasna</option><option value="hard-light">Mocna</option></select>`;
+  $('tbType').parentNode.after(hc);
+  const SH={sport_MountainBikeRide:'MTB',ride:'Rower',sport_EMountainBikeRide:'eMTB',sport_EBikeRide:'eBike',sport_GravelRide:'Gravel',sport_Ride:'Szosa',all:'Wszystko',run:'Pieszo',winter:'Zima'};
+  $('hcAct').innerHTML=[...$('stAct').options].map(o=>`<option value="${o.value}">${SH[o.value]||o.textContent}</option>`).join('');
+  $('hcCol').innerHTML=[...$('stCol').options].map(o=>`<option value="${o.value}">${o.textContent}</option>`).join('');
+  const fill=()=>{ hc.hidden=!$('stOn').checked; $('hcOp').value=$('stOp').value; $('hcOpV').textContent=Math.round($('stOp').value*100)+'%'; $('hcAct').value=$('stAct').value; $('hcCol').value=$('stCol').value; $('hcBl').value=LS.get('stBlend','normal'); applyHeatBlend(); };
+  window.__heatCtlFill=fill;
+  $('hcOp').oninput=()=>{ $('stOp').value=$('hcOp').value; $('stOp').oninput(); $('hcOpV').textContent=Math.round($('hcOp').value*100)+'%'; };
+  $('hcAct').onchange=()=>{ $('stAct').value=$('hcAct').value; $('stAct').dispatchEvent(new Event('change')); };
+  $('hcCol').onchange=()=>{ $('stCol').value=$('hcCol').value; $('stCol').dispatchEvent(new Event('change')); };
+  $('hcBl').onchange=()=>{ LS.set('stBlend',$('hcBl').value); applyHeatBlend(); };
+  ['stOn','stOp','stAct','stCol'].forEach(id=>$(id).addEventListener('change',fill)); fill(); }
+function applyHeatBlend(){ const el=stLayer&&stLayer.getContainer&&stLayer.getContainer(); if(el) el.style.mixBlendMode=LS.get('stBlend','normal'); }
 { const hb=document.createElement('button'); hb.id='heatBtn'; hb.title='Heatmapa Stravy'; hb.textContent='🔥'; $('tbType').parentNode.insertBefore(hb,$('tbType').nextSibling);
   const sync=()=>hb.classList.toggle('on',$('stOn').checked); sync();
   hb.onclick=()=>{ $('stOn').checked=!$('stOn').checked; $('stOn').dispatchEvent(new Event('change')); sync(); };
