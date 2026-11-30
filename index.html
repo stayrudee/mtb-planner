@@ -3549,7 +3549,7 @@ $('tbAdd').onclick=()=>setAddMode(!addMode);
   });
 }
 // ---------- 3D view (like Strava / Komoot / Mapy.com 3D): MapLibre GL terrain + Mapy.com map, follow-cam flyover with live stats ----------
-{ const ML='https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl'; let libP=null, m3=null, fly=null, exag=1, C=[], CS=[], L0=0, rider=null, pos=0, speed=1, v3base=LS.get('v3base','aerial'), lblOn=LS.get('v3lbl',true);
+{ const ML='https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl'; let libP=null, m3=null, fly=null, exag=1, C=[], CS=[], L0=0, rider=null, pos=0, speed=1, v3base=LS.get('v3base2','vector'), lblOn=LS.get('v3lbl',true);
   const loadLib=()=>libP||(libP=new Promise((res,rej)=>{ const c=document.createElement('link'); c.rel='stylesheet'; c.href=ML+'.css'; document.head.appendChild(c);
     const sc=document.createElement('script'); sc.src=ML+'.js'; sc.onload=()=>res(window.maplibregl); sc.onerror=()=>{ libP=null; rej(new Error('Nie udało się wczytać silnika 3D')); }; document.head.appendChild(sc); }));
   const ov=document.createElement('div'); ov.id='v3d'; ov.hidden=true;
@@ -3683,19 +3683,27 @@ $('tbAdd').onclick=()=>setAddMode(!addMode);
     CS=(routeRaw||[]).slice(); C=[0]; for(let i=1;i<CS.length;i++) C.push(C[i-1]+map.distance(CS[i-1],CS[i])); L0=C[C.length-1]||0; pos=0;
     const has=CS.length>1; $('v3Hud').hidden=!has; $('v3Kt').textContent=(L0/1000).toFixed(1).replace('.',',');
     const cur=curRouteId&&libAll().find(r=>r.id===curRouteId); $('v3Name').textContent=cur?cur.name:(has?`${(L0/1000).toFixed(1).replace('.',',')} km · ↗${$('sUp').textContent} m`:'');
-    const ms=v3base==='aerial'?'aerial':($('base').value==='winter'?'winter':'outdoor'), size=(devicePixelRatio>1&&ms!=='aerial'&&netQ()==='hi')?'256@2x':'256'; $('v3Base').textContent=v3base==='aerial'?'Mapa':'Satelita';
+    const ms=v3base==='aerial'?'aerial':($('base').value==='winter'?'winter':'outdoor'), size=(devicePixelRatio>1&&ms!=='aerial'&&netQ()==='hi')?'256@2x':'256'; const BN={vector:'Mapa 3D',aerial:'Satelita',map:'Mapy.com'}; $('v3Base').textContent=BN[v3base]||'Mapa 3D';
     const DEM='https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png';
     const style={version:8,
       sources:{ base:{type:'raster',tiles:[key?`https://api.mapy.com/v1/maptiles/${ms}/${size}/{z}/{x}/{y}?apikey=${encodeURIComponent(key)}`:'https://tile.openstreetmap.org/{z}/{x}/{y}.png'],tileSize:256,maxzoom:19,attribution:key?MAPY_ATTR:'© OpenStreetMap'},
                 dem:{type:'raster-dem',tiles:['https://tiles.mapterhorn.com/{z}/{x}/{y}.webp'],encoding:'terrarium',tileSize:512,maxzoom:netQ()==='hi'?14:12,attribution:'<a href="https://mapterhorn.com/attribution" target="_blank">© Mapterhorn</a>'},
                 hs:{type:'raster-dem',tiles:['https://tiles.mapterhorn.com/{z}/{x}/{y}.webp'],encoding:'terrarium',tileSize:512,maxzoom:netQ()==='hi'?14:12},
                 demAws:{type:'raster-dem',tiles:[DEM],encoding:'terrarium',tileSize:256,maxzoom:14,attribution:'Teren: AWS Terrain Tiles'} },
-      layers:[{id:'base',type:'raster',source:'base',paint:{'raster-fade-duration':250,'raster-resampling':'linear'}},
-              {id:'hs',type:'hillshade',source:'hs',paint:{'hillshade-exaggeration':.22,'hillshade-shadow-color':'#22303a','hillshade-highlight-color':'#ffffff','hillshade-illumination-anchor':'map'}}],
+      layers:[{id:'base',type:'raster',source:'base',paint:{'raster-fade-duration':250,'raster-resampling':'linear'}}],
       terrain:{source:'dem',exaggeration:exag},
       sky:{'sky-color':'#7fa2c4','horizon-color':'#e6ebe4','fog-color':'#e6ebe4','sky-horizon-blend':.5,'horizon-fog-blend':.7,'fog-ground-blend':.25,'atmosphere-blend':['interpolate',['linear'],['zoom'],0,1,12,0]}};
+    // default "Mapa 3D": a vector map (OpenFreeMap, OpenStreetMap data) – text and lines scale smoothly with zoom like in Strava/Komoot,
+    // instead of raster tiles whose labels jump in size at every zoom step; relief shading from the same terrain data
+    let st=style;
+    if(v3base==='vector'){ try{ const vs=await fetch('https://tiles.openfreemap.org/styles/liberty').then(r=>{ if(!r.ok) throw 0; return r.json(); });
+        vs.sources={...vs.sources,dem:style.sources.dem,hs:style.sources.hs,demAws:style.sources.demAws};
+        const iw=vs.layers.findIndex(l=>l.type==='symbol'); const hs={id:'hs',type:'hillshade',source:'hs',paint:{'hillshade-exaggeration':.45,'hillshade-shadow-color':'#3b4a40','hillshade-highlight-color':'#ffffff','hillshade-accent-color':'#5a6b5e','hillshade-illumination-anchor':'viewport'}};
+        vs.layers.splice(iw<0?vs.layers.length:iw,0,hs);
+        vs.layers.forEach(l=>{ if(l.type==='line' && /path_pedestrian/.test(l.id) && !/casing/.test(l.id)){ l.paint=Object.assign({},l.paint,{'line-color':'#8a5a2b','line-opacity':.95}); } });
+        vs.terrain=style.terrain; vs.sky=style.sky; st=vs; }catch(_){ toast('Mapa 3D niedostępna – używam Mapy.com'); } }
     if(m3) m3.remove();
-    m3=new gl.Map({container:'v3dMap',style,center:[map.getCenter().lng,map.getCenter().lat],zoom:Math.min(13,map.getZoom()),pitch:65,bearing:-20,maxPitch:80,
+    m3=new gl.Map({container:'v3dMap',style:st,center:[map.getCenter().lng,map.getCenter().lat],zoom:Math.min(13,map.getZoom()),pitch:65,bearing:-20,maxPitch:80,
       antialias:netQ()==='hi',pixelRatio:netQ()==='hi'?Math.min(2,devicePixelRatio||1):1,fadeDuration:220,maxTileCacheSize:netQ()==='hi'?null:120,attributionControl:{compact:true}}); FEAT=[];
     // fewer different zoom levels on screen = even sharpness from the foreground to the horizon (no patchwork of blurry and sharp tiles)
     try{ if(m3.setSourceTileLodParams) m3.setSourceTileLodParams(netQ()==='hi'?3:4, netQ()==='hi'?2:3); }catch(_){}
@@ -3724,7 +3732,7 @@ $('tbAdd').onclick=()=>setAddMode(!addMode);
   $('v3Sp').onclick=()=>{ speed=speed>=4?.5:speed*2; $('v3Sp').textContent=(speed===.5?'½':speed)+'×'; };
   $('v3Top').onclick=()=>{ if(!m3) return; const flat=m3.getPitch()<10; m3.easeTo({pitch:flat?65:0,duration:700}); $('v3Top').textContent=flat?'2D':'3D'; };
   $('v3Lbl').onclick=()=>{ lblOn=$('v3Lbl').classList.toggle('on'); LS.set('v3lbl',lblOn); if(m3) ['info','topo'].forEach(l=>{ try{ m3.setLayoutProperty(l,'visibility',lblOn?'visible':'none'); }catch(_){} }); };
-  $('v3Base').onclick=()=>{ v3base=v3base==='aerial'?'map':'aerial'; LS.set('v3base',v3base); const keep=m3&&{c:m3.getCenter(),z:m3.getZoom(),b:m3.getBearing(),p:m3.getPitch()}; open3d().then(()=>{ if(keep&&m3) m3.once('load',()=>m3.jumpTo({center:keep.c,zoom:keep.z,bearing:keep.b,pitch:keep.p})); }); };
+  $('v3Base').onclick=()=>{ v3base={vector:'aerial',aerial:'map',map:'vector'}[v3base]||'vector'; LS.set('v3base2',v3base); const keep=m3&&{c:m3.getCenter(),z:m3.getZoom(),b:m3.getBearing(),p:m3.getPitch()}; open3d().then(()=>{ if(keep&&m3) m3.once('load',()=>m3.jumpTo({center:keep.c,zoom:keep.z,bearing:keep.b,pitch:keep.p})); }); };
   // scrub the profile: jump the camera there (like Strava's flyover timeline)
   { const pf=$('v3Prof'); let dn=false; const seek=e=>{ const r=pf.getBoundingClientRect(); pos=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width))*L0; if(m3) camAt(pos,dn===1?400:60); dn=2; };
     pf.addEventListener('pointerdown',e=>{ dn=1; stopFly(); try{ pf.setPointerCapture(e.pointerId); }catch(_){} seek(e); });
