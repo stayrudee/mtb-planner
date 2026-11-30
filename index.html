@@ -428,6 +428,9 @@ body:not(.acoustic) .acOnly{display:none!important}
 .bkc .brand{width:34px!important;height:34px!important;border-radius:50%!important;background:#111!important;color:#fff!important;font:800 17px/1 'DM Sans',system-ui,sans-serif!important;letter-spacing:0!important;box-shadow:0 0 0 1px var(--line)}
 .selMag{position:relative;width:30px;height:30px;border-radius:50%;border:2px solid #fff;background:var(--card);color:var(--ink);display:flex;align-items:center;justify-content:center;padding:0;box-shadow:0 2px 8px #0006;cursor:pointer;animation:fadeIn .2s both}
 .selMag.on{background:#7048e8;color:#fff}
+.selMag.del .ic{width:16px;height:16px}
+.selMag.del:hover{background:var(--danger);color:#fff}
+.selMag::after{width:auto!important;white-space:nowrap!important}
 .selMag:hover{transform:scale(1.1)}
 .selMag::after{content:attr(data-tip);position:absolute;left:36px;top:50%;transform:translateY(-50%);width:210px;padding:7px 10px;border-radius:9px;background:var(--ink);color:var(--card);font:600 12px/1.35 'DM Sans',system-ui,sans-serif;text-align:left;white-space:normal;box-shadow:0 4px 14px #0005;opacity:0;pointer-events:none;transition:opacity .15s}
 .selMag:hover::after,.selMag:focus-visible::after{opacity:1}
@@ -878,11 +881,11 @@ const markers = L.layerGroup().addTo(map);
 const selMagLayer=L.layerGroup().addTo(map);
 function drawSelMag(){
   selMagLayer.clearLayers(); if(selIdx<0 || !pts[selIdx] || pts.length<2) return;
-  const k=selIdx, ks=[k,k+1].filter(i=>i>0&&i<pts.length), on=ks.length&&ks.every(i=>pts[i].rt==='heat');
-  const tip = on ? 'Odklej od heatmapy: odcinki do i od tego punktu wrócą do zwykłego routowania' : 'Przyklej do heatmapy Stravy: odcinki do i od tego punktu pójdą po śladach';
+  const k=selIdx, tip='Usuń punkt '+(k===0?'startu':k===pts.length-1?'mety':k);   // trash beside the selected point (glue to heatmap: 🧲 in the toolbar)
   const m=L.marker([pts[k].lat,pts[k].lng],{zIndexOffset:2100,icon:L.divIcon({className:'',iconSize:[30,30],iconAnchor:[-16,40],
-    html:`<button class="selMag${on?' on':''}" data-tip="${tip}" aria-label="${tip}">${MAG_SVG}</button>`})});
-  m.on('click',()=>$('tbSlide').click()); selMagLayer.addLayer(m);
+    html:`<button class="selMag del" data-tip="${tip}" aria-label="${tip}">${ICON.trash}</button>`})});
+  m.on('click',()=>{ if(!pts[k]) return; commit(); pts.splice(k,1); if(pts[k]) delete pts[k].track; selIdx=-1; optsOpen=-1; recompute(); toast('🗑 Punkt usunięty'); });
+  selMagLayer.addLayer(m);
 }
 function drawMarkers(){
   markers.clearLayers(); if(typeof drawSelMag==='function') try{ drawSelMag(); }catch(e){}
