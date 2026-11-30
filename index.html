@@ -324,6 +324,19 @@ body:not(.acoustic) .acOnly{display:none!important}
 .wpOpts button{margin:0;min-height:36px;font-size:13px}
 .exrow .gpxb{font-size:12.5px;padding:0 4px}
 @media(max-width:760px){ .exrow .gpxb span{display:none} .exrow .gpxb{font-size:16px} }
+#heatDlg{position:fixed;inset:0;z-index:5000;background:#0006;display:flex;align-items:center;justify-content:center;animation:fadeIn .2s}
+#heatDlg[hidden]{display:none}
+#heatDlg .hcard{position:relative;background:var(--card);color:var(--ink);border-radius:16px;box-shadow:0 20px 60px #0006;padding:20px 22px;width:min(420px,92vw)}
+#heatDlg h3{margin:0 0 14px;font-size:18px}
+#heatDlg .hx{position:absolute;right:10px;top:10px;border:0;background:none;font-size:18px;color:var(--mut)}
+.hstep{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+.hstep b{flex:none;width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--line);font-size:14px}
+.hstep.done b{background:#2f9e44;color:#fff}
+.hstep span{flex:1}
+.hbtn{flex:none;background:#fc4c02;color:#fff!important;text-decoration:none;font-weight:700;padding:8px 14px;border-radius:10px;white-space:nowrap}
+.hnote{color:var(--mut);font-size:13px;margin:12px 0 0}
+#heatBtn{border:0;border-left:1px solid var(--line);border-radius:0;background:none;width:44px;min-height:40px;font-size:17px;filter:grayscale(1);opacity:.7}
+#heatBtn.on{filter:none;opacity:1;background:#fc4c0222}
 </style>
 </head>
 <body>
@@ -2294,7 +2307,35 @@ $('rtype').onchange = ()=>{ const L_=LEVEL[$('rtype').value]; if(L_){ $('ebCrr')
 $('base').onchange = ()=>{ LS.set('base',$('base').value); setBase(); };
 $('baseFx').onchange = ()=>{ LS.set('baseFx',$('baseFx').value); applyBaseFx(); };
 $('key').onchange = ()=>{ key=$('key').value.trim(); LS.set('key',key); setBase(); recompute(); };
-['stOn','stAct','stCol','stSrc','stUrl'].forEach(id=>$(id).onchange=()=>{ LS.set(id,$(id).type==='checkbox'?$(id).checked:$(id).value); setStrava(); });
+['stOn','stAct','stCol','stSrc','stUrl'].forEach(id=>$(id).onchange=()=>{ LS.set(id,$(id).type==='checkbox'?$(id).checked:$(id).value); setStrava(); if(id==='stOn' && $('stOn').checked && $('stSrc').value==='ext') heatCheck(true); });
+// ---------- Strava heatmap in Chrome: one-button setup (official extension + your Strava login) ----------
+const IS_CHROME = /Chrome\//.test(navigator.userAgent) && !/Edg\/|OPR\/|CriOS/.test(navigator.userAgent) && !/Mobile|iPad|iPhone|Android/.test(navigator.userAgent);
+const EXT_URL='https://chromewebstore.google.com/detail/strava-heatmap/eglbcifjafncknmpmnelckombmgddlco';
+async function heatProbe(){ try{ await heatFetch(grayUrl('all',8,141,87)); return 'ok'; }catch(e){ return e.status===0?'noext':(e.status===401||e.status===403)?'login':'err'; } }
+function heatDlg(state){
+  let d=$('heatDlg'); if(!d){ d=document.createElement('div'); d.id='heatDlg'; document.body.appendChild(d); }
+  const step=(n,txt,done,act)=>`<div class="hstep ${done?'done':''}"><b>${done?'✓':n}</b><span>${txt}</span>${act||''}</div>`;
+  d.innerHTML = `<div class="hcard"><button class="hx" data-h="close">✕</button><h3>🔥 Heatmapa Stravy</h3>
+    ${!IS_CHROME?`<p>Heatmapa z Twoim kontem działa w <b>Chrome na komputerze</b> (z oficjalnym rozszerzeniem). Na iPadzie użyj własnego proxy – <a href="https://github.com/stayrudee/mtb-planner/blob/main/tools/STRAVA-PROXY.md" target="_blank" rel="noopener">instrukcja</a>.</p>`:`
+    ${step(1,'Dodaj rozszerzenie „Strava Heatmap”',state!=='noext',state==='noext'?`<a class="hbtn" href="${EXT_URL}" target="_blank" rel="noopener">Dodaj do Chrome</a>`:'')}
+    ${step(2,'Zaloguj się do Stravy',state==='ok',state==='login'?`<a class="hbtn" href="https://www.strava.com/maps/global-heatmap" target="_blank" rel="noopener">Zaloguj w Stravie</a>`:'')}
+    ${step(3,'Heatmapa na mapie',state==='ok','')}
+    <p class="hnote">${state==='ok'?'Gotowe – heatmapa jest włączona.':'Po każdym kroku wróć do tej karty – sprawdzę sam.'}</p>`}
+    </div>`;
+  d.hidden=false;
+  d.onclick=e=>{ if(e.target===d || e.target.closest('[data-h=close]')) d.hidden=true; };
+}
+async function heatCheck(fromToggle){
+  if($('stSrc').value!=='ext') return;
+  const st=await heatProbe();
+  if(st==='ok'){ if(!$('stOn').checked){ $('stOn').checked=true; LS.set('stOn',true); } setStrava(); if($('heatDlg') && !$('heatDlg').hidden) heatDlg('ok'); if(!fromToggle) toast('🔥 Heatmapa Stravy włączona'); setTimeout(()=>{ if($('heatDlg')) $('heatDlg').hidden=true; },1500); return st; }
+  if(fromToggle || ($('heatDlg') && !$('heatDlg').hidden)) heatDlg(st);
+  return st;
+}
+// re-check when the user comes back from the Web Store / Strava tab
+addEventListener('focus',()=>{ if($('heatDlg') && !$('heatDlg').hidden) heatCheck(false); });
+// computer Chrome: if the extension + login already work, turn the heatmap on by itself (once)
+if(IS_CHROME && !LS.get('heatAuto',false)) setTimeout(async()=>{ if(await heatProbe()==='ok'){ LS.set('heatAuto',true); heatCheck(false); } },2500);
 $('stOp').oninput = ()=>{ LS.set('stOp',$('stOp').value); stLayer&&stLayer.setOpacity(+$('stOp').value); };
 $('brTest').onclick=async()=>{
   const out=[], el=$('brDiag'), src=$('stSrc').value; el.textContent='Sprawdzam…';
@@ -2546,6 +2587,10 @@ const TR = L.Control.extend({options:{position:'topright'},onAdd(){
   return d; }});
 new TB().addTo(map); new TR().addTo(map);
 $('tbType').parentNode.appendChild(makeLayerCtl());   // layers button sits in the card header
+{ const hb=document.createElement('button'); hb.id='heatBtn'; hb.title='Heatmapa Stravy'; hb.textContent='🔥'; $('tbType').parentNode.insertBefore(hb,$('tbType').nextSibling);
+  const sync=()=>hb.classList.toggle('on',$('stOn').checked); sync();
+  hb.onclick=()=>{ $('stOn').checked=!$('stOn').checked; $('stOn').dispatchEvent(new Event('change')); sync(); };
+  $('stOn').addEventListener('change',sync); }
 $('lyrBtn').onclick=()=>{ $('lyrPanel').hidden=!$('lyrPanel').hidden; $('lyrStrava').href=$('lStrava').href; syncLyr(); };
 $('lyrPanel').addEventListener('change',e=>{
   const t=e.target;
