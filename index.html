@@ -878,9 +878,9 @@ function drawMarkers(){
     const cls = (p.charge?'wp c':isS?'wp s flag':isF?'wp e flag':'wp n'+(i>99?' w2':''))+(i===moveIdx?' mv':'')+(i===selIdx?' sel':'')+(loop?' loop':''), sz=44;
     const ic = p.charge?'⚡':isS?'<svg viewBox="0 0 24 24" width="14" height="14"><path d="M7 4l13 8-13 8z" fill="#fff"/></svg>':isF?'🏁':String(i);
     const m = L.marker([p.lat,p.lng],{draggable:true,zIndexOffset:p.charge?1500:isS?1700:isF?1650:1600,title:p.name||(isS?'Start':isF?'Meta':'Punkt '+i),icon:L.divIcon({className:'',html:`<div class="wpHit"><div class="${cls}">${ic}</div></div>`,iconSize:[sz,sz],iconAnchor:[sz/2,sz/2]})});
-    m.on('dragstart',()=>{ commit(); binShow(m.getLatLng()); });
+    m.on('dragstart',()=>{ commit(); binIdx=i; binShow(m.getLatLng()); });
     m.on('drag',e=>binHover(e.target.getLatLng()));
-    m.on('dragend',e=>{ if(binHide()){ pts.splice(i,1); if(pts[i]) delete pts[i].track; selIdx=-1; optsOpen=-1; recompute(); toast('🗑 Punkt usunięty'); return; }
+    m.on('dragend',e=>{ binIdx=-1; if(binHide()){ pts.splice(i,1); if(pts[i]) delete pts[i].track; selIdx=-1; optsOpen=-1; recompute(); toast('🗑 Punkt usunięty'); return; }
       const ll=e.target.getLatLng(); pts[i].lat=ll.lat; pts[i].lng=ll.lng; delete pts[i].track; delete pts[i].heatFail; if(pts[i].auto) delete pts[i].name; recompute(); nameLater(pts[i]); });
     m.on('click',()=>selectPoint(i===selIdx?-1:i,{open:false}));
     markers.addLayer(m);
@@ -965,7 +965,11 @@ function dispKmNear(ll){
   return bk;
 }
 // drag-to-delete: a bin appears next to the point being dragged; drop on it to remove the point
-let binEl=null, binAt=null, binHot=false;
+let binEl=null, binAt=null, binHot=false, binIdx=-1;
+// safety net: if the dragged marker got redrawn mid-drag (no dragend), finish here so the bin never stays on screen
+['pointerup','touchend','mouseup','pointercancel'].forEach(ev=>document.addEventListener(ev,()=>setTimeout(()=>{
+  if(!binAt) return; const i=binIdx; binIdx=-1; const del=binHide();
+  if(del && i>=0 && pts[i]){ pts.splice(i,1); if(pts[i]) delete pts[i].track; selIdx=-1; optsOpen=-1; recompute(); toast('🗑 Punkt usunięty'); } },80),true));
 function binShow(ll){
   const mc=map.getContainer(), r=mc.getBoundingClientRect(), p=map.latLngToContainerPoint(ll);
   binAt=L.point(Math.max(34,Math.min(r.width-34,p.x)), p.y+(p.y<110?84:-84));   // just above the point (below it near the top edge)
