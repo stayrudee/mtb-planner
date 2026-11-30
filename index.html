@@ -261,6 +261,7 @@ body:not(.acoustic) .acOnly{display:none!important}
 .foodP .fi{width:22px;height:22px;border-radius:50%;background:#2f9e44;display:flex;align-items:center;justify-content:center;font-size:12px;flex:none}
 .foodP.hut{border-color:#8f5a2b}.foodP.hut .fi{background:#8f5a2b}
 .foodP.mini{padding:2px}
+.foodP.l{flex-direction:row-reverse;transform:translate(calc(-100% + 13px),-50%);padding:2px 2px 2px 8px}
 .foodP small{display:block;font-weight:500;font-size:10px;color:#555}
 .supP{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;font:800 11px/1 'DM Sans',system-ui,sans-serif;padding:4px 7px;border-radius:7px;color:#fff;border:1.5px solid #fff;box-shadow:0 1px 4px #0007}
 .supP.off{background:#868e96}.supP.eco{background:#2f9e44}.supP.trail{background:#e67700}.supP.turbo{background:#c92a2a}
@@ -1388,17 +1389,24 @@ function drawSupport(){
 }
 function drawFood(){
   foodLayer.clearLayers();
-  if(pts.length<2 || map.getZoom()<11 || corr.sig!==routeSig()) return;
-  const planned=new Set((batt?batt.stops:[]).map(x=>x.spot&&x.spot.id)); (batt?batt.stops:[]).forEach(x=>{ if(!x.spot&&x.lat!=null) corr.list.forEach(c=>{ if(map.distance([c.s.lat,c.s.lng],[x.lat,x.lng])<60) planned.add(c.s.id); }); }); const mini=map.getZoom()<13, placed=[];
-  // always at the real spot (no shifting); huts first, then the closest to the route; a crowded spot shows only one
-  corr.list.filter(c=>(c.s.kind==='food'||c.s.kind==='hut') && c.dist<=600 && !planned.has(c.s.id))
-    .sort((a,b)=>(a.s.kind==='hut'?0:1)-(b.s.kind==='hut'?0:1) || a.dist-b.dist).slice(0,40).forEach(c=>{
+  if(pts.length<2 || !legs.length || map.getZoom()<11) return;
+  const ri=routeIndex(); if(!ri) return;
+  // every hut / food place we know of (route corridor + huts loaded on the map), measured against the CURRENT route
+  const pool=new Map(); (corr.list||[]).forEach(c=>pool.set(c.s.id,c.s)); for(const sp of spots.values()) if(sp.kind==='hut'||sp.kind==='food') pool.set(sp.id,sp);
+  const planned=new Set();
+  (batt?batt.stops:[]).forEach(x=>{ const lat=x.spot?x.spot.lat:x.lat, lng=x.spot?x.spot.lng:x.lng; if(lat==null) return;
+    for(const sp of pool.values()) if(map.distance([sp.lat,sp.lng],[lat,lng])<60) planned.add(sp.id); });
+  const mini=map.getZoom()<13, placed=[];
+  [...pool.values()].filter(sp=>(sp.kind==='food'||sp.kind==='hut') && !planned.has(sp.id))
+    .map(sp=>({s:sp,...nearestOnRoute(ri,sp.lat,sp.lng)})).filter(c=>c.dist<=(c.s.kind==='hut'?2500:600))
+    .sort((a,b)=>(a.s.kind==='hut'?0:1)-(b.s.kind==='hut'?0:1) || a.dist-b.dist).slice(0,80).forEach(c=>{
       const ll=L.latLng(c.s.lat,c.s.lng), p=map.latLngToLayerPoint(ll), hut=c.s.kind==='hut';
       const w=mini?26:Math.max(textW((c.s.name||'').slice(0,24),6.6),textW((hut?'schronisko turystyczne':'jedzenie')+' · km 00.0',5.6))+40;
-      const bx=mini?BOX(p.x,p.y,26,26):{x1:p.x-16,y1:p.y-17,x2:p.x-13+w+3,y2:p.y+17};
-      if(!freeBox(bx)) return; placed.push(p); occ.push(bx);
+      // name to the right, else to the left, else just the icon – hidden only if even the icon has no room
+      const opts = mini ? [['mini',BOX(p.x,p.y,26,26)]] : [['r',{x1:p.x-16,y1:p.y-17,x2:p.x-13+w+3,y2:p.y+17}],['l',{x1:p.x+13-w-3,y1:p.y-17,x2:p.x+16,y2:p.y+17}],['mini',BOX(p.x,p.y,26,26)]];
+      const pick=opts.find(([,b])=>freeBox(b)); if(!pick) return; const [side,bx]=pick; placed.push(p); occ.push(bx);
       const fm=L.marker(ll,{zIndexOffset:1100,icon:L.divIcon({className:'',iconSize:[0,0],
-        html:`<div class="foodP ${hut?'hut':''} ${mini?'mini':''}"><span class="fi">${hut?'🛖':'🍴'}</span>${mini?'':`<span>${esc((c.s.name||'').slice(0,24))}<small>${hut?'schronisko turystyczne':'jedzenie'} · km ${c.km.toFixed(1)}</small></span>`}</div>`})})
+        html:`<div class="foodP ${hut?'hut':''} ${side}"><span class="fi">${hut?'🛖':'🍴'}</span>${side==='mini'?'':`<span>${esc((c.s.name||'').slice(0,24))}<small>${hut?'schronisko turystyczne':'jedzenie'} · km ${c.km.toFixed(1)}</small></span>`}</div>`})})
         .bindPopup(`<div class="pop"><b>${hut?'🛖':'🍴'} ${esc(c.s.name||'')}</b><div class="k">${hut?'Schronisko turystyczne – jedzenie, woda, często gniazdko':'Jedzenie / napoje'} · km ${c.km.toFixed(1)} · ${Math.round(c.dist)} m od trasy</div>${c.s.note?`<div>${esc(c.s.note)}</div>`:''}</div>`); fm.__id=c.s.id; foodLayer.addLayer(fm);
     });
 }
@@ -1857,7 +1865,7 @@ function refreshSpots(){
   clearTimeout(spotTimer);
   spotTimer=setTimeout(async()=>{
     if(!$('chOn').checked || map.getZoom()<10) { drawSpots(); return; }
-    try{ await loadOsmSpots(map.getBounds().pad(0.3)); }catch(e){ if(!corr.sig) $('chInfo').textContent='Schroniska z OpenStreetMap nie załadowały się teraz; miejsca społeczności są widoczne.'; }
+    try{ const n0=spots.size; await loadOsmSpots(map.getBounds().pad(0.3)); if(spots.size!==n0 && pts.length>1) layoutRouteIcons(); }catch(e){ if(!corr.sig) $('chInfo').textContent='Schroniska z OpenStreetMap nie załadowały się teraz; miejsca społeczności są widoczne.'; }
     drawSpots();
   },600);
 }
