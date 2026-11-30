@@ -460,6 +460,96 @@ body:not(.acoustic) .acOnly{display:none!important}
 .msPin{width:26px;height:26px;color:#c92a2a;filter:drop-shadow(0 2px 3px #0006)}
 .msPin .ic{width:26px;height:26px;fill:#fff}
 @media(max-width:760px){ #mapSearch{left:10px;right:10px;width:auto;min-width:0;top:8px} #mapSearch .msIn{height:38px} #map .leaflet-top{top:50px} }
+
+/* =================== OUTRIDER THEME – one look for every menu, card and icon =================== */
+:root{--acc:#7c9082;--acc-hi:#9aab9e;--sand:#ced4bf;--acc-fg:#0a0a0a;--disp:'Anton','Impact','Arial Narrow Bold',sans-serif;--rad:14px}
+@media(prefers-color-scheme:dark){:root{--card:#111312;--line:#262a27;--bg:#0a0a0a;--mut:#9ba29c}}
+/* map overlays: same glassy card everywhere */
+.tb,.tr,#mapSearch .msIn,.mapLogo h1,.leaflet-control-zoom.leaflet-bar,#msList,.v3bar button,.dragBin,.selMag{border-radius:var(--rad)!important;border:1px solid var(--line)!important;
+  background:color-mix(in srgb,var(--card) 88%,transparent)!important;-webkit-backdrop-filter:blur(14px) saturate(1.2);backdrop-filter:blur(14px) saturate(1.2);box-shadow:0 8px 28px #0003,0 1px 2px #0002!important}
+.tb button,.leaflet-control-zoom.leaflet-bar a{background:transparent!important;border-color:var(--line)!important;transition:background .15s,color .15s,transform .12s}
+.tb button:hover:not(.on):not(:disabled),.leaflet-control-zoom.leaflet-bar a:hover{background:color-mix(in srgb,var(--acc) 18%,transparent)!important}
+.tb button.on,.trh .seg button.on,.trh .seg button[aria-pressed=true],#heatBtn.on,.seg2 button.on,#bkMenu button.on,button.on{background:var(--acc)!important;color:var(--acc-fg)!important;border-color:var(--acc)!important}
+.tb button.on .ic{color:var(--acc-fg)}
+.tb button:active:not(:disabled){transform:scale(.92)}
+/* logo pill = the splash title */
+.mapLogo h1{font:400 19px/1 var(--disp)!important;letter-spacing:.04em;text-transform:uppercase;padding:0 14px 0 8px!important;height:40px!important}
+.mapLogo h1>*{transform:skewX(-7deg)}
+/* numbers in the display face */
+.sum b,.stats b,#bPct,.effg b,.pstats b{font-family:var(--disp)!important;font-weight:400!important;letter-spacing:.02em}
+.sum b{font-size:19px!important}
+.sum small,.stats span,.effg span{text-transform:uppercase;letter-spacing:.12em;font-size:9.5px!important;font-weight:600}
+.stats b{font-size:28px!important}
+#bPct{font-size:34px!important;color:var(--acc)}
+.bbar i{background:linear-gradient(90deg,var(--acc),var(--sand))!important}
+.miniEl{color:var(--acc)}
+@media(prefers-color-scheme:dark){.miniEl{color:var(--sand)}}
+.trh .seg button{font-weight:700;letter-spacing:.02em}
+/* panel sections */
+#panel h2[data-i]{display:flex;align-items:center;gap:10px;margin:0;padding:14px 4px 12px;border:0;cursor:pointer;user-select:none;-webkit-user-select:none;
+  font:400 17px/1 var(--disp);letter-spacing:.06em;text-transform:uppercase;color:var(--ink)}
+#panel h2[data-i] #wpCount{font:600 12px 'DM Sans',system-ui,sans-serif;color:var(--mut);letter-spacing:0}
+.psec h2[data-i]{white-space:nowrap}
+#panel h2[data-i] .pwrStrava{font:700 10px 'DM Sans',system-ui,sans-serif;color:#fc4c02;letter-spacing:.04em;text-transform:none}
+.psI{display:grid;place-items:center;width:30px;height:30px;flex:none;border-radius:9px;background:color-mix(in srgb,var(--acc) 20%,transparent);color:var(--acc);transform:skewX(-7deg)}
+.psI .ic{width:17px;height:17px;transform:skewX(7deg)}
+.psC{margin-left:auto;display:grid;place-items:center;color:var(--mut);transition:transform .25s}
+.psC .ic{width:18px;height:18px}
+.psec{border-top:1px solid var(--line);position:relative}
+.psec::before{content:'';position:absolute;left:0;top:-1px;width:42px;height:2px;background:var(--acc);transform:skewX(-30deg);opacity:0;transition:opacity .2s}
+.psec:not(.closed)::before{opacity:1}
+.psec.closed .psC{transform:rotate(-90deg)}
+.psec.closed .psecB{display:none}
+.psecB{padding:0 2px 16px;animation:dropIn .2s both}
+#panel h2[data-i]:hover .psI{background:var(--acc);color:var(--acc-fg)}
+/* controls */
+#panel label{font-size:11.5px;text-transform:uppercase;letter-spacing:.08em;font-weight:600;color:var(--mut)}
+#panel label.chk{text-transform:none;letter-spacing:0;font-size:14px;font-weight:500;color:var(--ink);gap:12px;margin:10px 0}
+#panel input[type=text],#panel input[type=password],#panel select{border-radius:10px!important;border:1px solid var(--line)!important;background:var(--card)!important;min-height:40px}
+#panel input:focus,#panel select:focus,#mapSearch .msIn:focus-within{outline:none;border-color:var(--acc)!important;box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 30%,transparent)!important}
+.chk input[type=checkbox]{-webkit-appearance:none;appearance:none;flex:none;width:38px;height:22px;margin:0;border-radius:999px;background:var(--line);position:relative;cursor:pointer;transition:background .2s;border:0}
+.chk input[type=checkbox]::after{content:'';position:absolute;left:3px;top:3px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0004;transition:transform .2s}
+.chk input[type=checkbox]:checked{background:var(--acc)}
+.chk input[type=checkbox]:checked::after{transform:translateX(16px)}
+input[type=range]{accent-color:var(--acc)}
+#panel button:not(.pri):not(.on):not([class*=wp]):not(.psec h2 *){border-radius:10px}
+#panel .row>button,#panel>button,#panel .psecB>button,#rtSave,#chAdd,#ovAdd,#stvConn,#brTest,#bOptApply{font-weight:700;font-size:12.5px;letter-spacing:.08em;text-transform:uppercase;border-radius:10px}
+button.pri{background:var(--acc)!important;border-color:var(--acc)!important;color:var(--acc-fg)!important;clip-path:polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%);border-radius:0!important;padding:8px 20px}
+button.pri:hover{background:var(--acc-hi)!important}
+.seg2 button{font-weight:700;letter-spacing:.06em;text-transform:uppercase;font-size:12.5px}
+.card2,.batt,.stats>div{border-radius:var(--rad)!important}
+.card2 .ch{font:400 14px/1 var(--disp);letter-spacing:.06em;text-transform:uppercase}
+.wbtn b{background:var(--acc)!important;color:var(--acc-fg)!important}
+.links a{border-radius:10px!important;font-weight:700;letter-spacing:.04em}
+.note{line-height:1.5}
+/* toast: card with a sage edge */
+#toast{background:color-mix(in srgb,var(--card) 92%,transparent)!important;color:var(--ink)!important;border:1px solid var(--line);border-left:4px solid var(--acc);border-radius:12px!important;
+  -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);box-shadow:0 12px 34px #0005;font-size:15px!important}
+/* menu tab */
+#split{background:var(--acc)!important;color:var(--acc-fg)!important}
+#split .tabTxt{font:400 13px/1 var(--disp)!important;letter-spacing:.14em;text-transform:uppercase}
+/* popups and menus */
+.leaflet-popup-content-wrapper{border-radius:var(--rad)!important;border:1px solid var(--line)}
+#lyrPanel,#bkMenu{border-radius:var(--rad)!important}
+#lyrPanel .lh{font:400 13px/1 var(--disp);letter-spacing:.08em;text-transform:uppercase;color:var(--ink)}
+.pop .chgHere,.leaflet-popup .chgHere{background:var(--acc)!important;color:var(--acc-fg)!important;border-color:var(--acc)!important;font-weight:700}
+.v3bar button{font-weight:700;letter-spacing:.04em}
+.legLab{border-radius:999px}
+#lyrPanel label.lyO{display:flex;align-items:center;gap:10px;padding:3px 2px;margin:2px 0;color:var(--ink);font-size:13.5px;font-weight:500;text-transform:none;letter-spacing:0}
+#lyrPanel label.lyO input{-webkit-appearance:none;appearance:none;margin:0 0 0 auto;flex:none;width:34px;height:20px;border-radius:999px;background:var(--line);position:relative;cursor:pointer;transition:background .2s}
+#lyrPanel label.lyO input::after{content:'';position:absolute;left:3px;top:3px;width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0004;transition:transform .2s}
+#lyrPanel label.lyO input:checked{background:var(--acc)}
+#lyrPanel label.lyO input:checked::after{transform:translateX(14px)}
+.lyI{display:grid;place-items:center;width:26px;height:26px;flex:none;border-radius:8px;background:color-mix(in srgb,var(--acc) 18%,transparent);color:var(--acc)}
+.lyI .ic{width:15px;height:15px}
+.chips{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:4px 0 6px}
+.chips label{white-space:nowrap;color:var(--ink);display:flex!important;align-items:center;justify-content:center;margin:0!important;padding:8px 6px!important;border:1px solid var(--line);border-radius:10px;font-size:12.5px;font-weight:600;cursor:pointer;text-align:center;transition:background .15s,color .15s}
+.chips label input{position:absolute;opacity:0;pointer-events:none}
+.chips label:has(input:checked){background:var(--acc);color:var(--acc-fg);border-color:var(--acc)}
+.fxrow.chips{grid-template-columns:repeat(4,1fr)}
+.fxrow.chips label{font-size:11.5px;padding:8px 2px!important}
+#lyrSeg,.lyrlink{display:flex!important;align-items:center;gap:8px}
+#lyrSeg .ic,.lyrlink .ic{width:16px;height:16px;flex:none}
 </style>
 </head>
 <body>
@@ -490,24 +580,24 @@ body:not(.acoustic) .acOnly{display:none!important}
     <div class="pshead"><div class="pstats" id="profStats"></div><button id="profFold" title="Zwiń / rozwiń profil">▾</button></div>
     <div class="pbox"><svg id="prof"></svg><div id="profTip" hidden></div><button id="profReset" hidden title="Pokaż całość">⤢ Całość</button></div>
   </div>
-  <h2>Punkty trasy <span id="wpCount"></span></h2>
+  <h2 data-i="pin" data-open="1">Punkty trasy <span id="wpCount"></span></h2>
   <div id="wpList" class="wplist"></div>
 
   <div class="stats">
     <div><b id="sDist">0</b><span>km</span></div>
-    <div><b id="sUp">–</b><span>m climb</span></div>
-    <div><b id="sTime">–</b><span>est. time</span></div>
+    <div><b id="sUp">–</b><span>m w górę</span></div>
+    <div><b id="sTime">–</b><span>czas jazdy</span></div>
   </div>
   <div class="batt" id="battBox">
-    <div class="bhead"><b id="bPct">–</b><span id="bLbl">battery used</span></div>
+    <div class="bhead"><b id="bPct">–</b><span id="bLbl">zużycie baterii</span></div>
     <div class="bbar"><i id="bFill"></i></div>
     <svg id="bSpark" viewBox="0 0 300 70" preserveAspectRatio="none" aria-label="Bateria wzdłuż trasy"></svg>
     <div class="bmodes" id="bModes"></div>
     <div id="chargePlan" class="wplist"></div>
-    <div class="opt" id="bOpt" hidden><span id="bOptTxt"></span> <button id="bOptApply">Use it</button></div>
+    <div class="opt" id="bOpt" hidden><span id="bOptTxt"></span> <button id="bOptApply">Ustaw</button></div>
   </div>
   <div class="card2" id="effBox" hidden>
-    <div class="ch">💪 Wysiłek <span id="effMode"></span></div>
+    <div class="ch">Wysiłek <span id="effMode"></span></div>
     <div class="effg">
       <div><b id="eKcal">–</b><span>kcal</span></div><div><b id="eAvgW">–</b><span>śr. moc W</span></div>
       <div><b id="eKJ">–</b><span>kJ pracy</span></div><div><b id="eWkg">–</b><span>W/kg pod górę</span></div>
@@ -515,189 +605,191 @@ body:not(.acoustic) .acOnly{display:none!important}
     <div class="note" id="eNote"></div>
   </div>
   <div class="card2" id="foodBox" hidden>
-    <div class="ch">🎒 Zabierz na trasę</div>
+    <div class="ch">Zabierz na trasę</div>
     <ul id="foodList"></ul>
     <div class="note">Orientacyjnie, wg ogólnych zaleceń dla wysiłku wytrzymałościowego. Dopasuj do pogody i siebie.</div>
   </div>
-
-  <div class="legend grl" id="grLegend" hidden></div>
-  <label class="chk"><input type="checkbox" id="grOn" checked> Colour route by gradient (ClimbPro style)</label>
-  <label class="chk"><input type="checkbox" id="gpOn" checked> Gradient % labels along the route</label>
-  <label class="chk"><input type="checkbox" id="poiOn" checked> 🛖 Nazwy schronisk i barów przy trasie</label>
-  <label class="chk"><input type="checkbox" id="supOn" checked> ⚡ Plakietki wspomagania przy podjazdach</label>
-  <label class="chk"><input type="checkbox" id="legOn" checked> ↔ Odległość i czas między punktami</label>
-  <label class="chk"><input type="checkbox" id="penAuto" checked> ✏️ Apple Pencil zawsze rysuje trasę (palec przesuwa mapę)</label>
   <div id="msg"></div>
   <div id="steepList" class="wplist steep"></div>
 
-  <h2>🚴 Ty i rower</h2>
-  <div class="seg2 bikeSeg"><button data-v="ebike">⚡ eBike</button><button data-v="acoustic">🦵 Acoustic</button></div>
+  <h2 data-i="layers">Na mapie</h2>
+  <div class="legend grl" id="grLegend" hidden></div>
+  <label class="chk"><input type="checkbox" id="grOn" checked> Kolory nachylenia na trasie</label>
+  <label class="chk"><input type="checkbox" id="gpOn" checked> Podpisy nachylenia (%)</label>
+  <label class="chk"><input type="checkbox" id="legOn" checked> Odległość i czas między punktami</label>
+  <label class="chk"><input type="checkbox" id="poiOn" checked> Nazwy schronisk i barów przy trasie</label>
+  <label class="chk"><input type="checkbox" id="supOn" checked> Plakietki wspomagania przy podjazdach</label>
+  <label class="chk"><input type="checkbox" id="penAuto" checked> Apple Pencil zawsze rysuje trasę (palec przesuwa mapę)</label>
+
+  <h2 data-i="bike">Ty i rower</h2>
+  <div class="seg2 bikeSeg"><button data-v="ebike">eBike</button><button data-v="acoustic">Bez silnika</button></div>
   <div class="grid2">
-    <div><label>You + gear (kg)</label><input type="text" inputmode="numeric" id="ebRider" value="85"></div>
+    <div><label>Ty + sprzęt (kg)</label><input type="text" inputmode="numeric" id="ebRider" value="85"></div>
     <div class="ebOnly"><label>eBike (kg)</label><input type="text" inputmode="numeric" id="ebBike" value="24.5"></div>
-    <div class="acOnly"><label>Bike (kg)</label><input type="text" inputmode="numeric" id="acBike" value="14"></div>
-    <div><label>Your climbing power (W)</label><input type="text" inputmode="numeric" id="ebPow" value="150"></div>
-    <div><label>Terrain</label><select id="ebCrr"><option value="0.015">Gravel / forest road</option><option value="0.025" selected>Mixed trail</option><option value="0.035">Rough, roots, rocks</option><option value="0.05">Mud / soft</option></select></div>
+    <div class="acOnly"><label>Rower (kg)</label><input type="text" inputmode="numeric" id="acBike" value="14"></div>
+    <div><label>Twoja moc pod górę (W)</label><input type="text" inputmode="numeric" id="ebPow" value="150"></div>
+    <div><label>Nawierzchnia</label><select id="ebCrr"><option value="0.015">Szuter / droga leśna</option><option value="0.025" selected>Mieszany szlak</option><option value="0.035">Kamienie, korzenie</option><option value="0.05">Błoto / miękko</option></select></div>
   </div>
-  <p class="note">Climbing power = what you hold on a long climb (fit amateur ~150–200 W, e-bike riders often ~100–150 W).</p>
+  <p class="note">Moc pod górę = ile trzymasz na długim podjeździe (wytrenowany amator ~150–200 W, na eBike'u często ~100–150 W).</p>
 
   <div class="ebOnly">
-  <h2>eBike battery &amp; motor</h2>
+  <h2 data-i="batt">Bateria i silnik</h2>
   <label>Mój rower</label>
   <select id="ebModel">
-    <option value="kenevo2">⚡ Specialized Turbo Kenevo 2 – 700 Wh, 2.2 (565 W)</option>
-    <option value="levosl2">🪶 Specialized Turbo Levo SL 2 – 320 Wh, SL 1.2 (320 W)</option>
-    <option value="custom">✏️ Inny rower (własne dane)</option>
+    <option value="kenevo2">Specialized Turbo Kenevo 2 – 700 Wh, 2.2 (565 W)</option>
+    <option value="levosl2">Specialized Turbo Levo SL 2 – 320 Wh, SL 1.2 (320 W)</option>
+    <option value="custom">Inny rower (własne dane)</option>
   </select>
-  <label class="chk" id="ebExtRow" hidden><input type="checkbox" id="ebExt"> 🔋 Range Extender +160 Wh (w koszyku na bidon, +0,9 kg)</label>
-  <label class="chk"><input type="checkbox" id="ebOn" checked> Show battery estimate</label>
+  <label class="chk" id="ebExtRow" hidden><input type="checkbox" id="ebExt"> Range Extender +160 Wh (w koszyku na bidon, +0,9 kg)</label>
+  <label class="chk"><input type="checkbox" id="ebOn" checked> Pokazuj prognozę baterii</label>
   <div class="grid2">
-    <div><label>Tryb</label><select id="ebMode"><option value="auto">🤖 Auto – wg stylu jazdy</option><option value="eco">Stały Eco</option><option value="trail">Stały Trail</option><option value="turbo">Stały Turbo</option><option value="c">Własne %</option></select></div>
+    <div><label>Tryb</label><select id="ebMode"><option value="auto">Auto – wg stylu jazdy</option><option value="eco">Stały Eco</option><option value="trail">Stały Trail</option><option value="turbo">Stały Turbo</option><option value="c">Własne %</option></select></div>
     <div><label>Styl jazdy (Auto)</label><select id="ebStyle"><option value="eco">Eco – oszczędnie</option><option value="bal" selected>Balans</option><option value="piec">Piec – na maksa</option></select></div>
     <div><label>Eco %</label><input type="text" inputmode="numeric" id="ebVEco" value="25"></div>
     <div><label>Trail %</label><input type="text" inputmode="numeric" id="ebVTrail" value="50"></div>
     <div><label>Turbo %</label><input type="text" inputmode="numeric" id="ebVTurbo" value="100"></div>
     <div><label>Własne %</label><input type="text" inputmode="numeric" id="ebSup" value="60"></div>
-    <div><label>Battery (Wh)</label><input type="text" inputmode="numeric" id="ebCap" value="700"></div>
-    <div><label>Start charge %</label><input type="text" inputmode="numeric" id="ebStart" value="100"></div>
-    <div><label>Finish with at least %</label><input type="text" inputmode="numeric" id="ebRes" value="10"></div>
-    <div><label>Motor max assist %</label><input type="text" inputmode="numeric" id="ebMaxA" value="410"></div>
-    <div><label>Motor peak power (W)</label><input type="text" inputmode="numeric" id="ebPeak" value="565"></div>
+    <div><label>Bateria (Wh)</label><input type="text" inputmode="numeric" id="ebCap" value="700"></div>
+    <div><label>Naładowanie na starcie %</label><input type="text" inputmode="numeric" id="ebStart" value="100"></div>
+    <div><label>Rezerwa na mecie %</label><input type="text" inputmode="numeric" id="ebRes" value="10"></div>
+    <div><label>Maks. wspomaganie silnika %</label><input type="text" inputmode="numeric" id="ebMaxA" value="410"></div>
+    <div><label>Moc szczytowa silnika (W)</label><input type="text" inputmode="numeric" id="ebPeak" value="565"></div>
   </div>
-  <label>Calibration: <span id="ebCalV">1.00</span>× (raise it if your real rides use more battery)</label>
+  <label>Kalibracja: <span id="ebCalV">1.00</span>× (zwiększ, jeśli w realu zużywasz więcej)</label>
   <input type="range" id="ebCal" min="0.7" max="1.5" step="0.05" value="1">
-  <p class="note">Works for any e-bike: set battery Wh, the motor's max assist (how many times it multiplies your power) and peak watts from its spec sheet. Presets: Kenevo 2 = Turbo 2.2 (410 %, 565 W, 700 Wh); Levo SL 2 = SL 1.2 (≈200 % “2× You”, 320 W, 320 Wh + optional 160 Wh Range Extender). Support % = share of max assist used by your mode; ~72 % battery-to-wheel efficiency assumed.</p>
+  <p class="note">Działa z każdym eBike'iem: wpisz Wh baterii, maksymalne wspomaganie silnika (ile razy mnoży Twoją moc) i moc szczytową ze specyfikacji. Kenevo 2 = Turbo 2.2 (410 %, 565 W, 700 Wh); Levo SL 2 = SL 1.2 (≈200 %, 320 W, 320 Wh + opcjonalny Range Extender 160 Wh). Zakładam ~72 % sprawności bateria → koło.</p>
   </div>
 
-  <h2>Routing</h2>
-  <label>Difficulty / poziom planowania</label>
+  <h2 data-i="road">Prowadzenie trasy</h2>
+  <label>Poziom planowania</label>
   <select id="rtype">
-    <option value="bike_road">🚴 Gravel – drogi i szlaki rowerowe, spokojne drogi</option>
-    <option value="bike_mountain" selected>🚵 MTB – leśne drogi i ścieżki</option>
-    <option value="foot_hiking">🤘🚵 Hardcore – jak trasy piesze, po szlakach turystycznych</option>
-    <option value="heat">🧲 Heat – tryb ręczny: każdy odcinek po heatmapie Stravy</option>
+    <option value="bike_road">Gravel – drogi i szlaki rowerowe, spokojne drogi</option>
+    <option value="bike_mountain" selected>MTB – leśne drogi i ścieżki</option>
+    <option value="foot_hiking">Hard – jak trasy piesze, po szlakach turystycznych</option>
+    <option value="heat">Heat – tryb ręczny: każdy odcinek po heatmapie Stravy</option>
   </select>
-  <p class="note">Mapy.com has no gravel profile, so <b>Gravel</b> = Mapy's road-bike routing (prefers bike paths and quiet roads). <b>Hardcore</b> = Mapy's hiking profile: it can lead onto trails closed to bikes – check signs on the spot. Any single leg can use a different level: tap the point at its end → “Ten odcinek”.</p>
-  <label class="chk"><input type="checkbox" id="snap" checked> Snap to trails (off = straight line for next points)</label>
+  <p class="note">Mapy.com nie ma profilu gravel, więc <b>Gravel</b> = routing szosowy Mapy (woli ścieżki rowerowe i spokojne drogi). <b>Hard</b> = profil pieszy: może poprowadzić szlakiem zamkniętym dla rowerów – sprawdzaj znaki na miejscu. Przełącznik działa od miejsca przełączenia; z zaznaczonym punktem zmienia tylko jego odcinek.</p>
+  <label class="chk"><input type="checkbox" id="snap" checked> Prowadź po szlakach (wyłączone = prosta linia do kolejnych punktów)</label>
   <div class="row">
-    <button id="undo" title="Ctrl+Z">↶ Undo</button>
-    <button id="redo" title="Ctrl+Shift+Z">↷ Redo</button>
-    <button id="rev">⇄ Reverse</button>
-    <button id="loop">⟲ Close loop</button>
-    <button id="clear">Clear</button>
+    <button id="undo" title="Ctrl+Z">Cofnij</button>
+    <button id="redo" title="Ctrl+Shift+Z">Ponów</button>
+    <button id="rev">Odwróć</button>
+    <button id="loop">Zamknij pętlę</button>
+    <button id="clear">Wyczyść</button>
   </div>
-  <h2>Strome odcinki (Uwaga wypych! / Uwaga dzida!)</h2>
-  <div class="grid2">
-    <div><label>🚶 Uwaga wypych! (podjazd) od %</label><input type="text" inputmode="numeric" id="stPush" value="25"></div>
-    <div><label>⚠️ Uwaga dzida! (zjazd) od %</label><input type="text" inputmode="numeric" id="stDown" value="35"></div>
-  </div>
-  <p class="note">Measured over 60 m from the Mapy.com terrain model. On the Kenevo most riders push above ~25%; lower it if you push earlier.</p>
   <div class="row">
-    <button class="pri" id="gpx">Export GPX</button>
+    <button class="pri" id="gpx">Eksport GPX</button>
     <button id="imp">Import GPX</button>
     <input type="file" id="impf" accept=".gpx" hidden>
   </div>
-  <p class="note"><b>Tap</b> the map: info about the place. <b>Press and hold</b>: add a point (on the route: insert it there). <b>Press on the route and drag</b> to stretch it and add a point in between. Right-click does the same on a computer. <b>Two-finger tap</b>: undo, <b>three-finger tap</b>: redo. Drag points to move them; tap a point for options.</p>
-  <h2>Saved routes</h2>
-  <div class="row" style="flex-wrap:nowrap"><input type="text" id="rtName" placeholder="Route name"><button id="rtSave">Save</button></div>
-  <div class="row"><button id="rtShare">Copy share link</button></div>
+  <p class="note"><b>Stuknij</b> mapę: info o miejscu (na komputerze klik dodaje punkt). <b>Przytrzymaj</b>: dodaj punkt (na trasie – wstaw w to miejsce). <b>Przeciągnij trasę</b>, żeby dodać punkt pomiędzy. <b>2× stuknięcie</b> przybliża, <b>3×</b> oddala. Przeciągnij punkt na kosz, żeby go usunąć. Apple Pencil rysuje trasę.</p>
+
+  <h2 data-i="peak">Strome odcinki</h2>
+  <div class="grid2">
+    <div><label>Uwaga wypych! (podjazd) od %</label><input type="text" inputmode="numeric" id="stPush" value="25"></div>
+    <div><label>Uwaga dzida! (zjazd) od %</label><input type="text" inputmode="numeric" id="stDown" value="35"></div>
+  </div>
+  <p class="note">Liczone na 60 m z modelu terenu Mapy.com. Na Kenevo większość prowadzi rower powyżej ~25 %; zmniejsz, jeśli pchasz wcześniej.</p>
+
+  <h2 data-i="save">Zapisane trasy</h2>
+  <div class="row" style="flex-wrap:nowrap"><input type="text" id="rtName" placeholder="Nazwa trasy"><button id="rtSave">Zapisz</button></div>
+  <div class="row"><button id="rtShare">Kopiuj link do trasy</button></div>
   <div id="rtList" class="wplist"></div>
 
   <div class="ebOnly">
-  <h2>Charging spots</h2>
-  <label class="chk"><input type="checkbox" id="chOn" checked> Show huts &amp; chargers</label>
-  <label class="chk"><input type="checkbox" id="chAuto" checked> ⚡ Plan charging stops automatically (like Tesla)</label>
+  <h2 data-i="bolt">Ładowanie</h2>
+  <label class="chk"><input type="checkbox" id="chOn" checked> Pokazuj schroniska i ładowarki</label>
+  <label class="chk"><input type="checkbox" id="chAuto" checked> Planuj postoje na ładowanie automatycznie</label>
   <div class="row">
-    <button id="chAdd">+ Add charging spot</button>
+    <button id="chAdd">Dodaj miejsce ładowania</button>
   </div>
   <div class="grid2">
-    <div><label>Charger speed (Wh/h)</label><input type="text" inputmode="numeric" id="ebRate" value="160"></div>
-    <div><label>Max detour (km)</label><input type="text" inputmode="numeric" id="chDet" value="2"></div>
-    <div><label>Na mecie zostaw % (ładowanie dobiera się do trasy)</label><input type="text" inputmode="numeric" id="chComf" value="10"></div>
+    <div><label>Moc ładowarki (Wh/h)</label><input type="text" inputmode="numeric" id="ebRate" value="160"></div>
+    <div><label>Maks. zjazd z trasy (km)</label><input type="text" inputmode="numeric" id="chDet" value="2"></div>
+    <div><label>Na mecie zostaw %</label><input type="text" inputmode="numeric" id="chComf" value="10"></div>
   </div>
-  <p class="note">When the battery won't last, the planner searches a corridor along the route for tourist mountain huts (schroniska turystyczne / PTTK), e-bike chargers, restaurants, cafés and guesthouses, picks the stops and works out charging time. Spots added by riders are included. Carry your charger!</p>
+  <p class="note">Gdy bateria nie wystarczy, szukam wzdłuż trasy schronisk turystycznych (PTTK), ładowarek, restauracji, kawiarni i pensjonatów, wybieram postój i liczę czas ładowania. Miejsca dodane przez Ciebie też się liczą. Weź ładowarkę!</p>
   <div id="chInfo" class="note"></div>
-
   </div>
 
-  <h2>Base map (Mapy.com)</h2>
+  <h2 data-i="map">Mapa bazowa</h2>
   <select id="base">
-    <option value="outdoor">Outdoor / tourist</option>
-    <option value="basic">Basic</option>
-    <option value="aerial">Aerial</option>
-    <option value="winter">Winter</option>
+    <option value="outdoor">Turystyczna</option>
+    <option value="basic">Podstawowa</option>
+    <option value="aerial">Satelitarna</option>
+    <option value="winter">Zimowa</option>
   </select>
-  <label>Map look / wygląd mapy</label>
+  <label>Wygląd mapy</label>
   <select id="baseFx">
-    <option value="">Normal</option>
-    <option value="dim">Dimmed 50% / przygaszona</option>
-    <option value="bw">Black &amp; white / czarno-biała</option>
-    <option value="bwdim">B&amp;W dimmed / cz-b przygaszona</option>
+    <option value="">Normalna</option>
+    <option value="dim">Przygaszona 50%</option>
+    <option value="bw">Czarno-biała</option>
+    <option value="bwdim">Czarno-biała przygaszona</option>
   </select>
 
-  <h2>Strava heatmap</h2>
-  <label class="chk"><input type="checkbox" id="stOn"> Show heatmap</label>
+  <h2 data-i="flame">Heatmapa Strava</h2>
+  <label class="chk"><input type="checkbox" id="stOn"> Pokazuj heatmapę</label>
   <div class="row" style="flex-wrap:nowrap">
     <select id="stAct">
-      <option value="sport_MountainBikeRide">🚵 MTB</option><option value="ride">🚲 All bikes</option><option value="sport_EMountainBikeRide">⚡🚵 eMTB (experimental)</option>
-      <option value="sport_EBikeRide">⚡🚲 eBike</option><option value="sport_GravelRide">🚴 Gravel</option><option value="sport_Ride">🚴 Road</option>
-      <option value="all">All sports</option><option value="run">Foot</option><option value="winter">Winter</option></select>
-    <select id="stCol"><option value="hot">Hot</option><option value="blue">Blue</option><option value="bluered">Blue-red</option><option value="purple">Purple</option><option value="gray">Gray</option></select>
+      <option value="sport_MountainBikeRide">MTB</option><option value="ride">Wszystkie rowery</option><option value="sport_EMountainBikeRide">eMTB (eksperymentalnie)</option>
+      <option value="sport_EBikeRide">eBike</option><option value="sport_GravelRide">Gravel</option><option value="sport_Ride">Szosa</option>
+      <option value="all">Wszystkie sporty</option><option value="run">Pieszo</option><option value="winter">Zima</option></select>
+    <select id="stCol"><option value="hot">Gorąca</option><option value="blue">Niebieska</option><option value="bluered">Nieb.-czerw.</option><option value="purple">Fioletowa</option><option value="gray">Szara</option></select>
   </div>
   <label>Źródło</label>
   <select id="stSrc">
-    <option value="ext">🧩 Chrome + Tampermonkey (Twoje konto Strava)</option>
-    <option value="custom">🔗 Własne proxy (np. Cloudflare Worker) – działa też na iPadzie</option>
+    <option value="ext">Chrome + Tampermonkey (Twoje konto Strava)</option>
+    <option value="custom">Własne proxy (np. Cloudflare Worker) – działa też na iPadzie</option>
   </select>
   <input type="text" id="stUrl" placeholder="https://your-proxy…/{sport}/{color}/{z}/{x}/{y}.png" hidden>
-  <label>Opacity</label><input type="range" id="stOp" min="0.05" max="1" step="0.05" value="0.6">
+  <label>Przezroczystość</label><input type="range" id="stOp" min="0.05" max="1" step="0.05" value="0.6">
   <div class="card2 wiz" id="extWiz">
-    <div class="ch">🧩 Heatmapa z Twoim kontem Strava – Chrome na komputerze</div>
+    <div class="ch">Heatmapa z Twoim kontem Strava – Chrome na komputerze</div>
     <a class="wbtn" href="https://chromewebstore.google.com/detail/tampermonkey/dhdgffkkebhmkfjojejmpbldmpobfkfo" target="_blank" rel="noopener"><b>1</b> Zainstaluj <b>Tampermonkey</b> (Chrome Web Store)</a>
     <a class="wbtn" href="tools/outrider-strava.user.js" target="_blank" rel="noopener"><b>2</b> Dodaj skrypt <b>Outrider</b> → Install</a>
     <a class="wbtn" href="https://www.strava.com/maps/global-heatmap" target="_blank" rel="noopener"><b>3</b> Zaloguj się na strava.com w tym Chrome</a>
     <div class="note">Chrome: w chrome://extensions → Tampermonkey → Szczegóły włącz „Zezwalaj na skrypty użytkownika”. Oficjalne rozszerzenie „Strava Heatmap” działa tylko na stronach OSM iD i gpx.studio, więc tu nie pomoże. Na iPadzie użyj własnego proxy – <a href="https://github.com/stayrudee/mtb-planner/blob/main/tools/STRAVA-PROXY.md" target="_blank" rel="noopener">instrukcja</a>.</div>
   </div>
-  <button id="brTest">🔍 Sprawdź połączenie z heatmapą</button>
+  <button id="brTest">Sprawdź połączenie z heatmapą</button>
   <div class="note" id="brDiag"></div>
-  <p class="note">⚠️ Strava allows its heatmap only inside Strava (and for tracing into OpenStreetMap); showing it here is at your own risk. Safe option: <a id="lStrava2" target="_blank" rel="noopener">open this view in the Strava heatmap</a>. In the proxy URL you can use {sport} and {color}.</p>
-  <p class="note">🧲 <b>Strava Slide</b>: draw a rough straight line (〰 off), then tap its end point → “Dopasuj do heatmapy”, or 🧲 in the toolbar for all straight legs. Uses the original Slide engine of the Strava Heatmap extension (MIT, Julien Etienne). Works with the extension or your own proxy.</p>
+  <p class="note">Strava pozwala na heatmapę tylko u siebie (i do odrysowywania w OpenStreetMap) – pokazywanie jej tutaj jest na Twoje ryzyko. Bezpieczna opcja: <a id="lStrava2" target="_blank" rel="noopener">otwórz ten widok w heatmapie Stravy</a>. W adresie proxy możesz użyć {sport} i {color}.</p>
+  <p class="note"><b>Klejenie do heatmapy</b>: magnes w lewym pasku przykleja zaznaczony punkt (albo nowe punkty) do śladów heatmapy. Silnik Slide z rozszerzenia Strava Heatmap (MIT, Julien Etienne).</p>
 
-  <h2>My GPX tracks (overlay)</h2>
-  <label class="chk"><input type="checkbox" id="ovOn" checked> Show my tracks</label>
-  <div class="row"><button id="ovAdd">📂 Add GPX files</button><input type="file" id="ovFile" accept=".gpx,application/gpx+xml" multiple hidden></div>
-  <p class="note">Reference layer, not your route: e.g. trails downloaded from trailforks.com (trail page → Download GPX), Garmin courses, friends' rides. Stored only on this device. Tap a track to add it to your route.</p>
+  <h2 data-i="folder">Moje ślady GPX</h2>
+  <label class="chk"><input type="checkbox" id="ovOn" checked> Pokazuj moje ślady</label>
+  <div class="row"><button id="ovAdd">Dodaj pliki GPX</button><input type="file" id="ovFile" accept=".gpx,application/gpx+xml" multiple hidden></div>
+  <p class="note">Warstwa pomocnicza, nie Twoja trasa: np. trasy pobrane z trailforks.com (strona trasy → Download GPX), kursy Garmin, przejazdy znajomych. Zapisane tylko na tym urządzeniu. Stuknij ślad, żeby dodać go do trasy.</p>
   <div id="ovList" class="wplist"></div>
 
-  <h2>Strava segments <span style="font-size:11px;color:#fc4c02;font-weight:700">Powered by Strava</span></h2>
-  <label class="chk"><input type="checkbox" id="stvOn" checked> Show segments</label>
-  <div class="row"><button id="stvConn">Connect Strava</button><button id="stvLoad" class="pri">⭐ Load my starred segments</button></div>
+  <h2 data-i="trophy">Segmenty Strava <span class="pwrStrava">Powered by Strava</span></h2>
+  <label class="chk"><input type="checkbox" id="stvOn" checked> Pokazuj segmenty</label>
+  <div class="row"><button id="stvConn">Połącz ze Stravą</button><button id="stvLoad" class="pri">Wczytaj moje segmenty z gwiazdką</button></div>
   <div id="stvInfo" class="note"></div>
-  <details><summary>Setup (one time, 3 min)</summary>
+  <details><summary>Konfiguracja (raz, 3 min)</summary>
     <ol class="note" style="padding-left:18px">
-      <li>Open <a href="https://www.strava.com/settings/api" target="_blank" rel="noopener">strava.com/settings/api</a> and create an app (any name, website: https://stayrudee.github.io).</li>
-      <li>Set <b>Authorization Callback Domain</b> to <b>stayrudee.github.io</b>.</li>
-      <li>Paste Client ID and Client Secret below, then tap Connect Strava.</li>
+      <li>Otwórz <a href="https://www.strava.com/settings/api" target="_blank" rel="noopener">strava.com/settings/api</a> i utwórz aplikację (dowolna nazwa, strona: https://stayrudee.github.io).</li>
+      <li>W <b>Authorization Callback Domain</b> wpisz <b>stayrudee.github.io</b>.</li>
+      <li>Wklej poniżej Client ID i Client Secret, potem stuknij „Połącz ze Stravą”.</li>
     </ol>
     <div class="grid2"><div><label>Client ID</label><input type="text" id="stvId" inputmode="numeric"></div><div><label>Client Secret</label><input type="password" id="stvSec"></div></div>
-    <label>…or paste an access token (from the same page, valid 6 h)</label><input type="password" id="stvTok">
-    <p class="note">Since Sept 2026 Strava lets hobby apps read only <b>your own starred segments</b> (the “explore” search is reserved for big partners). Star segments on strava.com or in the Strava app, then tap “Load my starred segments”. Data stays only in this browser for max. 7 days (Strava rules). Strava has no e-bike segment filter. Note: since June 2026 Strava requires a paid subscription for API developers.</p>
+    <label>…albo wklej access token (z tej samej strony, ważny 6 h)</label><input type="password" id="stvTok">
+    <p class="note">Od września 2026 Strava pozwala małym aplikacjom czytać tylko <b>Twoje segmenty z gwiazdką</b> (wyszukiwanie „explore” jest dla dużych partnerów). Dodaj gwiazdki na strava.com albo w aplikacji, potem „Wczytaj moje segmenty”. Dane zostają w tej przeglądarce maks. 7 dni (zasady Stravy). Strava nie ma filtra segmentów dla eBike'ów. Od czerwca 2026 API Stravy wymaga płatnej subskrypcji.</p>
   </details>
 
-  <h2>Trails</h2>
-  <label class="chk"><input type="checkbox" id="osmTr" checked> MTB singletracks by difficulty (OpenStreetMap, zoom 13+)</label>
-  <div class="legend"><i style="background:#2f9e44"></i>easy <i style="background:#1c7ed6"></i>medium <i style="background:#e03131"></i>difficult <i style="background:#212529"></i>very difficult <i style="background:#9c36b5"></i>extreme <i style="background:#868e96"></i>no grade</div>
+  <h2 data-i="trail">Single i szlaki</h2>
+  <label class="chk"><input type="checkbox" id="osmTr" checked> Single MTB wg trudności (OpenStreetMap, zoom 13+)</label>
+  <div class="legend"><i style="background:#2f9e44"></i>łatwe <i style="background:#1c7ed6"></i>średnie <i style="background:#e03131"></i>trudne <i style="background:#212529"></i>bardzo trudne <i style="background:#9c36b5"></i>ekstremalne <i style="background:#868e96"></i>bez oceny</div>
   <div id="trInfo" class="note" style="margin-left:26px"></div>
-  <p class="note" style="margin-left:26px">Names show at zoom 14+. Grades from OSM mtb:scale (S0–S4+) or IMBA trail-centre colours.</p>
-  <label class="chk"><input type="checkbox" id="wmOn"> Signed MTB routes (Waymarked Trails)</label>
-  <p class="note">Trailforks: their data may only be used through their (rarely granted) API, so there is no Trailforks layer here. Use “Open this view in → Trailforks”, or download a trail's GPX on trailforks.com and add it under <b>My GPX tracks</b>.</p>
+  <p class="note" style="margin-left:26px">Nazwy od zoomu 14. Trudność z OSM mtb:scale (S0–S4+) albo kolorów IMBA w bike parkach.</p>
+  <label class="chk"><input type="checkbox" id="wmOn"> Oznakowane szlaki MTB (Waymarked Trails)</label>
+  <p class="note">Trailforks pozwala korzystać ze swoich danych tylko przez API (rzadko udostępniane), więc nie ma tu warstwy Trailforks. Użyj „Otwórz ten widok w → Trailforks” albo pobierz GPX trasy z trailforks.com i dodaj w <b>Moje ślady GPX</b>.</p>
 
-  <h2>Open this view in</h2>
-  <div class="links"><a id="lMapy" target="_blank" rel="noopener">Mapy.com</a><a id="lStrava" target="_blank" rel="noopener">Strava heatmap</a><a id="lTf" target="_blank" rel="noopener">Trailforks</a></div>
+  <h2 data-i="ext">Otwórz ten widok w</h2>
+  <div class="links"><a id="lMapy" target="_blank" rel="noopener">Mapy.com</a><a id="lStrava" target="_blank" rel="noopener">Heatmapa Strava</a><a id="lTf" target="_blank" rel="noopener">Trailforks</a></div>
 
-  <h2>Mapy.com API key</h2>
-  <input type="password" id="key" placeholder="Paste your API key" autocomplete="off">
-  <p class="note">Free key at developer.mapy.com → My Account. Stored only in this browser.</p>
+  <h2 data-i="key">Klucz API Mapy.com</h2>
+  <input type="password" id="key" placeholder="Wklej swój klucz API" autocomplete="off">
+  <p class="note">Darmowy klucz na developer.mapy.com → Mój účet. Zapisany tylko w tej przeglądarce.</p>
 </aside>
 <div id="mapCol">
 <div id="map"></div>
@@ -1153,7 +1245,7 @@ async function recompute(){
       if(!pts[i+1].snap || !key){ out.push([[pts[i].lat,pts[i].lng],[pts[i+1].lat,pts[i+1].lng]]); i++; continue; }
       let j = i+1;
       while(j+1 < pts.length && pts[j+1].snap && !pts[j+1].track && rtOf(pts[j+1])===rtOf(pts[i+1]) && j-i < 16) j++;
-      msg('Routing…');
+      msg('Wyznaczam trasę…');
       const coords = await routeChunk(pts.slice(i,j+1), rtOf(pts[i+1]));
       if(my!==reqId) return;
       // off-trail only when there is no ordinary way: the router could not get within 80 m of the point (a click a bit beside a path is just snapped to it) that leg becomes a straight line (🧲 can glue it to the heatmap)
@@ -1468,7 +1560,7 @@ function battAtKm(k){
 function updBattery(){
   const on=$('ebOn').checked && !isAc(); $('battBox').hidden=!on; batt=null;
   if(!on) return;
-  if(!elev){ $('bPct').textContent='–'; $('bLbl').textContent=pts.length<2?'battery used':'battery: waiting for elevation'; $('bFill').style.width='0'; $('bModes').textContent=''; return; }
+  if(!elev){ $('bPct').textContent='–'; $('bLbl').textContent=pts.length<2?'zużycie baterii':'bateria: czekam na wysokości'; $('bFill').style.width='0'; $('bModes').textContent=''; return; }
   const manual = chargeStops(), sup=supSetting();
   const noStop = battEst(sup, manual);
   if(noStop.empty!==null || noStop.left<num('ebRes',10)-0.5){ if($('chAuto').checked) loadCorridor(); }
@@ -1486,7 +1578,7 @@ function updBattery(){
   const stopTxt = batt.stops.map(s=>`⚡ ${s.name||'Charging stop'} (km ${s.km.toFixed(1)}): arrive ${Math.max(0,Math.round(s.arrive/batt.capWh*100))}%, `+
     (s.add>1?`charge ~${Math.ceil(s.min/5)*5} min (+${Math.round(s.add)} Wh)`:'no charge needed')).join('. ');
   const failTxt = plan.fail ? (plan.fail.waiting ? 'Szukam miejsc ładowania… ' : `Brak miejsca ładowania w zasięgu przed km ${plan.fail.km.toFixed(1)} – zwiększ max detour albo dodaj miejsce. `) : '';
-  $('bModes').textContent = failTxt + (batt.empty!==null?`Battery runs out at km ${batt.empty.toFixed(1)}. `:'') + 'Same route: '+modes;
+  $('bModes').textContent = failTxt + (batt.empty!==null?`Bateria skończy się na ${batt.empty.toFixed(1)} km. `:'') + 'Ta sama trasa w trybach: '+modes;
   drawPlan();
   // total time incl. charging
   const chMin=batt.stops.reduce((a,x)=>a+(x.add>1?Math.ceil(x.min/5)*5:0),0);
@@ -1496,10 +1588,10 @@ function updBattery(){
   let best = null;
   for(let s=100;s>=10;s-=10){ if(ok(s)){ best=s; break; } }
   $('bOpt').hidden=false;
-  if(best===100){ $('bOptTxt').innerHTML = `Full <b>Turbo (100%)</b> fits: ${Math.round(leftAt(100))}% left at finish`; }
+  if(best===100){ $('bOptTxt').innerHTML = `Pełne <b>Turbo (100%)</b> starczy: na mecie ${Math.round(leftAt(100))}%`; }
   else if(best===null){ $('bOptTxt').innerHTML = `<b>Not enough battery</b> even at 10% support. Add a charging spot near the route.`; }
   else { const name = best<=40?'Eco':best<=70?'Trail':'Turbo';
-    $('bOptTxt').innerHTML = `Best support: <b>${best}%</b> (set ${name} to ${best}% via MicroTune), ${Math.round(leftAt(best))}% left at finish`; }
+    $('bOptTxt').innerHTML = `Najmocniej: <b>${best}%</b> (ustaw ${name} na ${best}% w MicroTune), na mecie ${Math.round(leftAt(best))}%`; }
   if(stops.some(x=>x.auto)){
     let nb=null; for(let s=100;s>=10;s-=10){ const b=battEst(s,manual); if(b.empty===null && b.left>=res-0.5){ nb=s; break; } }
     $('bOptTxt').innerHTML += nb ? `<br>Bez ładowania: wsparcie <b>${nb}%</b> wystarczy.` : '<br>Bez ładowania nie dojedziesz nawet na 10% wsparcia.';
@@ -2936,16 +3028,16 @@ map.on('zoomend',drawOv);
 ovDB.all().then(v=>{ ovTracks=v||[]; drawOv(); renderOvList(); });
 
 // ---------- layer switcher ----------
-const LAYERS_BASE=[['outdoor','🥾 Turystyczna'],['basic','🗺️ Podstawowa'],['aerial','🛰️ Satelitarna'],['winter','❄️ Zimowa']];
-const LAYERS_OVR=[['stOn','🔥 Strava heatmapa'],['osmTr','🚵 Single (trudność + nazwy)'],['stvOn','🟧 Segmenty Strava'],['ovOn','📂 Moje ślady GPX'],['wmOn','🪧 Szlaki MTB oznakowane'],['grOn','🌈 Kolory nachylenia'],['gpOn','％ Podpisy nachylenia'],['poiOn','🛖 Nazwy schronisk i barów'],['supOn','⚡ Plakietki wspomagania'],['legOn','↔ Odległość i czas między punktami'],['chOn','⚡ Miejsca ładowania']];
+const LAYERS_BASE=[['outdoor','Turystyczna'],['basic','Podstawowa'],['aerial','Satelitarna'],['winter','Zimowa']];
+const LAYERS_OVR=[['stOn','Heatmapa Strava','flame'],['osmTr','Single (trudność + nazwy)','trail'],['stvOn','Segmenty Strava','trophy'],['ovOn','Moje ślady GPX','folder'],['wmOn','Szlaki MTB oznakowane','road'],['grOn','Kolory nachylenia','peak'],['gpOn','Podpisy nachylenia','peak'],['legOn','Odległość i czas','pin'],['poiOn','Schroniska i bary','map'],['supOn','Plakietki wspomagania','bike'],['chOn','Miejsca ładowania','bolt']];
 function makeLayerCtl(){
   const d=L.DomUtil.create('div','lyr');
   d.innerHTML=`<button id="lyrBtn" title="Warstwy mapy">${ICON.layers}<span>Warstwy</span></button><div id="lyrPanel" hidden>
-    <div class="lh">Mapa</div>${LAYERS_BASE.map(([v,t])=>`<label><input type="radio" name="lyrBase" value="${v}"> ${t}</label>`).join('')}
-    <div class="lh">Wygląd mapy</div><div class="fxrow">${[['','Normalna'],['dim','50%'],['bw','Cz-b'],['bwdim','Cz-b 50%']].map(([v,t])=>`<label><input type="radio" name="lyrFx" value="${v}"> ${t}</label>`).join('')}</div>
-    <div class="lh">Nakładki</div>${LAYERS_OVR.map(([id,t])=>`<label><input type="checkbox" data-src="${id}"> ${t}</label>`).join('')}
+    <div class="lh">Mapa</div><div class="chips">${LAYERS_BASE.map(([v,t])=>`<label><input type="radio" name="lyrBase" value="${v}"> ${t}</label>`).join('')}</div>
+    <div class="lh">Wygląd mapy</div><div class="fxrow chips">${[['','Normalna'],['dim','50%'],['bw','Cz-b'],['bwdim','Cz-b 50%']].map(([v,t])=>`<label><input type="radio" name="lyrFx" value="${v}"> ${t}</label>`).join('')}</div>
+    <div class="lh">Nakładki</div>${LAYERS_OVR.map(([id,t,i])=>`<label class="lyO"><span class="lyI">${ICON[i]||''}</span>${t}<input type="checkbox" data-src="${id}"></label>`).join('')}
     <div class="lh">Heatmapa Strava – sport</div><select id="lyrSport">${$('stAct').innerHTML}</select>
-    <button id="lyrSeg">⭐ Pobierz moje segmenty Strava</button><a id="lyrStrava" target="_blank" rel="noopener" class="lyrlink">🔥 Otwórz ten widok w heatmapie Stravy</a></div>`;
+    <button id="lyrSeg">${ICON.trophy} Pobierz moje segmenty Strava</button><a id="lyrStrava" target="_blank" rel="noopener" class="lyrlink">${ICON.ext} Otwórz ten widok w heatmapie Stravy</a></div>`;
   L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d); return d; }
 function syncLyr(){
   document.querySelectorAll('[name=lyrBase]').forEach(r=>r.checked=r.value===$('base').value);
@@ -2978,6 +3070,15 @@ const ICON={
   compass:IC('M15.6 8.4 13.4 13.4 8.4 15.6 10.6 10.6z','<circle cx="12" cy="12" r="9"/>'),
   download:IC('M12 4v11|M7.5 10.5 12 15l4.5-4.5|M5 20h14'),
   pin:IC('M12 21s-6.5-5.6-6.5-11.2a6.5 6.5 0 0 1 13 0C18.5 15.4 12 21 12 21z','<circle cx="12" cy="9.8" r="2.3"/>'),
+  batt:IC('M3 8h15a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H3z|M22 11v2|M6 11v2|M10 11v2'),
+  save:IC('M6 3h12v18l-6-4.5L6 21z'),
+  map:IC('M9 4L3 6.5v13L9 17l6 2.5 6-2.5v-13L15 6.5 9 4z|M9 4v13|M15 6.5v13'),
+  folder:IC('M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2.5h8.5A1.5 1.5 0 0 1 21 9v9.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z'),
+  trophy:IC('M8 4h8v5a4 4 0 0 1-8 0z|M8 6H4.5a3.5 3.5 0 0 0 3.6 4|M16 6h3.5a3.5 3.5 0 0 1-3.6 4|M12 13v4|M8.5 20h7|M10 17h4v3h-4z'),
+  trail:IC('M5 21c2-4 6-5 6-9s-4-4-4-7|M14 21c1-3 5-4 5-8s-3-5-3-8'),
+  ext:IC('M14 4h6v6|M20 4l-9 9|M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5'),
+  key:IC('M14.5 9.5a5 5 0 1 0-4.6 4.98|M14 10l7 7v3h-3v-2h-2v-2h-2l-1.6-1.6'),
+  chev:IC('M6 9l6 6 6-6'),
   cube:IC('M12 2.5l8.5 4.75v9.5L12 21.5l-8.5-4.75v-9.5z|M3.5 7.25L12 12l8.5-4.75|M12 12v9.5'),
   pen:IC('M4 20l1-4.5L15.5 4a2.1 2.1 0 0 1 3 3L8 17.5z|M13.5 6l3 3|M4 20l4.5-1'),
   link:IC('M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1.1 1.1|M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1.1-1.1'),
@@ -3206,6 +3307,20 @@ $('tbAdd').onclick=()=>setAddMode(!addMode);
     recompute(); pts.slice(-40).forEach(p=>{ if(!p.name) nameLater(p); }); toast('✏️ '+msg);
   }
   addEventListener('resize',()=>{ cv.width=0; ink(); });
+}
+// ---------- panel: icon + collapsible sections (state remembered) ----------
+{ const st=LS.get('secOpen',{});
+  document.querySelectorAll('#panel h2[data-i]').forEach(h=>{
+    const id=h.dataset.i, body=document.createElement('div'); body.className='psecB';
+    let n=h.nextSibling; while(n && !(n.nodeType===1 && (n.tagName==='H2' || n.querySelector('h2[data-i]')))){ const nx=n.nextSibling; body.appendChild(n); n=nx; }
+    const sec=document.createElement('section'); sec.className='psec'; h.parentNode.insertBefore(sec,h); sec.appendChild(h); sec.appendChild(body);
+    h.insertAdjacentHTML('afterbegin',`<span class="psI">${ICON[id]||''}</span>`); h.insertAdjacentHTML('beforeend',`<span class="psC">${ICON.chev}</span>`);
+    h.tabIndex=0; h.setAttribute('role','button');
+    const open=st[id]!=null?st[id]:!!h.dataset.open; sec.classList.toggle('closed',!open); h.setAttribute('aria-expanded',open);
+    const tg=()=>{ const o=sec.classList.toggle('closed'); h.setAttribute('aria-expanded',!o); st[id]=!o; LS.set('secOpen',st); };
+    h.addEventListener('click',e=>{ if(e.target.closest('a,button:not(h2)')) return; tg(); });
+    h.addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); tg(); } });
+  });
 }
 // ---------- 3D view: MapLibre GL with terrain (AWS Terrain Tiles, open data) and the Mapy.com map draped on top ----------
 { const ML='https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl'; let libP=null, m3=null, fly=null, exag=1.5;
