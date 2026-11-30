@@ -308,6 +308,8 @@ body:not(.acoustic) .acOnly{display:none!important}
 .tb.two{display:grid!important;grid-template-columns:repeat(2,auto);width:auto!important}
 .tb.two button{border-right:1px solid var(--line)}
 .tb.two button:nth-child(2n){border-right:0}
+.pop .chgHere,.leaflet-popup .chgHere{display:block;width:100%;margin-top:8px;min-height:36px;border:0;border-radius:9px;background:#fab005;color:#1a1a1a;font-weight:700;font-size:14px}
+.pop .chgHere.off{background:var(--line);color:var(--ink)}
 </style>
 </head>
 <body>
@@ -366,6 +368,8 @@ body:not(.acoustic) .acOnly{display:none!important}
   <div class="legend grl" id="grLegend" hidden></div>
   <label class="chk"><input type="checkbox" id="grOn" checked> Colour route by gradient (ClimbPro style)</label>
   <label class="chk"><input type="checkbox" id="gpOn" checked> Gradient % labels along the route</label>
+  <label class="chk"><input type="checkbox" id="poiOn" checked> 🛖 Nazwy schronisk i barów przy trasie</label>
+  <label class="chk"><input type="checkbox" id="supOn" checked> ⚡ Plakietki wspomagania przy podjazdach</label>
   <div id="msg"></div>
   <div id="steepList" class="wplist steep"></div>
 
@@ -1083,7 +1087,8 @@ function battEst(supPct, stops=[]){
     while(si<stops.length && elev.d[i]>=stops[si].km){
       const nextKm = si+1<stops.length ? stops[si+1].km : Infinity;
       let j=i; while(j+1<n && elev.d[j+1]<nextKm) j++;
-      const target = Math.min(capWh, cw[j]-cw[i] + (stops[si].auto ? Math.max(resWh,capWh*num('chComf',35)/100) : resWh));
+      // a place the rider chose → charge to full; automatic stops → just enough to reach the finish with the comfort level
+      const target = stops[si].auto ? Math.min(capWh, cw[j]-cw[i] + Math.max(resWh,capWh*num('chComf',35)/100)) : capWh;
       const add = Math.max(0, target-level);
       done.push({...stops[si], arrive:level, add, min:add/rate*60});
       level += add; si++;
@@ -1314,6 +1319,7 @@ function drawGradLabels(){
 
 { const v=LS.get('gpOn',null); if(v!==null) $('gpOn').checked=v; }
 $('gpOn').onchange=()=>{ LS.set('gpOn',$('gpOn').checked); drawGradLabels(); };
+['poiOn','supOn'].forEach(id=>{ const v=LS.get(id,null); if(v!==null) $(id).checked=v; $(id).onchange=()=>{ LS.set(id,$(id).checked); layoutRouteIcons(); }; });
 
 // ---------- direction arrows ----------
 const arrowLayer = L.layerGroup().addTo(map);
@@ -1372,12 +1378,12 @@ function drawChargePills(){
     if(pick.c.distanceTo(p0)>1) pillLayer.addLayer(L.polyline([ll,at],{interactive:false,color:'#fab005',weight:2.5,opacity:1}));
     pillLayer.addLayer(L.marker(at,{zIndexOffset:1400,icon:L.divIcon({className:'',iconSize:[0,0],
       html:`<div class="chgP ${pick.side}"><span class="ci">⚡</span>${pick.side==='mini'?'':`<span>${t1}<small>${esc(t2)}</small></span>`}</div>`})})
-      .bindPopup(`<div class="pop"><b>⚡ ${i+1}. ${esc(s.name||sp&&sp.name||'')}</b><div class="k">km ${s.km.toFixed(1)}${s.dist?` · ${Math.round(s.dist)} m od trasy`:''} · ${chT}${extra}</div>${sp&&sp.note?`<div>${esc(sp.note)}</div>`:''}</div>`));
+      .bindPopup(`<div class="pop"><b>⚡ ${i+1}. ${esc(s.name||sp&&sp.name||'')}</b><div class="k">km ${s.km.toFixed(1)}${s.dist?` · ${Math.round(s.dist)} m od trasy`:''} · ${chT}${extra}</div>${sp&&sp.note?`<div>${esc(sp.note)}</div>`:''}<button class="chgHere off" data-nochg="${esc(sp?sp.id:'')}" data-lat="${loc.lat}" data-lng="${loc.lng}">✕ Nie ładuj tutaj</button></div>`));
   });
 }
 function drawSupport(){
   supLayer.clearLayers();
-  if(isAc() || !elev || !elev.ll || pts.length<2 || map.getZoom()<12 || !$('ebOn').checked) return;
+  if(isAc() || !elev || !elev.ll || pts.length<2 || map.getZoom()<12 || !$('ebOn').checked || !$('supOn').checked) return;
   const vb=map.getBounds().pad(0.05), auto=supSetting()==='auto', SA=supArray(supSetting()), placed=[];
   // same sections as the gradient % labels (uphill ≥ 3 %), recommended assist beside the track
   runsByClass().map(r=>{ const len=(elev.d[r.b]-elev.d[r.a])*1000, g=len>0?(elev.h[r.b]-elev.h[r.a])/len:0, mid=Math.floor((r.a+r.b)/2);
@@ -1399,7 +1405,7 @@ function drawSupport(){
 }
 function drawFood(){
   foodLayer.clearLayers();
-  if(pts.length<2 || !legs.length || map.getZoom()<11) return;
+  if(pts.length<2 || !legs.length || map.getZoom()<11 || !$('poiOn').checked) return;
   const ri=routeIndex(); if(!ri) return;
   // every hut / food place we know of (route corridor + huts loaded on the map), measured against the CURRENT route
   const pool=new Map(); (corr.list||[]).forEach(c=>pool.set(c.s.id,c.s)); for(const sp of spots.values()) if(sp.kind==='hut'||sp.kind==='food') pool.set(sp.id,sp);
@@ -1413,13 +1419,29 @@ function drawFood(){
       const ll=L.latLng(c.s.lat,c.s.lng), p=map.latLngToLayerPoint(ll), hut=c.s.kind==='hut';
       const w=mini?26:Math.max(textW((c.s.name||'').slice(0,24),6.6),textW((hut?'schronisko turystyczne':'jedzenie')+' · km 00.0',5.6))+40;
       // name to the right, else to the left, else just the icon – hidden only if even the icon has no room
-      const opts = mini ? [['mini',BOX(p.x,p.y,26,26)]] : [['r',{x1:p.x-16,y1:p.y-17,x2:p.x-13+w+3,y2:p.y+17}],['l',{x1:p.x+13-w-3,y1:p.y-17,x2:p.x+16,y2:p.y+17}],['mini',BOX(p.x,p.y,26,26)]];
-      const pick=opts.find(([,b])=>freeBox(b)); if(!pick) return; const [side,bx]=pick; placed.push(p); occ.push(bx);
-      const fm=L.marker(ll,{zIndexOffset:1100,icon:L.divIcon({className:'',iconSize:[0,0],
+      const optsAt=q=> mini ? [['mini',BOX(q.x,q.y,26,26),q]] : [['r',{x1:q.x-16,y1:q.y-17,x2:q.x-13+w+3,y2:q.y+17},q],['l',{x1:q.x+13-w-3,y1:q.y-17,x2:q.x+16,y2:q.y+17},q],['mini',BOX(q.x,q.y,26,26),q]];
+      let pick=optsAt(p).find(([,b])=>freeBox(b));
+      if(!pick && hut) for(const [dx,dy] of [[0,-42],[0,42],[0,-76],[0,76]]){ pick=optsAt(L.point(p.x+dx,p.y+dy)).find(([,b])=>freeBox(b)); if(pick) break; }
+      if(!pick) return; const [side,bx,q]=pick; placed.push(p); occ.push(bx);
+      const at=map.layerPointToLatLng(q); if(q!==p) foodLayer.addLayer(L.polyline([ll,at],{interactive:false,color:'#8f5a2b',weight:2,opacity:.9}));
+      const fm=L.marker(at,{zIndexOffset:1100,icon:L.divIcon({className:'',iconSize:[0,0],
         html:`<div class="foodP ${hut?'hut':''} ${side}"><span class="fi">${hut?'🛖':'🍴'}</span>${side==='mini'?'':`<span>${esc((c.s.name||'').slice(0,24))}<small>${hut?'schronisko turystyczne':'jedzenie'} · km ${c.km.toFixed(1)}</small></span>`}</div>`})})
-        .bindPopup(`<div class="pop"><b>${hut?'🛖':'🍴'} ${esc(c.s.name||'')}</b><div class="k">${hut?'Schronisko turystyczne – jedzenie, woda, często gniazdko':'Jedzenie / napoje'} · km ${c.km.toFixed(1)} · ${Math.round(c.dist)} m od trasy</div>${c.s.note?`<div>${esc(c.s.note)}</div>`:''}</div>`); fm.__id=c.s.id; foodLayer.addLayer(fm);
+        .bindPopup(`<div class="pop"><b>${hut?'🛖':'🍴'} ${esc(c.s.name||'')}</b><div class="k">${hut?'Schronisko turystyczne – jedzenie, woda, często gniazdko':'Jedzenie / napoje'} · km ${c.km.toFixed(1)} · ${Math.round(c.dist)} m od trasy</div>${c.s.note?`<div>${esc(c.s.note)}</div>`:''}${isAc()?'':`<button class="chgHere" data-chg="${esc(c.s.id)}">⚡ Ładuj tutaj</button>`}</div>`); fm.__id=c.s.id; foodLayer.addLayer(fm);
     });
 }
+// ---------- choose / drop a charging place ----------
+const noCharge=new Set(LS.get('noCharge',[]));
+function spotById(id){ return spots.get(id) || ((corr.list||[]).find(c=>c.s.id===id)||{}).s; }
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-chg],[data-nochg]'); if(!b) return; e.preventDefault(); map.closePopup();
+  if(b.dataset.chg){ const sp=spotById(b.dataset.chg); if(!sp) return; noCharge.delete(sp.id); LS.set('noCharge',[...noCharge]);
+    // route through this place as a charging stop; the automatic plan is recalculated around it
+    insertChargeStop(sp); toast(`⚡ Ładowanie: ${sp.name||'tutaj'} – przeliczam`); return; }
+  const lat=+b.dataset.lat, lng=+b.dataset.lng, i=pts.findIndex(p=>p.charge && map.distance([p.lat,p.lng],[lat,lng])<80);
+  if(i>=0){ commit(); pts.splice(i,1); recompute(); }
+  if(b.dataset.nochg){ noCharge.add(b.dataset.nochg); LS.set('noCharge',[...noCharge]); }
+  toast('Ładowanie usunięte – przeliczam'); render();
+});
 // ---------- declutter: route points win, then charging stops, steep icons, % labels, arrows ----------
 let occ=[];   // occupied boxes in layer px: {x1,y1,x2,y2}
 const BOX=(cx,cy,w,h,pad=3)=>({x1:cx-w/2-pad,y1:cy-h/2-pad,x2:cx+w/2+pad,y2:cy+h/2+pad});
@@ -1808,8 +1830,8 @@ function drawSpots(){
       const d=document.createElement('div'); d.className='pop';
       d.innerHTML=`<b>${esc(s.name||'Unnamed')}</b><div class="k">${esc(srcTxt)}${s.kind==='hut'?' · schronisko turystyczne (PTTK / górskie)':''}</div>`+
         (s.note?`<div>${esc(s.note)}</div>`:'')+(s.url?`<div><a href="${esc(s.url)}" target="_blank" rel="noopener">Details</a></div>`:'')+
-        `<button data-a="stop">⚡ Add as charging stop</button>`+(s.src==='mine'?`<a href="${esc(shareUrl(s))}" target="_blank" rel="noopener"><button>Share with community</button></a><button data-a="del">Delete</button>`:'');
-      d.querySelector('[data-a=stop]').onclick=()=>{ map.closePopup(); insertChargeStop(s); };
+        `<button data-a="stop" class="chgHere">⚡ Ładuj tutaj</button>`+(s.src==='mine'?`<a href="${esc(shareUrl(s))}" target="_blank" rel="noopener"><button>Share with community</button></a><button data-a="del">Delete</button>`:'');
+      d.querySelector('[data-a=stop]').onclick=()=>{ map.closePopup(); noCharge.delete(s.id); LS.set('noCharge',[...noCharge]); insertChargeStop(s); toast(`⚡ Ładowanie: ${s.name||'tutaj'} – przeliczam`); };
       const del=d.querySelector('[data-a=del]'); if(del) del.onclick=()=>{ spots.delete(s.id); saveMine(); drawSpots(); map.closePopup(); };
       return d;
     });
@@ -1947,7 +1969,7 @@ function autoPlan(sup, manual){
     let fi=elev.d.findIndex((d,i)=>d>lastKm && b.rem[i]<b.resWh); if(fi<0) fi=elev.d.length-1;
     const failKm=elev.d[fi];
     if(corr.sig!==routeSig()){ out.fail={km:failKm, waiting:true}; break; }
-    const cands=corr.list.filter(c=>c.km>lastKm+0.3 && c.km<=failKm && !stops.some(s=>s.spot&&s.spot.id===c.s.id));
+    const cands=corr.list.filter(c=>c.km>lastKm+0.3 && c.km<=failKm && !noCharge.has(c.s.id) && !stops.some(s=>s.spot&&s.spot.id===c.s.id));
     if(!cands.length){ out.fail={km:failKm}; break; }
     // best spot = a hut we ride past, around the middle of the remaining route (still reachable with the reserve)
     const D=elev.d[elev.d.length-1], ideal=Math.min(failKm, lastKm<0 ? D/2 : lastKm+(D-lastKm)/2), span=Math.max(1,D-Math.max(0,lastKm));
@@ -1962,7 +1984,7 @@ function autoPlan(sup, manual){
     const b=battEst(sup, stops), comf=num('chComf',35);
     if(b.left<comf){
       const D=elev.d[elev.d.length-1], KS={hut:0, charger:.4, food:.9};
-      const c=corr.list.filter(c=>KS[c.s.kind]!==undefined && c.dist<=800 && c.km>D*0.25 && c.km<D*0.8 && !stops.some(s=>Math.abs(s.km-c.km)<1))
+      const c=corr.list.filter(c=>KS[c.s.kind]!==undefined && !noCharge.has(c.s.id) && c.dist<=800 && c.km>D*0.25 && c.km<D*0.8 && !stops.some(s=>Math.abs(s.km-c.km)<1))
         .sort((a,b)=>(KS[a.s.kind]+a.dist/500+Math.abs(a.km-D/2)/D*4)-(KS[b.s.kind]+b.dist/500+Math.abs(b.km-D/2)/D*4))[0];
       if(c){ stops=[...stops,{km:c.km, name:c.s.name, spot:c.s, dist:c.dist, auto:true, comfort:true}].sort((a,b)=>a.km-b.km); out.stops=stops; }
     }
@@ -2326,7 +2348,7 @@ ovDB.all().then(v=>{ ovTracks=v||[]; drawOv(); renderOvList(); });
 
 // ---------- layer switcher ----------
 const LAYERS_BASE=[['outdoor','🥾 Turystyczna'],['basic','🗺️ Podstawowa'],['aerial','🛰️ Satelitarna'],['winter','❄️ Zimowa']];
-const LAYERS_OVR=[['stOn','🔥 Strava heatmapa'],['osmTr','🚵 Single (trudność + nazwy)'],['stvOn','🟧 Segmenty Strava'],['ovOn','📂 Moje ślady GPX'],['wmOn','🪧 Szlaki MTB oznakowane'],['grOn','🌈 Kolory nachylenia'],['gpOn','％ Podpisy nachylenia'],['chOn','⚡ Miejsca ładowania']];
+const LAYERS_OVR=[['stOn','🔥 Strava heatmapa'],['osmTr','🚵 Single (trudność + nazwy)'],['stvOn','🟧 Segmenty Strava'],['ovOn','📂 Moje ślady GPX'],['wmOn','🪧 Szlaki MTB oznakowane'],['grOn','🌈 Kolory nachylenia'],['gpOn','％ Podpisy nachylenia'],['poiOn','🛖 Nazwy schronisk i barów'],['supOn','⚡ Plakietki wspomagania'],['chOn','⚡ Miejsca ładowania']];
 function makeLayerCtl(){
   const d=L.DomUtil.create('div','lyr');
   d.innerHTML=`<button id="lyrBtn" title="Warstwy mapy">🗂️<span>Warstwy</span></button><div id="lyrPanel" hidden>
