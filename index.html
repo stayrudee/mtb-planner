@@ -981,7 +981,8 @@ function buildDisplay(raw, w, px=7){
 }
 let routeRaw=[], routeW=null, elevLLs=null, disp={ll:[],km:[]};
 function sideAtKm(k){ if(!routeW||!routeW.cum) return 0; const C=routeW.cum, m=k*1000; let lo=0,hi=C.length-1; while(hi-lo>1){ const mid=(lo+hi)>>1; if(C[mid]<m) lo=mid; else hi=mid; }
-  return routeW[lo]>0.5 ? 1 : routeW.early[lo] ? -1 : 0; }
+  // the later pass is drawn to the right of its travel, so for BOTH passes the free (outer) side is the right of their own travel
+  return (routeW[lo]>0.5 || routeW.early[lo]) ? 1 : 0; }
 // point px to one side (right of travel = +1) of the display line at km k
 function besideKm(k, side, px){ const a=map.latLngToLayerPoint(dispAtKm(Math.max(0,k-0.01))), b=map.latLngToLayerPoint(dispAtKm(k+0.01)), c=map.latLngToLayerPoint(dispAtKm(k));
   const dx=b.x-a.x, dy=b.y-a.y, n=Math.hypot(dx,dy)||1; return L.point(c.x-dy/n*px*side, c.y+dx/n*px*side); }
