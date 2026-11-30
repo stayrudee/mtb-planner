@@ -687,7 +687,7 @@ addEventListener('message',e=>{ const d=e.data; if(!d||typeof d!=='object') retu
   if(d.type==='outrider-heat-ready'){ const was=bridge.ready; bridge.ready=!!d.ok; bridge.v=d.v; if(!was&&bridge.ready&&typeof heatCheck==='function') heatCheck(false,true); }
   if(d.type==='outrider-heat-res' && bridge.wait.has(d.id)){ const w=bridge.wait.get(d.id); bridge.wait.delete(d.id); clearTimeout(w.t); d.status===200&&d.body ? w.ok(d.body) : w.no(Object.assign(new Error('HTTP '+d.status),{status:d.status})); } });
 postMessage({type:'outrider-heat-ping'},'*'); setTimeout(()=>postMessage({type:'outrider-heat-ping'},'*'),1200);
-function bridgeFetch(url){ return new Promise((ok,no)=>{ const id=++bridge.seq; bridge.wait.set(id,{ok,no,t:setTimeout(()=>{ bridge.wait.delete(id); no(Object.assign(new Error('timeout'),{status:0})); },25000)}); postMessage({type:'outrider-heat-req',id,url},'*'); }); }
+function bridgeFetch(url){ return new Promise((ok,no)=>{ const id=++bridge.seq; bridge.wait.set(id,{ok,no,t:setTimeout(()=>{ bridge.wait.delete(id); no(Object.assign(new Error('timeout'),{status:0})); },9000)}); postMessage({type:'outrider-heat-req',id,url},'*'); }); }
 async function heatFetch(url){
   if(bridge.ready) return bridgeFetch(url);
   let r; try{ r=await fetch(url); }catch(e){ throw Object.assign(new Error('blocked'),{status:0}); }
@@ -718,14 +718,23 @@ function colorize(bmp,color){
 }
 // heat tiles: the current grayscale tiles (same as Strava's site and the official extension), coloured here;
 // a small queue keeps at most 6 requests in flight, newest view first, and drops tiles that left the screen
-const heatQ={active:0, list:[]}, heatTiles=new Map();
+const heatQ={active:0, list:[], inflight:new Set(), last:0}, heatTiles=new Map();
 function heatPump(){
   while(heatQ.active<6 && heatQ.list.length){
     const job=heatQ.list.pop(); if(job.cancelled) continue;           // newest first; skip tiles already gone
     heatQ.active++;
-    heatFetch(job.url).then(job.ok,job.no).finally(()=>{ heatQ.active--; heatPump(); });
+    job.t0=Date.now(); heatQ.inflight.add(job);
+    // one retry for a lost / timed-out request (the userscript can drop a reply when Chrome is busy)
+    heatFetch(job.url).catch(e=>e.status===0 ? heatFetch(job.url) : Promise.reject(e)).then(job.ok,job.no).finally(()=>{ heatQ.inflight.delete(job); heatQ.active--; heatQ.last=Date.now(); heatPump(); });
   }
 }
+function heatWatch(){
+  if(!stLayer || !(stLayer instanceof HeatLayer)) return;
+  const stuck=heatQ.active>=6 && Date.now()-heatQ.last>6000;
+  const el=stLayer.getContainer&&stLayer.getContainer(); const pending=el?el.querySelectorAll('img:not(.leaflet-tile-loaded)').length:0;
+  if(stuck || (pending && heatQ.active===0 && !heatQ.list.some(j=>!j.cancelled))){ heatQ.active=0; heatQ.list=[]; heatQ.inflight.clear(); stLayer.redraw(); }
+}
+let heatWatchT=null;
 function heatGet(url,tile){
   if(heatTiles.has(url)) return Promise.resolve(heatTiles.get(url));
   return new Promise((ok,no)=>{ const job={url,ok:b=>{ heatTiles.set(url,b); if(heatTiles.size>400) heatTiles.delete(heatTiles.keys().next().value); ok(b); },no,cancelled:false}; tile.__job=job; heatQ.list.push(job); heatPump(); });
@@ -1103,6 +1112,7 @@ function applyRouteShift(){
 }
 map.on('zoomend',()=>{ if(routeRaw.length){ applyRouteShift(); drawGrade(); } layoutRouteIcons(); });
 // arrows follow the view; redrawn when the map is idle after a pan
+map.on('moveend',()=>{ clearTimeout(heatWatchT); heatWatchT=setTimeout(heatWatch,4000); });
 let arrT=null; map.on('moveend',()=>{ clearTimeout(arrT); arrT=setTimeout(()=>{ if(routeRaw.length) drawArrows(); },120); });
 
 function render(){
