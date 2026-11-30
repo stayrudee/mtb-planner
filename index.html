@@ -1318,8 +1318,19 @@ function drawGrade(){
   routeLine.setStyle(on?{color:'#fff',weight:9,opacity:.9}:{color:'#e8590c',weight:6,opacity:.95});
   $('grLegend').hidden=!on;
   if(!on) return;
-  // colours cut from the smooth display line by km; butt ends so neighbouring colours meet cleanly
-  runsByClass().forEach(r=>gradLayer.addLayer(L.polyline(disp.km.length?dispSlice(elev.d[r.a],elev.d[r.b]):elev.ll.slice(r.a,r.b+1),{renderer:routeR,interactive:false,color:GRADE_CLS[r.c][1],weight:5,opacity:1,lineCap:'butt',lineJoin:'round'})));
+  // colour sections depend on zoom: pieces shorter than ~16 px on screen are merged with their neighbours and re-coloured
+  // by the merged section's average grade, so a zoomed-out route reads as a few clean colours instead of confetti
+  const runs=runsByClass(), minPx=map.getZoom()>=16?6:map.getZoom()>=14?12:18, mpp=40075016.7*Math.cos(map.getCenter().lat*Math.PI/180)/Math.pow(2,map.getZoom()+8);
+  const pxLen=(a,b)=>(elev.d[b]-elev.d[a])*1000/mpp, merged=[];
+  for(const r of runs){
+    const last=merged[merged.length-1];
+    if(last && (pxLen(last.a,last.b)<minPx || pxLen(r.a,r.b)<minPx)){ last.b=r.b; }
+    else merged.push({a:r.a,b:r.b});
+  }
+  merged.forEach(m=>{ const len=(elev.d[m.b]-elev.d[m.a])*1000, g=len>0?(elev.h[m.b]-elev.h[m.a])/len:0; m.c=gradeCls(g); });
+  // join neighbours that ended up with the same colour
+  const fin=[]; merged.forEach(m=>{ const l=fin[fin.length-1]; if(l && l.c===m.c) l.b=m.b; else fin.push(m); });
+  fin.forEach(r=>gradLayer.addLayer(L.polyline(disp.km.length?dispSlice(elev.d[r.a],elev.d[r.b]):elev.ll.slice(r.a,r.b+1),{renderer:routeR,interactive:false,color:GRADE_CLS[r.c][1],weight:5,opacity:1,lineCap:'round',lineJoin:'round',smoothFactor:1})));
 }
 
 // ---------- Strava Slide: pull a rough line onto the brightest heatmap trail ----------
