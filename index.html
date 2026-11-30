@@ -3543,7 +3543,7 @@ $('tbAdd').onclick=()=>setAddMode(!addMode);
   });
 }
 // ---------- 3D view (like Strava / Komoot / Mapy.com 3D): MapLibre GL terrain + Mapy.com map, follow-cam flyover with live stats ----------
-{ const ML='https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl'; let libP=null, m3=null, fly=null, exag=LS.get('v3ex',1.3), C=[], CS=[], L0=0, rider=null, pos=0, speed=1, v3base=LS.get('v3base','aerial'), MK=[], lblOn=true;
+{ const ML='https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl'; let libP=null, m3=null, fly=null, exag=LS.get('v3ex',1.3), C=[], CS=[], L0=0, rider=null, pos=0, speed=1, v3base=LS.get('v3base','aerial'), lblOn=LS.get('v3lbl',true);
   const loadLib=()=>libP||(libP=new Promise((res,rej)=>{ const c=document.createElement('link'); c.rel='stylesheet'; c.href=ML+'.css'; document.head.appendChild(c);
     const sc=document.createElement('script'); sc.src=ML+'.js'; sc.onload=()=>res(window.maplibregl); sc.onerror=()=>{ libP=null; rej(new Error('Nie udało się wczytać silnika 3D')); }; document.head.appendChild(sc); }));
   const ov=document.createElement('div'); ov.id='v3d'; ov.hidden=true;
@@ -3588,24 +3588,28 @@ $('tbAdd').onclick=()=>setAddMode(!addMode);
   function startFly(){
     if(!m3||CS.length<2) return; if(pos>=L0-5) pos=0; camB=null; lastT=0; $('v3Play').textContent='❚❚'; $('v3Play').classList.add('on');
     const v=Math.max(L0/38,120);   // m per second at 1× (≈38 s for the route, at least 120 m/s)
-    const step=now=>{ if(!fly) return; const dt=lastT?now-lastT:16; lastT=now; pos=Math.min(L0,pos+v*speed*dt/1000); camAt(pos,dt); dcSoon(); if(pos<L0) fly=requestAnimationFrame(step); else stopFly(); };
+    const step=now=>{ if(!fly) return; const dt=lastT?now-lastT:16; lastT=now; pos=Math.min(L0,pos+v*speed*dt/1000); camAt(pos,dt); if(pos<L0) fly=requestAnimationFrame(step); else stopFly(); };
     fly=requestAnimationFrame(step);
   }
-  // ---- on-map info like the 2D map (upright HTML labels; decluttered by priority) + OSM topography ----
+  // ---- on-map info like the 2D map, drawn by the map engine itself (symbol layer): labels stay glued to the terrain,
+  //      collide natively and fade smoothly while zooming/rotating; each label is a small pre-rendered image in our style ----
   const U='︎', AR=(g,left)=>(g>0?(left?'↖':'↗'):(left?'↙':'↘'))+U;
-  function addMk(gl,lng,lat,html,cls,pri,anchor='center',topo=false){ const el=document.createElement('div'); el.className=cls; el.innerHTML=html;
-    const mk=new gl.Marker({element:el,anchor,opacityWhenCovered:'0.25'}).setLngLat([lng,lat]).addTo(m3); MK.push({mk,el,pri,ll:[lng,lat],anchor,topo}); return mk; }
-  let dcT=0;
-  function declutter(){
-    if(!m3) return; const W=m3.getContainer().clientWidth, H=m3.getContainer().clientHeight, placed=[];
-    MK.slice().sort((a,b)=>b.pri-a.pri).forEach(m=>{
-      if(!lblOn && m.pri<95){ m.el.style.visibility='hidden'; return; }
-      const p=m3.project(m.ll); if(!m.w){ m.w=m.el.offsetWidth||40; m.h=m.el.offsetHeight||20; }
-      const x1=p.x-m.w/2-3, x2=p.x+m.w/2+3, y1=m.anchor==='bottom'?p.y-m.h-3:p.y-m.h/2-3, y2=m.anchor==='bottom'?p.y+3:p.y+m.h/2+3;
-      const ok=x2>0&&x1<W&&y2>0&&y1<H&&!placed.some(b=>x1<b[2]&&x2>b[0]&&y1<b[3]&&y2>b[1]);
-      m.el.style.visibility=ok?'':'hidden'; if(ok) placed.push([x1,y1,x2,y2]); });
+  let FEAT=[], imgN=0;
+  function pillImg(txt,o={}){
+    const R=Math.min(2,devicePixelRatio||1), size=o.size||12, font=`${o.w||700} ${size}px 'DM Sans',system-ui,-apple-system,sans-serif`;
+    const t=document.createElement('canvas').getContext('2d'); t.font=font; const tw=Math.ceil(t.measureText(txt).width);
+    const px=o.halo?3:8, py=o.halo?3:5, tail=o.tail?6:0, W=tw+px*2+(o.halo?0:3), Hh=size+py*2+(o.halo?0:3), H=Hh+tail;
+    const c=document.createElement('canvas'); c.width=Math.ceil(W*R); c.height=Math.ceil(H*R); const g=c.getContext('2d'); g.scale(R,R); g.font=font; g.textBaseline='middle'; g.textAlign='center';
+    if(o.halo){ g.lineWidth=3.5; g.strokeStyle='rgba(255,255,255,.95)'; g.lineJoin='round'; g.strokeText(txt,W/2,Hh/2+.5); g.fillStyle=o.fg||'#1a1f2e'; g.fillText(txt,W/2,Hh/2+.5); }
+    else { const r=o.round?Hh/2:8; g.beginPath(); g.roundRect?g.roundRect(1.5,1.5,W-3,Hh-3,Math.min(r,(Hh-3)/2)):g.rect(1.5,1.5,W-3,Hh-3);
+      if(tail){ g.moveTo(W/2-5,Hh-1.5); g.lineTo(W/2,H-.5); g.lineTo(W/2+5,Hh-1.5); }
+      g.fillStyle=o.bg||'rgba(10,10,10,.85)'; g.fill(); if(o.border!==false){ g.lineWidth=1.5; g.strokeStyle=o.border||'#fff'; g.stroke(); }
+      g.fillStyle=o.fg||'#fff'; g.fillText(txt,W/2,Hh/2+.5); }
+    return {data:g.getImageData(0,0,c.width,c.height),R};
   }
-  const dcSoon=()=>{ if(dcT) return; dcT=requestAnimationFrame(()=>{ dcT=0; declutter(); }); };
+  function feat(lng,lat,txt,o,pri,anc){ const id='l'+(imgN++), im=pillImg(txt,o); try{ m3.addImage(id,im.data,{pixelRatio:im.R}); }catch(_){ return; }
+    FEAT.push({type:'Feature',geometry:{type:'Point',coordinates:[lng,lat]},properties:{img:id,pri,anc:anc||'center',topo:!!o.topo}}); }
+  function pushFeat(){ const src=m3&&m3.getSource('info'); if(src) src.setData({type:'FeatureCollection',features:FEAT}); }
   function secByLen(minKm){   // grade sections merged to at least minKm, averaged
     const d=elev.d,h=elev.h, G=r=>{ const m=(d[r.b]-d[r.a])*1000; return m>0?(h[r.b]-h[r.a])/m:0; };
     let R=runsByClass().map(r=>({a:r.a,b:r.b})); R.forEach(r=>r.g=G(r));
@@ -3615,39 +3619,47 @@ $('tbAdd').onclick=()=>setAddMode(!addMode);
     return R.map(r=>({...r,c:gradeCls(r.g)}));
   }
   const llAtKm=km=>{ const i=eAt(km); return i==null?null:elev.ll[i]; };
-  function routeInfo(gl){
+  function addLayers(){
+    m3.addSource('info',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
+    const lay=(id,filter)=>m3.addLayer({id,type:'symbol',source:'info',filter,layout:{'icon-image':['get','img'],'icon-anchor':['get','anc'],'icon-allow-overlap':false,'icon-padding':3,
+      'symbol-sort-key':['-',1000,['get','pri']],'icon-pitch-alignment':'viewport','icon-rotation-alignment':'viewport','symbol-z-order':'source'},paint:{'icon-opacity':1}});
+    lay('topo',['==',['get','topo'],true]); lay('info',['==',['get','topo'],false]);
+    // route points: always shown, everything else keeps clear of them
+    m3.addSource('ptsS',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
+    m3.addLayer({id:'pts',type:'symbol',source:'ptsS',layout:{'icon-image':['get','img'],'icon-allow-overlap':true,'icon-ignore-placement':false,'icon-pitch-alignment':'viewport','icon-rotation-alignment':'viewport','symbol-sort-key':['get','pri']}});
+  }
+  function routeInfo(){
     if(!elev||!elev.ll) return;
-    // grade % per section
-    secByLen(0.45).filter(x=>Math.abs(x.g)>=0.03).forEach(x=>{ const mi=Math.floor((x.a+x.b)/2), ll=elev.ll[mi], A=elev.ll[x.a], B=elev.ll[x.b];
-      const left=B[1]<A[1], bg=GRADE_CLS[x.c][1], fg=[4,6,7].includes(x.c)?'#1a1f2e':'#fff', pct=Math.round(Math.abs(x.g)*100);
-      addMk(gl,ll[1],ll[0],`<span style="background:${bg};color:${fg}">${AR(x.g,left)}${pct}%</span>`,'v3g',40+pct); });
-    // distance + time to the next point
+    const P=[]; pts.forEach((p,i)=>{ const last=i===pts.length-1, id='p'+(imgN++), im=pillImg(p.charge?'⚡':i===0?'▶':last?'🏁':String(i),{bg:p.charge?'#fab005':i===0?'#2f9e44':last?'#ffffff':'#1a1f2e',fg:p.charge||last?'#000':'#fff',round:true,size:12});
+      try{ m3.addImage(id,im.data,{pixelRatio:im.R}); }catch(_){ return; } P.push({type:'Feature',geometry:{type:'Point',coordinates:[p.lng,p.lat]},properties:{img:id,pri:i}}); });
+    m3.getSource('ptsS').setData({type:'FeatureCollection',features:P});
+    if(batt&&batt.stops) batt.stops.forEach(st=>{ const ll=llAtKm(st.km); if(ll) feat(ll[1],ll[0],'⚡ '+(st.name||'Ładowanie').slice(0,28),{bg:'#fab005',fg:'#000',tail:true},95,'bottom'); });
+    (steep||[]).forEach(z=>{ const ll=llAtKm((z.from+z.to)/2); if(ll) feat(ll[1],ll[0],z.kind==='push'?'🚶 Uwaga wypych!':'⚠️ Uwaga dzida!',{bg:z.kind==='push'?'#e8590c':'#c92a2a',tail:true},88,'bottom'); });
     const glob=$('rtype').value;
     for(let i=0;i<pts.length-1;i++){ const a=ptKm[i], b=ptKm[i+1]; if(a==null||b==null||b-a<0.2) continue; const ll=llAtKm((a+b)/2); if(!ll) continue;
       const hrs=legHours(a,b,pts[i+1].rt&&pts[i+1].rt!=='heat'?pts[i+1].rt:glob), km=b-a;
-      addMk(gl,ll[1],ll[0],`<span class="legLab">${km<10?km.toFixed(1).replace('.',','):Math.round(km)} km<i></i><s></s>${hm(hrs)}</span>`,'v3leg',60,'bottom'); }
-    // steep warnings
-    (steep||[]).forEach(z=>{ const ll=llAtKm((z.from+z.to)/2); if(!ll) return; addMk(gl,ll[1],ll[0],`<span>${z.kind==='push'?'🚶 Uwaga wypych!':'⚠️ Uwaga dzida!'}</span>`,'v3st '+z.kind,85,'bottom'); });
-    // charging stops
-    if(batt&&batt.stops) batt.stops.forEach(st=>{ const ll=llAtKm(st.km); if(!ll) return; addMk(gl,ll[1],ll[0],`<span>⚡ ${esc((st.name||'Ładowanie').slice(0,28))}</span>`,'v3chg',92,'bottom'); });
+      feat(ll[1],ll[0],`${km<10?km.toFixed(1).replace('.',','):Math.round(km)} km · ⏱${U} ${hm(hrs)}`,{bg:'rgba(10,10,10,.85)',round:true,w:600},62,'center'); }
+    secByLen(0.45).filter(x=>Math.abs(x.g)>=0.03).forEach(x=>{ const mi=Math.floor((x.a+x.b)/2), ll=elev.ll[mi], A=elev.ll[x.a], B=elev.ll[x.b];
+      const pct=Math.round(Math.abs(x.g)*100); feat(ll[1],ll[0],`${AR(x.g,B[1]<A[1])}${pct}%`,{bg:GRADE_CLS[x.c][1],fg:[4,6,7].includes(x.c)?'#1a1f2e':'#fff'},40+Math.min(20,pct),'center'); });
+    pushFeat();
   }
-  async function topo(gl){   // peaks, passes, huts, viewpoints and villages around the route (OpenStreetMap)
+  async function topo(){   // peaks, passes, huts, viewpoints and villages around the route (OpenStreetMap)
     if(CS.length<2) return; const la=CS.map(c=>c[0]), lo=CS.map(c=>c[1]), pad=.04, bb=`${Math.min(...la)-pad},${Math.min(...lo)-pad},${Math.max(...la)+pad},${Math.max(...lo)+pad}`;
     const els=await overpass(`[out:json][timeout:25];(node["natural"~"^(peak|saddle)$"]["name"](${bb});node["mountain_pass"="yes"]["name"](${bb});nwr["tourism"~"^(alpine_hut|wilderness_hut|viewpoint)$"]["name"](${bb});node["place"~"^(town|village|hamlet)$"]["name"](${bb}););out center tags 300;`).catch(()=>[]);
     if(!m3) return;
     const it=(els||[]).map(e=>{ const t=e.tags||{}, k=t.natural==='peak'?'peak':(t.natural==='saddle'||t.mountain_pass==='yes')?'pass':t.tourism==='viewpoint'?'view':/hut/.test(t.tourism||'')?'hut':'place';
       return {k,n:t.name,ele:parseFloat(t.ele)||0,lat:e.lat??e.center?.lat,lon:e.lon??e.center?.lon,pl:t.place}; }).filter(x=>x.lat!=null);
-    const take=(k,n,sort)=>it.filter(x=>x.k===k).sort(sort).slice(0,n);
-    take('peak',45,(a,b)=>b.ele-a.ele).forEach((x,i)=>addMk(gl,x.lon,x.lat,`<i></i><span>▲${U} ${esc(x.n)}${x.ele?` <em>${Math.round(x.ele)}</em>`:''}</span>`,'v3lbl peak',75+Math.min(15,x.ele/150),'bottom',true));
-    take('hut',25,()=>0).forEach(x=>addMk(gl,x.lon,x.lat,`<i></i><span>⌂${U} ${esc(x.n)}</span>`,'v3lbl hut',78,'bottom',true));
-    take('pass',20,(a,b)=>b.ele-a.ele).forEach(x=>addMk(gl,x.lon,x.lat,`<i></i><span>)(${U} ${esc(x.n)}${x.ele?` <em>${Math.round(x.ele)}</em>`:''}</span>`,'v3lbl pass',58,'bottom',true));
-    take('view',15,()=>0).forEach(x=>addMk(gl,x.lon,x.lat,`<i></i><span>◉${U} ${esc(x.n)}</span>`,'v3lbl view',50,'bottom',true));
-    take('place',30,(a,b)=>({town:0,village:1,hamlet:2}[a.pl]-{town:0,village:1,hamlet:2}[b.pl])).forEach(x=>addMk(gl,x.lon,x.lat,`<span>${esc(x.n)}</span>`,'v3place '+x.pl,x.pl==='town'?55:x.pl==='village'?45:30,'center',true));
-    dcSoon();
+    const take=(k,n,sort)=>it.filter(x=>x.k===k).sort(sort).slice(0,n), E=x=>x.ele?` ${Math.round(x.ele)}`:'';
+    take('peak',45,(a,b)=>b.ele-a.ele).forEach(x=>feat(x.lon,x.lat,`▲${U} ${x.n}${E(x)}`,{tail:true,topo:true,w:600},75+Math.min(15,x.ele/150),'bottom'));
+    take('hut',25,()=>0).forEach(x=>feat(x.lon,x.lat,`⌂${U} ${x.n}`,{bg:'#7c9082',fg:'#0a0a0a',tail:true,topo:true},78,'bottom'));
+    take('pass',20,(a,b)=>b.ele-a.ele).forEach(x=>feat(x.lon,x.lat,`)(${U} ${x.n}${E(x)}`,{bg:'rgba(255,255,255,.92)',fg:'#1a1f2e',border:'#1a1f2e',tail:true,topo:true,w:600},58,'bottom'));
+    take('view',15,()=>0).forEach(x=>feat(x.lon,x.lat,`◉${U} ${x.n}`,{bg:'#1c7ed6',tail:true,topo:true},50,'bottom'));
+    take('place',30,(a,b)=>({town:0,village:1,hamlet:2}[a.pl]-{town:0,village:1,hamlet:2}[b.pl])).forEach(x=>feat(x.lon,x.lat,x.pl==='town'?x.n.toUpperCase():x.n,{halo:true,size:x.pl==='town'?14:x.pl==='village'?13:11.5,w:x.pl==='hamlet'?600:700,topo:true},x.pl==='town'?55:x.pl==='village'?45:30,'center'));
+    pushFeat();
   }
   async function open3d(){
     let gl; try{ gl=await loadLib(); }catch(e){ toast('⚠️ '+e.message); return; }
-    ov.hidden=false; document.body.classList.add('in3d');
+    ov.hidden=false; document.body.classList.add('in3d'); $('v3Lbl').classList.toggle('on',lblOn);
     CS=(routeRaw||[]).slice(); C=[0]; for(let i=1;i<CS.length;i++) C.push(C[i-1]+map.distance(CS[i-1],CS[i])); L0=C[C.length-1]||0; pos=0;
     const has=CS.length>1; $('v3Hud').hidden=!has; $('v3Kt').textContent=(L0/1000).toFixed(1).replace('.',',');
     const cur=curRouteId&&libAll().find(r=>r.id===curRouteId); $('v3Name').textContent=cur?cur.name:(has?`${(L0/1000).toFixed(1).replace('.',',')} km · ↗${$('sUp').textContent} m`:'');
@@ -3665,8 +3677,7 @@ $('tbAdd').onclick=()=>setAddMode(!addMode);
       sky:{'sky-color':'#7fa2c4','horizon-color':'#e6ebe4','fog-color':'#e6ebe4','sky-horizon-blend':.5,'horizon-fog-blend':.7,'fog-ground-blend':.25,'atmosphere-blend':['interpolate',['linear'],['zoom'],0,1,12,0]}};
     if(m3) m3.remove();
     m3=new gl.Map({container:'v3dMap',style,center:[map.getCenter().lng,map.getCenter().lat],zoom:Math.min(13,map.getZoom()),pitch:65,bearing:-20,maxPitch:80,
-      antialias:netQ()==='hi',pixelRatio:netQ()==='hi'?Math.min(2,devicePixelRatio||1):1,fadeDuration:0,maxTileCacheSize:netQ()==='hi'?null:120,attributionControl:{compact:true}}); MK=[];
-    m3.on('move',dcSoon); m3.on('moveend',dcSoon);
+      antialias:netQ()==='hi',pixelRatio:netQ()==='hi'?Math.min(2,devicePixelRatio||1):1,fadeDuration:220,maxTileCacheSize:netQ()==='hi'?null:120,attributionControl:{compact:true}}); FEAT=[];
     // terrain from Mapterhorn (Copernicus + national lidar, CORS-friendly); if its tiles keep failing, fall back to AWS Terrain Tiles
     { let bad=0, sw=false; m3.on('error',e=>{ if(sw||!m3||!e||!/^(dem|hs)$/.test(e.sourceId||'')) return; if(++bad>=4){ sw=true; try{ m3.setTerrain({source:'demAws',exaggeration:exag}); }catch(_){} toast('Teren: zapasowe źródło wysokości'); } }); }
     m3.addControl(new gl.NavigationControl({visualizePitch:true}),'top-left');
@@ -3678,22 +3689,21 @@ $('tbAdd').onclick=()=>setAddMode(!addMode);
         m3.addLayer({id:'rtCase',type:'line',source:'rt',layout:{'line-join':'round','line-cap':'round'},paint:{'line-color':'#fff','line-width':['interpolate',['linear'],['zoom'],10,5,15,11]}});
         const gs=($('grOn').checked&&gradStops())||null;
         m3.addLayer({id:'rt',type:'line',source:'rt',layout:{'line-join':'round','line-cap':'round'},paint:Object.assign({'line-width':['interpolate',['linear'],['zoom'],10,3,15,7]},gs?{'line-gradient':gs}:{'line-color':'#e8590c'})});
-        pts.forEach((p,i)=>{ const el=document.createElement('div'), last=i===pts.length-1; el.className='v3pt'+(i===0?' s':last?' e':'')+(p.charge?' c':''); el.textContent=p.charge?'⚡':i===0?'▶':last?'🏁':String(i);
-          new gl.Marker({element:el}).setLngLat([p.lng,p.lat]).addTo(m3); });
         const re=document.createElement('div'); re.className='v3rider'; rider=new gl.Marker({element:re}).setLngLat([CS[0][1],CS[0][0]]).addTo(m3);
         const b=gj.geometry.coordinates.reduce((a,c)=>[[Math.min(a[0][0],c[0]),Math.min(a[0][1],c[1])],[Math.max(a[1][0],c[0]),Math.max(a[1][1],c[1])]],[[180,90],[-180,-90]]);
         m3.fitBounds(b,{padding:{top:90,bottom:170,left:60,right:60},pitch:58,bearing:-20,duration:1400});
-        drawProf(); hud(0); routeInfo(gl); topo(gl); setTimeout(dcSoon,300);
+        addLayers(); const vis=lblOn?'visible':'none'; ['info','topo'].forEach(l=>m3.setLayoutProperty(l,'visibility',vis));
+        drawProf(); hud(0); (document.fonts?document.fonts.ready:Promise.resolve()).then(()=>{ if(!m3) return; routeInfo(); topo(); });
       }
     });
   }
-  function close3d(){ stopFly(); ov.hidden=true; document.body.classList.remove('in3d'); if(m3){ try{ m3.getStyle&&Object.keys(m3.style.sourceCaches||{}).forEach(id=>m3.style.sourceCaches[id].clearTiles&&m3.style.sourceCaches[id].clearTiles()); }catch(_){} m3.remove(); m3=null; } MK=[]; rider=null; CS=[]; C=[]; }   // free GPU memory and tile caches
+  function close3d(){ stopFly(); ov.hidden=true; document.body.classList.remove('in3d'); if(m3){ try{ m3.getStyle&&Object.keys(m3.style.sourceCaches||{}).forEach(id=>m3.style.sourceCaches[id].clearTiles&&m3.style.sourceCaches[id].clearTiles()); }catch(_){} m3.remove(); m3=null; } FEAT=[]; rider=null; CS=[]; C=[]; }   // free GPU memory and tile caches
   $('tb3d').onclick=open3d; $('v3X').onclick=close3d;
   $('v3Play').onclick=()=>fly?stopFly():startFly();
   $('v3Sp').onclick=()=>{ speed=speed>=4?.5:speed*2; $('v3Sp').textContent=(speed===.5?'½':speed)+'×'; };
   $('v3Ex').onclick=()=>{ exag=exag>=2?1:Math.round((exag+.3)*10)/10; if(exag>2) exag=2; LS.set('v3ex',exag); $('v3Ex').textContent=`⛰ ${String(exag).replace('.',',')}×`; if(m3) m3.setTerrain({source:(m3.getTerrain&&m3.getTerrain()?.source)||'dem',exaggeration:exag}); };
   $('v3Top').onclick=()=>{ if(!m3) return; const flat=m3.getPitch()<10; m3.easeTo({pitch:flat?65:0,duration:700}); $('v3Top').textContent=flat?'2D':'3D'; };
-  $('v3Lbl').onclick=()=>{ lblOn=$('v3Lbl').classList.toggle('on'); declutter(); };
+  $('v3Lbl').onclick=()=>{ lblOn=$('v3Lbl').classList.toggle('on'); LS.set('v3lbl',lblOn); if(m3) ['info','topo'].forEach(l=>{ try{ m3.setLayoutProperty(l,'visibility',lblOn?'visible':'none'); }catch(_){} }); };
   $('v3Base').onclick=()=>{ v3base=v3base==='aerial'?'map':'aerial'; LS.set('v3base',v3base); const keep=m3&&{c:m3.getCenter(),z:m3.getZoom(),b:m3.getBearing(),p:m3.getPitch()}; open3d().then(()=>{ if(keep&&m3) m3.once('load',()=>m3.jumpTo({center:keep.c,zoom:keep.z,bearing:keep.b,pitch:keep.p})); }); };
   // scrub the profile: jump the camera there (like Strava's flyover timeline)
   { const pf=$('v3Prof'); let dn=false; const seek=e=>{ const r=pf.getBoundingClientRect(); pos=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width))*L0; camB=null; if(m3) camAt(pos,400); };
