@@ -94,8 +94,17 @@ details summary{cursor:pointer;font-size:13px;color:var(--mut);margin-top:6px}
 #app.max #mapCol{grid-column:1/-1;grid-row:1/-1}
 #app.max #panel,#app.max #panelForest{display:none}
 /* maximised map: the handle stays as a visible tab on the edge – tap or drag it to bring the panel back */
-#app.max #split{left:auto;right:0;width:30px;top:calc(50% - 56px);bottom:auto;height:112px;padding:0}
-#app.max #split::after{content:'◂  Menu';writing-mode:vertical-rl;transform:rotate(180deg);letter-spacing:.08em;font-weight:700;font-size:13px;width:30px;height:112px;border-radius:0 12px 12px 0;background:var(--card);color:var(--ink);opacity:.95;display:flex;align-items:center;justify-content:center;font-size:16px;box-shadow:0 1px 6px #0005}
+/* Menu tab: always visible on the panel edge – tap toggles, drag resizes */
+@media(min-width:761px){
+  #split{left:calc(100% - var(--pw,340px) - 36px);width:36px;top:calc(50% - 64px);bottom:auto;height:128px;padding:0;align-items:center;cursor:pointer}
+  #split::after{content:'Menu';padding-top:18px;box-sizing:border-box;writing-mode:vertical-rl;transform:rotate(180deg);letter-spacing:.1em;font-weight:800;font-size:13px;width:36px;height:128px;border-radius:14px 0 0 14px;background:var(--acc);color:var(--acc-fg);opacity:1;display:flex;align-items:center;justify-content:center;box-shadow:-2px 2px 12px #0005}
+  #split:hover::after,#split.drag::after{background:var(--acc2,#e8590c);color:#fff;opacity:1}
+  #app.max #split{left:auto;right:0}
+  #app.max #split::after{content:'Menu'}
+  #split::before{content:'›';position:absolute;left:0;right:0;bottom:12px;text-align:center;font:800 20px/1 system-ui,sans-serif;color:var(--acc-fg);z-index:1;pointer-events:none}
+  #split:hover::before{color:#fff}
+  #app.max #split::before{content:'‹'}
+}
 #toggle{display:none}
 .bkc{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;box-shadow:var(--sh);font-size:12px;min-width:190px;max-width:300px;overflow:hidden}
 .bkc .bkh{display:flex;align-items:center;gap:8px;padding:6px 10px 6px 6px;cursor:pointer;border:0;background:none;width:100%;text-align:left;color:inherit;min-height:0}
@@ -286,10 +295,10 @@ body:not(.acoustic) .acOnly{display:none!important}
   #panel{grid-column:1;grid-row:2;height:var(--ph,46vh);border-left:0;max-height:var(--ph,46vh);border-right:0;border-top:1px solid var(--line)}
   #panel.min{height:118px;max-height:118px}
   #split{left:0;right:0;width:auto;top:auto;bottom:calc(var(--ph,46vh) - 11px);height:22px;padding:0;align-items:center;cursor:row-resize}
-  #split::after{width:64px;height:6px}
+  #split::after{content:'▾ Panel';width:110px;height:24px;border-radius:12px;background:var(--acc);color:var(--acc-fg);opacity:1;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;box-shadow:0 1px 6px #0004}
   #app:has(#panel.min) #split{display:none}
   #app.max #split{left:calc(50% - 55px);right:auto;width:110px;top:auto;bottom:0;height:30px;padding:0;align-items:flex-end}
-  #app.max #split::after{content:'▴ Panel';width:110px;height:26px;border-radius:12px 12px 0 0;font-size:14px;font-weight:600}
+  #app.max #split::after{content:'▴ Panel';width:110px;height:26px;border-radius:12px 12px 0 0;font-size:14px;font-weight:700}
   #toggle{display:none}
   #prof{height:130px} body:not(.acoustic) #prof{height:166px}
   #mapCol{grid-row:1;grid-column:1}
@@ -2668,7 +2677,7 @@ addEventListener('keydown',e=>{ if((e.key==='m'||e.key==='M') && !e.ctrlKey && !
     else { const pw=Math.round(r.right-e.clientX); app.style.setProperty('--pw',Math.max(120,Math.min(r.width-160,pw))+'px'); drag.v=pw; drag.lim=r.width; }
     map.invalidateSize({pan:false}); });
   const end=()=>{ if(!drag) return; const {n,v,lim,wasMax}=drag; drag=null; sp.classList.remove('drag'); app.classList.remove('dragging');
-    if(v===undefined){ if(wasMax) setMax(false); return; }   // a tap on the tab restores the panel
+    if(v===undefined){ setMax(!wasMax); return; }   // a tap on the tab opens / closes the menu
     if(v<90){ LS.set(n?'ph':'pw',0); apply(); setMax(true); return; }   // dragged (almost) off the edge → full map
     const val=Math.max(n?60:220,Math.min(lim-(n?80:160),v)); LS.set(n?'ph':'pw',val); apply(); setTimeout(()=>{ map.invalidateSize(); placePanelBg(); },30); };
   sp.addEventListener('pointerup',end); sp.addEventListener('pointercancel',end);
