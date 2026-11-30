@@ -140,7 +140,10 @@ details summary{cursor:pointer;font-size:13px;color:var(--mut);margin-top:6px}
 .sum b{display:block;font-size:14px;line-height:1.15}
 .sum small{display:block;font-size:10px;color:var(--mut);line-height:1.2}
 .sum .bad b{color:var(--danger)}
-.miniEl{display:block;width:calc(100% - 20px);height:46px;margin:0 10px 8px;color:var(--ink);cursor:pointer}
+.miniW{position:relative;border-top:0!important}
+.miniEl{display:block;width:calc(100% - 20px);height:46px;margin:0 10px 8px;color:var(--ink);cursor:crosshair;touch-action:none}
+#miniTip{position:absolute;bottom:calc(100% + 2px);padding:4px 8px;border-radius:var(--r);background:var(--ink);color:var(--bg);font-size:11.5px;white-space:nowrap;pointer-events:none;box-shadow:var(--sh);z-index:5}
+#miniTip[hidden]{display:none}
 .miniEl[hidden]{display:none}
 .dragBin{position:absolute;z-index:700;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;display:grid;place-items:center;pointer-events:none;
   background:var(--card);color:var(--ink);border:1.5px solid var(--line);box-shadow:0 4px 16px #0005;opacity:0;transform:scale(.6);transition:opacity .15s,transform .15s,background .15s,color .15s}
@@ -2937,7 +2940,7 @@ const TR = L.Control.extend({options:{position:'topright'},onAdd(){
   const d=L.DomUtil.create('div','tr');
   d.innerHTML=`<div class="trh"><div class="seg" id="tbType">
       <button data-v="bike_road" title="Gravel – drogi i szlaki rowerowe">${ICON.road}<span>Gravel</span></button><button data-v="bike_mountain" title="MTB – leśne drogi i ścieżki">${ICON.bike}<span>MTB</span></button><button data-v="foot_hiking" title="Hard – jak trasy piesze">${ICON.peak}<span>Hard</span></button></div></div>
-    <div class="sum" id="tbSum" hidden></div><svg class="miniEl" id="tbElev" viewBox="0 0 300 46" preserveAspectRatio="none" hidden></svg>
+    <div class="sum" id="tbSum" hidden></div><div class="miniW"><svg class="miniEl" id="tbElev" viewBox="0 0 300 46" preserveAspectRatio="none" hidden></svg><div id="miniTip" hidden></div></div>
     <div class="exrow"><a class="gpxb mapyb" id="tbMapy" target="_blank" rel="noopener" title="Otwórz trasę w planerze Mapy.com">${ICON.compass}<span>Mapy.com</span></a><button class="gpxb" id="tbGpx" title="Eksport GPX">${ICON.download}<span>GPX</span></button><a class="gpxb mapyb" id="tbGmap" target="_blank" rel="noopener" title="Start jako pinezka w Google Maps">${ICON.pin}<span>Start</span></a><button class="gpxb" id="tbShare" title="Udostępnij trasę linkiem">${ICON.link}<span>Link</span></button></div>`;
   L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d);
   return d; }});
@@ -3195,8 +3198,29 @@ function syncTb(){
     sum.innerHTML=cells.map(([v,l,bad])=>`<div class="${bad?'bad':''}"><b>${v}</b><small>${l}</small></div>`).join(''); }
 }
 { const _u=updHistBtns; updHistBtns=function(){ _u(); syncTb(); }; }
-$('tbElev').addEventListener('click',e=>{ if(!elev) return; const r=$('tbElev').getBoundingClientRect(), k=(e.clientX-r.left)/r.width*elev.d[elev.d.length-1];
-  let i=0; while(i<elev.d.length-1 && elev.d[i]<k) i++; const c=elev.ll[i]; if(c) map.panTo(Array.isArray(c)?[c[0],c[1]]:c); });
+// mini chart scrub: press / drag (or hover with a mouse) = position on the map + km, altitude, grade, battery
+{ const sv=$('tbElev'), tip=$('miniTip'); let hm=null, hideT=null, down=false;
+  const at=cx=>{ if(!elev) return -1; const r=sv.getBoundingClientRect(), D=elev.d[elev.d.length-1]||1, km=Math.max(0,Math.min(D,(cx-r.left)/r.width*D));
+    let lo=0, hi=elev.d.length-1; while(hi-lo>1){ const m=(lo+hi)>>1; if(elev.d[m]<km) lo=m; else hi=m; } return hi; };
+  function show(cx){
+    const i=at(cx); if(i<0) return; clearTimeout(hideT); const D=elev.d[elev.d.length-1]||1, x=elev.d[i]/D*300;
+    let c=sv.querySelector('#mXl'); if(!c){ sv.insertAdjacentHTML('beforeend','<rect id="mXr" y="0" height="46" fill="currentColor" opacity=".10"/><line id="mXl" y1="0" y2="46" stroke="#7c9082" stroke-width="2" vector-effect="non-scaling-stroke"/>'); c=sv.querySelector('#mXl'); }
+    c.setAttribute('x1',x); c.setAttribute('x2',x); sv.querySelector('#mXr').setAttribute('width',x);
+    const gr=gradeArray()[i]||0, bp=battAtKm(elev.d[i]);
+    tip.innerHTML=`<b>${elev.d[i].toFixed(1).replace('.',',')} km</b> · ${Math.round(elev.h[i])} m · ${gr>=0?'↗':'↘'}${Math.abs(Math.round(gr*100))}%`+(bp!=null?` · 🔋${bp}%`:'');
+    tip.hidden=false; const r=sv.getBoundingClientRect(), pr=sv.parentNode.getBoundingClientRect(), tw=tip.offsetWidth, px=r.left-pr.left+x/300*r.width;
+    tip.style.left=Math.max(0,Math.min(pr.width-tw,px-tw/2))+'px';
+    if(elev.ll){ const ll=elev.ll[i];
+      if(!hm) hm=L.marker(ll,{interactive:false,zIndexOffset:1900,icon:L.divIcon({className:'',html:'<div class="hoverdot"></div>',iconSize:[16,16],iconAnchor:[8,8]})}).addTo(map); else hm.setLatLng(ll);
+      if(!map.getBounds().pad(-0.12).contains(ll)) map.panTo(ll,{animate:!down}); }
+  }
+  function hide(now){ clearTimeout(hideT); hideT=setTimeout(()=>{ tip.hidden=true; sv.querySelector('#mXl')?.remove(); sv.querySelector('#mXr')?.remove(); if(hm){ map.removeLayer(hm); hm=null; } }, now?0:1600); }
+  sv.addEventListener('pointerdown',e=>{ down=true; try{ sv.setPointerCapture(e.pointerId); }catch(_){} show(e.clientX); e.preventDefault(); });
+  sv.addEventListener('pointermove',e=>{ if(down || e.pointerType==='mouse') show(e.clientX); });
+  sv.addEventListener('pointerup',()=>{ down=false; hide(); });
+  sv.addEventListener('pointercancel',()=>{ down=false; hide(); });
+  sv.addEventListener('pointerleave',e=>{ if(!down && e.pointerType==='mouse') hide(true); });
+}
 { const _s=setAddMode; setAddMode=function(on){ _s(on); syncTb(); }; }
 
 // ---------- ASCII "Forest" background (start page + panel): photo → character grid, recipe after 21st.dev/community/ascii ----------
