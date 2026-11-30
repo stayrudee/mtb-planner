@@ -3273,7 +3273,10 @@ $('spGo').onclick=()=>hideSplash(()=>{ if(!pts.length) msg('Przytrzymaj palec na
 $('spLast').onclick=()=>hideSplash(()=>$('tbFit').click());
 $('spSaved').onclick=()=>hideSplash(()=>{ $('panel').classList.remove('min'); $('rtList').scrollIntoView({behavior:'smooth',block:'center'}); });
 $('spOff').onchange=()=>LS.set('noSplash',$('spOff').checked);
-$('appTitle').onclick=showSplash;
+// the Outrider logo on the map → start page (pointerup too, so a touch never gets lost to the map's tap handling)
+{ let at=0; const go=e=>{ e.preventDefault(); e.stopPropagation(); if(Date.now()-at<600) return; at=Date.now(); clearTimeout(tapTm); tapN=0; closeMenus&&closeMenus(); showSplash(); };
+  const lg=$('appTitle').closest('.mapLogo')||$('appTitle'); lg.style.cursor='pointer'; lg.setAttribute('role','button');
+  lg.addEventListener('pointerup',go); lg.addEventListener('click',go); }
 placePanelBg(); panelForest.start();
 if(!location.hash.startsWith('#route-') && !LS.get('noSplash',false)) showSplash();
 
