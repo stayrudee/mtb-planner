@@ -3550,6 +3550,7 @@ $('tbAdd').onclick=()=>setAddMode(!addMode);
 }
 // ---------- 3D view (like Strava / Komoot / Mapy.com 3D): MapLibre GL terrain + Mapy.com map, follow-cam flyover with live stats ----------
 { const ML='https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl'; let libP=null, m3=null, fly=null, exag=1, C=[], CS=[], L0=0, rider=null, pos=0, speed=1, v3base=LS.get('v3base2','vector'), lblOn=LS.get('v3lbl',true);
+  let ctP=null; const loadContour=()=>ctP||(ctP=new Promise((res,rej)=>{ if(window.mlcontour) return res(); const sc=document.createElement('script'); sc.src='https://unpkg.com/maplibre-contour@0.1.0/dist/index.min.js'; sc.onload=res; sc.onerror=()=>{ ctP=null; rej(); }; document.head.appendChild(sc); }));
   const loadLib=()=>libP||(libP=new Promise((res,rej)=>{ const c=document.createElement('link'); c.rel='stylesheet'; c.href=ML+'.css'; document.head.appendChild(c);
     const sc=document.createElement('script'); sc.src=ML+'.js'; sc.onload=()=>res(window.maplibregl); sc.onerror=()=>{ libP=null; rej(new Error('Nie udało się wczytać silnika 3D')); }; document.head.appendChild(sc); }));
   const ov=document.createElement('div'); ov.id='v3d'; ov.hidden=true;
@@ -3584,28 +3585,33 @@ $('tbAdd').onclick=()=>setAddMode(!addMode);
       const D=elev.d[elev.d.length-1]||1; $('v3T').textContent=hm((window.__baseHrs||0)*Math.min(1,km/D)); }
     if(rider){ const P=at(d); rider.setLngLat([P[1],P[0]]); }
   }
-  let camB=null, lastT=0, camP=null;
+  let camB=null, lastT=0, camP=null, tgtH=null;
   const dest=(ll,b,m)=>{ const R=6371000, r=Math.PI/180, d=m/R, t=b*r, p1=ll[0]*r, l1=ll[1]*r, p2=Math.asin(Math.sin(p1)*Math.cos(d)+Math.cos(p1)*Math.sin(d)*Math.cos(t));
     return [p2/r,(l1+Math.atan2(Math.sin(t)*Math.sin(d)*Math.cos(p1),Math.cos(d)-Math.sin(p1)*Math.sin(p2)))/r]; };
-  const altAt=d=>{ const i=eAt(d/1000); return i==null?0:elev.h[i]; };
+  let HS=null;   // route height smoothed over ±250 m (no steps between profile samples → no vertical camera jumps)
+  function smoothH(){ if(!elev) return null; const d=elev.d,h=elev.h,n=h.length,o=new Float64Array(n); let a=0,b=0,sum=0;
+    for(let i=0;i<n;i++){ while(b<n&&d[b]-d[i]<=0.25){ sum+=h[b]; b++; } while(d[i]-d[a]>0.25){ sum-=h[a]; a++; } o[i]=sum/Math.max(1,b-a); } return o; }
+  const altAt=dm=>{ if(!elev) return 0; if(!HS||HS.length!==elev.h.length) HS=smoothH(); const km=dm/1000, d=elev.d; let lo=0,hi=d.length-1; if(km<=d[0]) return HS[0]; if(km>=d[hi]) return HS[hi];
+    while(hi-lo>1){ const k=(lo+hi)>>1; if(d[k]<km) lo=k; else hi=k; } const t=(km-d[lo])/Math.max(1e-9,d[hi]-d[lo]); return HS[lo]+(HS[hi]-HS[lo])*t; };
   // chase camera (like Strava/Komoot flyovers): sits ~520 m behind the rider and well above the terrain, always looking at the rider on
   // the route; the rider's height comes from the route profile, so the view never drifts while terrain tiles are still loading
   function camAt(d,dt,ease){
     const P=at(d), H=brg(at(d-120),at(d+450));
     const k=1-Math.exp(-(dt||16)/650); camB=camB==null||dt>300?H:camB+(((H-camB+540)%360)-180)*k;
     const alt=altAt(d); let ground=alt;
-    for(const back of [120,280,420,560]){ const q=dest(P,camB+180,back), te=m3.queryTerrainElevation?m3.queryTerrainElevation([q[1],q[0]]):null; if(te!=null&&isFinite(te)) ground=Math.max(ground,te); }
-    for(let dd=d-600; dd<d; dd+=150) ground=Math.max(ground,altAt(Math.max(0,dd)));
+    for(const back of [100,200,300,400,500,600]){ const q=dest(P,camB+180,back), te=m3.queryTerrainElevation?m3.queryTerrainElevation([q[1],q[0]]):null; if(te!=null&&isFinite(te)) ground=Math.max(ground,te); }
+    for(let dd=d-600; dd<d; dd+=50) ground=Math.max(ground,altAt(Math.max(0,dd)));
     const tgt={ll:dest(P,camB+180,520),h:Math.max(alt+230,ground+140)};
     if(!camP||dt>300) camP=tgt; else { const k2=1-Math.exp(-dt/350); camP={ll:[camP.ll[0]+(tgt.ll[0]-camP.ll[0])*k2,camP.ll[1]+(tgt.ll[1]-camP.ll[1])*k2],h:camP.h+(tgt.h-camP.h)*k2}; }
-    let o=null; try{ o=m3.calculateCameraOptionsFromTo({lng:camP.ll[1],lat:camP.ll[0]},camP.h,{lng:P[1],lat:P[0]},alt); }catch(_){}
-    if(o){ if(o.elevation==null) o.elevation=alt; if(o.pitch>78) o.pitch=78; if(ease){ m3.flyTo({...o,duration:ease,essential:true}); hud(d); return; } m3.jumpTo(o); }
+    tgtH=tgtH==null||dt>300?alt:tgtH+(alt-tgtH)*(1-Math.exp(-dt/400));
+    let o=null; try{ o=m3.calculateCameraOptionsFromTo({lng:camP.ll[1],lat:camP.ll[0]},camP.h,{lng:P[1],lat:P[0]},tgtH); }catch(_){}
+    if(o){ if(o.elevation==null) o.elevation=tgtH; if(o.pitch>78) o.pitch=78; if(ease){ m3.flyTo({...o,duration:ease,essential:true}); hud(d); return; } m3.jumpTo(o); }
     else m3.jumpTo({center:[P[1],P[0]],bearing:camB,pitch:62,zoom:14.6,elevation:alt});
     hud(d);
   }
   function stopFly(){ if(fly){ if(fly>0) cancelAnimationFrame(fly); fly=null; } if(m3&&m3.setCenterClampedToGround) m3.setCenterClampedToGround(true); $('v3Play').textContent='▶'; $('v3Play').classList.remove('on'); }
   function startFly(){
-    if(!m3||CS.length<2) return; if(pos>=L0-5) pos=0; camB=null; camP=null; lastT=0; if(m3.setCenterClampedToGround) m3.setCenterClampedToGround(false); $('v3Play').textContent='❚❚'; $('v3Play').classList.add('on');
+    if(!m3||CS.length<2) return; if(pos>=L0-5) pos=0; camB=null; camP=null; tgtH=null; HS=null; lastT=0; if(m3.setCenterClampedToGround) m3.setCenterClampedToGround(false); $('v3Play').textContent='❚❚'; $('v3Play').classList.add('on');
     const v=Math.min(Math.max(L0/75,60),220);   // m per second at 1× (≈75 s for the route, 60–220 m/s) – the camera keeps up with the terrain
     const step=now=>{ if(!fly) return; const dt=lastT?now-lastT:16; lastT=now; pos=Math.min(L0,pos+v*speed*dt/1000); camAt(pos,dt); if(pos<L0) fly=requestAnimationFrame(step); else stopFly(); };
     // glide from the overview into the chase position, then ride
@@ -3670,7 +3676,7 @@ $('tbAdd').onclick=()=>setAddMode(!addMode);
     const it=(els||[]).map(e=>{ const t=e.tags||{}, k=t.natural==='peak'?'peak':(t.natural==='saddle'||t.mountain_pass==='yes')?'pass':t.tourism==='viewpoint'?'view':/hut/.test(t.tourism||'')?'hut':'place';
       return {k,n:t.name,ele:parseFloat(t.ele)||0,lat:e.lat??e.center?.lat,lon:e.lon??e.center?.lon,pl:t.place}; }).filter(x=>x.lat!=null);
     const take=(k,n,sort)=>it.filter(x=>x.k===k).sort(sort).slice(0,n), E=x=>x.ele?` ${Math.round(x.ele)}`:'';
-    take('peak',45,(a,b)=>b.ele-a.ele).forEach(x=>feat(x.lon,x.lat,`▲${U} ${x.n}${E(x)}`,{tail:true,topo:true,w:600},75+Math.min(15,x.ele/150),'bottom'));
+    if(v3base!=='vector') take('peak',45,(a,b)=>b.ele-a.ele).forEach(x=>feat(x.lon,x.lat,`▲${U} ${x.n}${E(x)}`,{tail:true,topo:true,w:600},75+Math.min(15,x.ele/150),'bottom'));
     take('hut',25,()=>0).forEach(x=>feat(x.lon,x.lat,`⌂${U} ${x.n}`,{bg:'#7c9082',fg:'#0a0a0a',tail:true,topo:true},78,'bottom'));
     take('pass',20,(a,b)=>b.ele-a.ele).forEach(x=>feat(x.lon,x.lat,`)(${U} ${x.n}${E(x)}`,{bg:'rgba(255,255,255,.92)',fg:'#1a1f2e',border:'#1a1f2e',tail:true,topo:true,w:600},58,'bottom'));
     take('view',15,()=>0).forEach(x=>feat(x.lon,x.lat,`◉${U} ${x.n}`,{bg:'#1c7ed6',tail:true,topo:true},50,'bottom'));
@@ -3701,6 +3707,22 @@ $('tbAdd').onclick=()=>setAddMode(!addMode);
         const iw=vs.layers.findIndex(l=>l.type==='symbol'); const hs={id:'hs',type:'hillshade',source:'hs',paint:{'hillshade-exaggeration':.45,'hillshade-shadow-color':'#3b4a40','hillshade-highlight-color':'#ffffff','hillshade-accent-color':'#5a6b5e','hillshade-illumination-anchor':'viewport'}};
         vs.layers.splice(iw<0?vs.layers.length:iw,0,hs);
         vs.layers.forEach(l=>{ if(l.type==='line' && /path_pedestrian/.test(l.id) && !/casing/.test(l.id)){ l.paint=Object.assign({},l.paint,{'line-color':'#8a5a2b','line-opacity':.95}); } });
+        // a bit more detail: show labels/roads/POIs one zoom level earlier
+        vs.layers.forEach(l=>{ if(l.minzoom!=null && l.minzoom>9) l.minzoom=l.minzoom-1; });
+        // named peaks from the vector tiles (▲ name + height), in the map's own font
+        const tf=(vs.layers.find(l=>l.layout&&l.layout['text-font'])||{layout:{}}).layout['text-font']||['Noto Sans Regular'];
+        vs.layers.push({id:'peaks',type:'symbol',source:'openmaptiles','source-layer':'mountain_peak',minzoom:9,filter:['has','name'],
+          layout:{'text-field':['concat','▲ ',['get','name'],['case',['has','ele'],['concat','\n',['to-string',['get','ele']],' m'],'']],'text-font':tf,'text-size':['interpolate',['linear'],['zoom'],10,11,15,14],
+            'text-anchor':'bottom','text-offset':[0,-0.2],'symbol-sort-key':['-',3000,['coalesce',['get','ele'],0]],'text-padding':4,'text-max-width':9},
+          paint:{'text-color':'#2b2016','text-halo-color':'rgba(255,255,255,.95)','text-halo-width':1.6}});
+        // contour lines from the same terrain (maplibre-contour), like a topo map
+        try{ await loadContour(); const ds=new window.mlcontour.DemSource({url:'https://tiles.mapterhorn.com/{z}/{x}/{y}.webp',encoding:'terrarium',maxzoom:12,worker:true}); ds.setupMaplibre(gl);
+          vs.sources.contours={type:'vector',tiles:[ds.contourProtocolUrl({thresholds:{11:[100,500],12:[50,250],13:[25,100],14:[20,100],15:[10,50]},elevationKey:'ele',levelKey:'level',contourLayer:'contours'})],maxzoom:15};
+          const ic=vs.layers.findIndex(l=>l.type==='symbol'); vs.layers.splice(ic<0?vs.layers.length:ic,0,
+            {id:'contours',type:'line',source:'contours','source-layer':'contours',paint:{'line-color':'#7a5c3a','line-opacity':['match',['get','level'],1,.45,.22],'line-width':['match',['get','level'],1,1,.6]}});
+          vs.layers.push({id:'contour-text',type:'symbol',source:'contours','source-layer':'contours',filter:['>',['get','level'],0],
+            layout:{'symbol-placement':'line','text-field':['concat',['number-format',['get','ele'],{}],' m'],'text-font':tf,'text-size':10,'text-padding':30},paint:{'text-color':'#7a5c3a','text-halo-color':'rgba(255,255,255,.8)','text-halo-width':1}});
+        }catch(_){}
         vs.terrain=style.terrain; vs.sky=style.sky; st=vs; }catch(_){ toast('Mapa 3D niedostępna – używam Mapy.com'); } }
     if(m3) m3.remove();
     m3=new gl.Map({container:'v3dMap',style:st,center:[map.getCenter().lng,map.getCenter().lat],zoom:Math.min(13,map.getZoom()),pitch:65,bearing:-20,maxPitch:80,
