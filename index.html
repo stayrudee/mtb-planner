@@ -447,6 +447,7 @@ body:not(.acoustic) .acOnly{display:none!important}
   <div class="grid2">
     <div><label>Charger speed (Wh/h)</label><input type="text" inputmode="numeric" id="ebRate" value="160"></div>
     <div><label>Max detour (km)</label><input type="text" inputmode="numeric" id="chDet" value="2"></div>
+    <div><label>Doładuj w schronisku, gdy na mecie &lt; %</label><input type="text" inputmode="numeric" id="chComf" value="35"></div>
   </div>
   <p class="note">When the battery won't last, the planner searches a corridor along the route for tourist mountain huts (schroniska turystyczne / PTTK), e-bike chargers, restaurants, cafés and guesthouses, picks the stops and works out charging time. Spots added by riders are included. Carry your charger!</p>
   <div id="chInfo" class="note"></div>
@@ -1073,7 +1074,7 @@ function battEst(supPct, stops=[]){
     while(si<stops.length && elev.d[i]>=stops[si].km){
       const nextKm = si+1<stops.length ? stops[si+1].km : Infinity;
       let j=i; while(j+1<n && elev.d[j+1]<nextKm) j++;
-      const target = Math.min(capWh, cw[j]-cw[i] + resWh);
+      const target = Math.min(capWh, cw[j]-cw[i] + (stops[si].auto ? Math.max(resWh,capWh*num('chComf',35)/100) : resWh));
       const add = Math.max(0, target-level);
       done.push({...stops[si], arrive:level, add, min:add/rate*60});
       level += add; si++;
@@ -1125,7 +1126,7 @@ function updBattery(){
   $('bOptApply').hidden = best===null || (String(best)===$('ebSup').value && $('ebMode').value==='c');
   $('bOptApply').onclick = ()=>{ $('ebSup').value=best; LS.set('ebSup',String(best)); $('ebMode').value='c'; LS.set('ebModeV','c'); render(); };
 }
-['ebOn','ebRider','ebBike','acBike','ebMaxA','ebPeak','ebCap','ebStart','ebRes','ebPow','ebCrr','ebSup','ebVEco','ebVTrail','ebVTurbo','ebRate','chDet','stPush','stDown'].forEach(id=>{
+['ebOn','ebRider','ebBike','acBike','ebMaxA','ebPeak','ebCap','ebStart','ebRes','chComf','ebPow','ebCrr','ebSup','ebVEco','ebVTrail','ebVTurbo','ebRate','chDet','stPush','stDown'].forEach(id=>{
   const v=LS.get(id,null); if(v!==null){ if($(id).type==='checkbox') $(id).checked=v; else $(id).value=v; }
   $(id).addEventListener('change',()=>{ LS.set(id,$(id).type==='checkbox'?$(id).checked:$(id).value); if(id==='ebSup'){ $('ebMode').value='c'; LS.set('ebModeV','c'); } render(); });
 });
@@ -1920,6 +1921,7 @@ async function loadCorridor(){
   const seen=new Set(), list=[];
   for(const s of found){ if(seen.has(s.id)) continue; seen.add(s.id);
     const n=nearestOnRoute(ri,s.lat,s.lng); if(n.dist<=R) list.push({s, km:n.km, dist:n.dist}); }
+  if(corr.err && !list.length){ corr={sig:null, loading:null, list:[], err:true}; clearTimeout(window.__corrRetry); window.__corrRetry=setTimeout(()=>{ if(routeSig()===sig) loadCorridor(); },35000); $('chInfo').textContent='OpenStreetMap chwilowo nie odpowiada – ponowię za ~30 s.'; return; }
   corr={sig, loading:null, list, err:corr.err};
   $('chInfo').textContent = corr.err&&!list.length ? 'Nie udało się pobrać miejsc z OpenStreetMap (spróbuj za chwilę).' : `Znaleziono ${list.length} miejsc w pasie ${R/1000} km od trasy.`;
   render();
@@ -1945,6 +1947,16 @@ function autoPlan(sup, manual){
     const c=cands.slice().sort((a,b)=>score(a)-score(b))[0];
     stops=[...stops,{km:c.km, name:c.s.name, spot:c.s, dist:c.dist, auto:true}].sort((a,b)=>a.km-b.km);
     out.stops=stops;
+  }
+  // battery would do, but little is left at the finish → top up "przy okazji" where we pass a hut mid-route
+  if(!out.fail && !stops.some(x=>x.auto) && corr.sig===routeSig()){
+    const b=battEst(sup, stops), comf=num('chComf',35);
+    if(b.left<comf){
+      const D=elev.d[elev.d.length-1], KS={hut:0, charger:.4, food:.9};
+      const c=corr.list.filter(c=>KS[c.s.kind]!==undefined && c.dist<=800 && c.km>D*0.25 && c.km<D*0.8 && !stops.some(s=>Math.abs(s.km-c.km)<1))
+        .sort((a,b)=>(KS[a.s.kind]+a.dist/500+Math.abs(a.km-D/2)/D*4)-(KS[b.s.kind]+b.dist/500+Math.abs(b.km-D/2)/D*4))[0];
+      if(c){ stops=[...stops,{km:c.km, name:c.s.name, spot:c.s, dist:c.dist, auto:true, comfort:true}].sort((a,b)=>a.km-b.km); out.stops=stops; }
+    }
   }
   return out;
 }
