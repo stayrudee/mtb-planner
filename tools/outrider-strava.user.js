@@ -1,0 +1,68 @@
+// ==UserScript==
+// @name         Outrider – Strava heatmap bridge
+// @namespace    https://stayrudee.github.io/mtb-planner/
+// @version      2.0
+// @description  Lets Outrider load Strava Global Heatmap tiles with your own Strava login (like the Strava Heatmap extension does).
+// @match        https://stayrudee.github.io/mtb-planner/*
+// @match        https://www.strava.com/maps/global-heatmap*
+// @grant        GM.xmlHttpRequest
+// @grant        GM_xmlhttpRequest
+// @grant        GM.getValue
+// @grant        GM.setValue
+// @connect      content-a.strava.com
+// @run-at       document-end
+// @inject-into  content
+// ==/UserScript==
+//
+// Desktop (Tampermonkey): the request carries your strava.com login automatically.
+// iPad (Userscripts app): Safari does not attach strava.com cookies to userscript requests, so the
+// script picks up the heatmap pass (CloudFront-* and _strava_idcf cookies) while you have
+// strava.com/maps/global-heatmap open, stores it inside the Userscripts app only, and sends it with
+// the tile requests. The pass lasts about a day: open the Strava heatmap again when tiles stop.
+
+(function () {
+  const NEED = ['_strava_idcf', 'CloudFront-Key-Pair-Id', 'CloudFront-Policy', 'CloudFront-Signature'];
+  const getV = (k, d) => (typeof GM !== 'undefined' && GM.getValue) ? GM.getValue(k, d) : Promise.resolve(d);
+  const setV = (k, v) => (typeof GM !== 'undefined' && GM.setValue) ? GM.setValue(k, v) : Promise.resolve();
+
+  // ---- on strava.com: remember the heatmap pass
+  if (location.hostname === 'www.strava.com') {
+    const jar = Object.fromEntries(document.cookie.split(/;\s*/).map(c => { const i = c.indexOf('='); return [c.slice(0, i), c.slice(i + 1)]; }));
+    const found = NEED.filter(n => jar[n]);
+    const box = document.createElement('div');
+    box.style.cssText = 'position:fixed;left:12px;bottom:12px;z-index:99999;background:#0b0b0b;color:#fff;font:600 14px system-ui;padding:10px 14px;border-radius:10px;box-shadow:0 2px 10px #0006;max-width:320px';
+    if (found.length === NEED.length) {
+      setV('heatCookie', NEED.map(n => n + '=' + jar[n]).join('; ')).then(() => setV('heatCookieAt', Date.now()));
+      box.textContent = '🤘 Outrider: dostęp do heatmapy zapisany ✓ Wróć do Outridera i odśwież.';
+    } else {
+      setV('heatCookieMissing', NEED.filter(n => !jar[n]).join(','));
+      box.textContent = '🤘 Outrider: Safari ukrywa przepustkę heatmapy (' + (NEED.length - found.length) + ' z 4 niedostępne). Przybliż mapę i odśwież tę stronę; jeśli nadal – użyj proxy.';
+    }
+    document.body.appendChild(box); setTimeout(() => box.remove(), 9000);
+    return;
+  }
+
+  // ---- on Outrider: tile bridge
+  const xhr = (typeof GM !== 'undefined' && GM.xmlHttpRequest) ? GM.xmlHttpRequest : (typeof GM_xmlhttpRequest !== 'undefined' ? GM_xmlhttpRequest : null);
+  const ok = /^https:\/\/content-a\.strava\.com\/identified\/globalheat\/[A-Za-z_]+\/[a-z]+\/\d{1,2}\/\d+\/\d+\.png(\?[\w=&.-]*)?$/;
+  const hello = async () => {
+    const at = await getV('heatCookieAt', 0), miss = await getV('heatCookieMissing', '');
+    window.postMessage({ type: 'outrider-heat-ready', v: 2.0, ok: !!xhr, pass: at ? Math.round((Date.now() - at) / 3600e3 * 10) / 10 : null, miss }, '*');
+  };
+  window.addEventListener('message', async (e) => {
+    const d = e.data;
+    if (!d || typeof d !== 'object') return;   // no e.source check: Safari runs userscripts in a separate world
+    if (d.type === 'outrider-heat-ping') { hello(); return; }
+    if (d.type !== 'outrider-heat-req' || !xhr) return;
+    const reply = (status, body) => window.postMessage({ type: 'outrider-heat-res', id: d.id, status, body }, '*');
+    if (typeof d.url !== 'string' || !ok.test(d.url)) { reply(400, null); return; }
+    const cookie = await getV('heatCookie', '');
+    xhr({
+      method: 'GET', url: d.url, responseType: 'arraybuffer', anonymous: false, withCredentials: true,
+      headers: cookie ? { Cookie: cookie } : {}, cookie: cookie || undefined,
+      onload: (r) => { let b = r.status === 200 ? r.response : null; if (b && !(b instanceof ArrayBuffer) && b.buffer) b = b.buffer; reply(r.status, b); },
+      onerror: () => reply(0, null), ontimeout: () => reply(0, null), timeout: 20000,
+    });
+  });
+  hello(); setTimeout(hello, 1500);
+})();

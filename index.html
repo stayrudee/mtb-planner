@@ -532,17 +532,17 @@ body:not(.acoustic) .acOnly{display:none!important}
   </div>
   <label>Źródło</label>
   <select id="stSrc">
-    <option value="ext">🧩 Chrome + rozszerzenie „Strava Heatmap” (Twoje konto Strava)</option>
+    <option value="ext">🧩 Chrome + Tampermonkey (Twoje konto Strava)</option>
     <option value="custom">🔗 Własne proxy (np. Cloudflare Worker) – działa też na iPadzie</option>
   </select>
   <input type="text" id="stUrl" placeholder="https://your-proxy…/{sport}/{color}/{z}/{x}/{y}.png" hidden>
   <label>Opacity</label><input type="range" id="stOp" min="0" max="1" step="0.05" value="0.7">
   <div class="card2 wiz" id="extWiz">
     <div class="ch">🧩 Heatmapa z Twoim kontem Strava – Chrome na komputerze</div>
-    <a class="wbtn" href="https://chromewebstore.google.com/detail/strava-heatmap/eglbcifjafncknmpmnelckombmgddlco" target="_blank" rel="noopener"><b>1</b> Zainstaluj oficjalne rozszerzenie <b>Strava Heatmap</b> (Chrome Web Store)</a>
-    <a class="wbtn" href="https://www.strava.com/maps/global-heatmap" target="_blank" rel="noopener"><b>2</b> Zaloguj się na strava.com w tym Chrome i otwórz raz heatmapę</a>
-    <div class="wbtn"><b>3</b> Odśwież Outridera – rozszerzenie dołącza Twoje logowanie do kafli heatmapy.</div>
-    <div class="note">Chrome na iPadzie/iPhonie nie obsługuje rozszerzeń (wymóg Apple). Na iPadzie użyj własnego proxy (źródło wyżej) – <a href="https://github.com/stayrudee/mtb-planner/blob/main/tools/STRAVA-PROXY.md" target="_blank" rel="noopener">instrukcja</a>.</div>
+    <a class="wbtn" href="https://chromewebstore.google.com/detail/tampermonkey/dhdgffkkebhmkfjojejmpbldmpobfkfo" target="_blank" rel="noopener"><b>1</b> Zainstaluj <b>Tampermonkey</b> (Chrome Web Store)</a>
+    <a class="wbtn" href="tools/outrider-strava.user.js" target="_blank" rel="noopener"><b>2</b> Dodaj skrypt <b>Outrider</b> → Install</a>
+    <a class="wbtn" href="https://www.strava.com/maps/global-heatmap" target="_blank" rel="noopener"><b>3</b> Zaloguj się na strava.com w tym Chrome</a>
+    <div class="note">Chrome: w chrome://extensions → Tampermonkey → Szczegóły włącz „Zezwalaj na skrypty użytkownika”. Oficjalne rozszerzenie „Strava Heatmap” działa tylko na stronach OSM iD i gpx.studio, więc tu nie pomoże. Na iPadzie użyj własnego proxy – <a href="https://github.com/stayrudee/mtb-planner/blob/main/tools/STRAVA-PROXY.md" target="_blank" rel="noopener">instrukcja</a>.</div>
   </div>
   <button id="brTest">🔍 Sprawdź połączenie z heatmapą</button>
   <div class="note" id="brDiag"></div>
@@ -660,7 +660,16 @@ function setBase(){
 }
 
 // ---------- 🧩 Strava heatmap tiles: the official Chrome extension adds the user's Strava login + CORS to these requests ----------
+// Chrome: the Outrider userscript (Tampermonkey) fetches tiles with the user's own strava.com login.
+// (The official "Strava Heatmap" extension only works on OSM iD and gpx.studio – Chrome lets it change requests only from sites it has access to.)
+const bridge={ready:false, seq:0, wait:new Map(), v:null};
+addEventListener('message',e=>{ const d=e.data; if(!d||typeof d!=='object') return;
+  if(d.type==='outrider-heat-ready'){ const was=bridge.ready; bridge.ready=!!d.ok; bridge.v=d.v; if(!was&&bridge.ready&&typeof heatCheck==='function') heatCheck(false,true); }
+  if(d.type==='outrider-heat-res' && bridge.wait.has(d.id)){ const w=bridge.wait.get(d.id); bridge.wait.delete(d.id); clearTimeout(w.t); d.status===200&&d.body ? w.ok(d.body) : w.no(Object.assign(new Error('HTTP '+d.status),{status:d.status})); } });
+postMessage({type:'outrider-heat-ping'},'*'); setTimeout(()=>postMessage({type:'outrider-heat-ping'},'*'),1200);
+function bridgeFetch(url){ return new Promise((ok,no)=>{ const id=++bridge.seq; bridge.wait.set(id,{ok,no,t:setTimeout(()=>{ bridge.wait.delete(id); no(Object.assign(new Error('timeout'),{status:0})); },25000)}); postMessage({type:'outrider-heat-req',id,url},'*'); }); }
 async function heatFetch(url){
+  if(bridge.ready) return bridgeFetch(url);
   let r; try{ r=await fetch(url); }catch(e){ throw Object.assign(new Error('blocked'),{status:0}); }
   if(!r.ok) throw Object.assign(new Error('HTTP '+r.status),{status:r.status});
   return r.arrayBuffer();
@@ -2348,30 +2357,33 @@ $('key').onchange = ()=>{ key=$('key').value.trim(); LS.set('key',key); setBase(
 ['stOn','stAct','stCol','stSrc','stUrl'].forEach(id=>$(id).onchange=()=>{ LS.set(id,$(id).type==='checkbox'?$(id).checked:$(id).value); setStrava(); if(id==='stOn' && $('stOn').checked && $('stSrc').value==='ext') heatCheck(true); });
 // ---------- Strava heatmap in Chrome: one-button setup (official extension + your Strava login) ----------
 const IS_CHROME = /Chrome\//.test(navigator.userAgent) && !/Edg\/|OPR\/|CriOS/.test(navigator.userAgent) && !/Mobile|iPad|iPhone|Android/.test(navigator.userAgent);
-const EXT_URL='https://chromewebstore.google.com/detail/strava-heatmap/eglbcifjafncknmpmnelckombmgddlco';
-async function heatProbe(){ try{ await heatFetch(grayUrl('all',8,141,87)); return 'ok'; }catch(e){ return e.status===0?'noext':(e.status===401||e.status===403)?'login':'err'; } }
+const TM_URL='https://chromewebstore.google.com/detail/tampermonkey/dhdgffkkebhmkfjojejmpbldmpobfkfo', US_URL=new URL('tools/outrider-strava.user.js',location.href).href;
+async function heatProbe(){ try{ await heatFetch(grayUrl('all',8,141,87)); return 'ok'; }catch(e){ return !bridge.ready?'noext':(e.status===401||e.status===403)?'login':'err'; } }
 function heatDlg(state){
   let d=$('heatDlg'); if(!d){ d=document.createElement('div'); d.id='heatDlg'; document.body.appendChild(d); }
   const step=(n,txt,done,act)=>`<div class="hstep ${done?'done':''}"><b>${done?'✓':n}</b><span>${txt}</span>${act||''}</div>`;
   d.innerHTML = `<div class="hcard"><button class="hx" data-h="close">✕</button><h3>🔥 Heatmapa Stravy</h3>
     ${!IS_CHROME?`<p>Heatmapa z Twoim kontem działa w <b>Chrome na komputerze</b> (z oficjalnym rozszerzeniem). Na iPadzie użyj własnego proxy – <a href="https://github.com/stayrudee/mtb-planner/blob/main/tools/STRAVA-PROXY.md" target="_blank" rel="noopener">instrukcja</a>.</p>`:`
-    ${step(1,'Dodaj rozszerzenie „Strava Heatmap”',state!=='noext',state==='noext'?`<a class="hbtn" href="${EXT_URL}" target="_blank" rel="noopener">Dodaj do Chrome</a>`:'')}
-    ${step(2,'Zaloguj się do Stravy',state==='ok',state==='login'?`<a class="hbtn" href="https://www.strava.com/maps/global-heatmap" target="_blank" rel="noopener">Zaloguj w Stravie</a>`:'')}
-    ${step(3,'Heatmapa na mapie',state==='ok','')}
+    ${step(1,'Zainstaluj Tampermonkey',state!=='noext',state==='noext'?`<a class="hbtn" href="${TM_URL}" target="_blank" rel="noopener">Dodaj do Chrome</a>`:'')}
+    ${step(2,'Dodaj skrypt Outrider (Install)',state!=='noext',state==='noext'?`<a class="hbtn" href="${US_URL}" target="_blank" rel="noopener">Dodaj skrypt</a>`:'')}
+    ${state==='noext'?`<p class="hnote">Chrome: przy pierwszej instalacji włącz w <b>chrome://extensions</b> → Tampermonkey → Szczegóły → <b>„Zezwalaj na skrypty użytkownika”</b>, potem odśwież tę stronę.</p>`:''}
+    ${step(3,'Zaloguj się do Stravy',state==='ok',state==='login'?`<a class="hbtn" href="https://www.strava.com/maps/global-heatmap" target="_blank" rel="noopener">Zaloguj w Stravie</a>`:'')}
+    ${step(4,'Heatmapa na mapie',state==='ok','')}
     <p class="hnote">${state==='ok'?'Gotowe – heatmapa jest włączona.':'Po każdym kroku wróć do tej karty – sprawdzę sam.'}</p>`}
     </div>`;
   d.hidden=false;
   d.onclick=e=>{ if(e.target===d || e.target.closest('[data-h=close]')) d.hidden=true; };
 }
-async function heatCheck(fromToggle){
+async function heatCheck(fromToggle,quiet){
   if($('stSrc').value!=='ext') return;
+  if(quiet && !($('heatDlg') && !$('heatDlg').hidden)){ if($('stOn').checked) setStrava(); return; }   // bridge just came up: reload tiles through it
   const st=await heatProbe();
   if(st==='ok'){ if(!$('stOn').checked){ $('stOn').checked=true; LS.set('stOn',true); } setStrava(); if($('heatDlg') && !$('heatDlg').hidden) heatDlg('ok'); if(!fromToggle) toast('🔥 Heatmapa Stravy włączona'); setTimeout(()=>{ if($('heatDlg')) $('heatDlg').hidden=true; },1500); return st; }
   if(fromToggle || ($('heatDlg') && !$('heatDlg').hidden)) heatDlg(st);
   return st;
 }
 // re-check when the user comes back from the Web Store / Strava tab
-addEventListener('focus',()=>{ if($('heatDlg') && !$('heatDlg').hidden) heatCheck(false); });
+addEventListener('focus',()=>{ postMessage({type:'outrider-heat-ping'},'*'); if($('heatDlg') && !$('heatDlg').hidden) setTimeout(()=>heatCheck(false),400); });
 // computer Chrome: if the extension + login already work, turn the heatmap on by itself (once)
 if(IS_CHROME && !LS.get('heatAuto',false)) setTimeout(async()=>{ if(await heatProbe()==='ok'){ LS.set('heatAuto',true); heatCheck(false); } },2500);
 $('stOp').oninput = ()=>{ LS.set('stOp',$('stOp').value); stLayer&&stLayer.setOpacity(+$('stOp').value); };
