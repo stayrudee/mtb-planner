@@ -1029,7 +1029,13 @@ async function recompute(){
       const coords = await routeChunk(pts.slice(i,j+1), rtOf(pts[i+1]));
       if(my!==reqId) return;
       // off-trail only when there is no ordinary way: the router could not get within 80 m of the point (a click a bit beside a path is just snapped to it) that leg becomes a straight line (🧲 can glue it to the heatmap)
-      const off=[]; for(let k=i;k<=j;k++){ const p=pts[k]; let best=Infinity; for(let q=0;q<coords.length;q+=1){ const d=map.distance([p.lat,p.lng],coords[q]); if(d<best) best=d; if(best<80) break; } if(best>=80 && !p.heatFail) off.push(k); }
+      // Mapy.com joins a point it cannot reach with a long straight connector (no road there): a straight piece ≥150 m that ends at the
+      // point counts as off-trail too. A point 80 m+ away from the whole route is off-trail as well.
+      const off=[]; for(let k=i;k<=j;k++){ const p=pts[k]; if(p.heatFail) continue; let best=Infinity, bq=-1;
+        for(let q=0;q<coords.length;q++){ const d=map.distance([p.lat,p.lng],coords[q]); if(d<best){ best=d; bq=q; } }
+        const seg=q2=>q2>=0&&q2+1<coords.length?map.distance(coords[q2],coords[q2+1]):0;
+        const connector = best<8 && Math.max(seg(bq-1),seg(bq))>=150;
+        if(best>=80 || connector) off.push(k); }
       if(off.length){ off.forEach(k=>{ if(k>i){ pts[k].snap=false; pts[k].offTrail=true; pts[k].heat=true; } if(pts[k+1] && pts[k+1].snap && !pts[k+1].track){ pts[k+1].snap=false; pts[k+1].offTrail=true; pts[k+1].heat=true; } });
         toast(heatReady()?'Punkt poza szlakiem → prowadzę po heatmapie 🔥':'Punkt poza szlakiem → prosta linia (🔥 heatmapa poprowadzi ją po śladach)'); return recompute(); }
       out.push(coords);
