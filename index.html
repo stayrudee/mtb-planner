@@ -441,10 +441,10 @@ body:not(.acoustic) .acOnly{display:none!important}
     <button id="loop">⟲ Close loop</button>
     <button id="clear">Clear</button>
   </div>
-  <h2>Steep sections (wypych)</h2>
+  <h2>Strome odcinki (Uwaga wypych! / Uwaga dzida!)</h2>
   <div class="grid2">
-    <div><label>🚶 Push uphill above %</label><input type="text" inputmode="numeric" id="stPush" value="25"></div>
-    <div><label>⚠️ Uwaga piec (zjazd) above %</label><input type="text" inputmode="numeric" id="stDown" value="35"></div>
+    <div><label>🚶 Uwaga wypych! (podjazd) od %</label><input type="text" inputmode="numeric" id="stPush" value="25"></div>
+    <div><label>⚠️ Uwaga dzida! (zjazd) od %</label><input type="text" inputmode="numeric" id="stDown" value="35"></div>
   </div>
   <p class="note">Measured over 60 m from the Mapy.com terrain model. On the Kenevo most riders push above ~25%; lower it if you push earlier.</p>
   <div class="row">
@@ -857,7 +857,7 @@ function showInfo(ll, onRoute){
     if(elev){ let i=elev.d.findIndex(x=>x>=at); if(i<0) i=elev.d.length-1;
       const g=gradeArray()[i]; t+=` · ${Math.round(elev.h[i])} m · ${g>=0?'↗':'↘'} ${Math.abs(Math.round(g*100))}%`;
       if(batt) t+=` · 🔋 ${Math.max(0,Math.round(batt.rem[i]/batt.capWh*100))}%`;
-      const st=steep.find(x=>at>=x.from&&at<=x.to); if(st) t+=st.kind==='push'?' · 🚶 wypych':' · ⚠️ uwaga piec'; }
+      const st=steep.find(x=>at>=x.from&&at<=x.to); if(st) t+=st.kind==='push'?' · 🚶 Uwaga wypych!':' · ⚠️ Uwaga dzida!'; }
     lines.push(t);
   }
   // nearest singletrack
@@ -1541,8 +1541,8 @@ function findSteep(){
 }
 function steepText(x){
   return x.kind==='push'
-    ? `Uwaga: wypych · ${Math.round(x.len)} m, śr. ${Math.round(x.avg*100)}%, max ${Math.round(x.max*100)}%, +${Math.round(x.dh)} m`
-    : `Uwaga piec · ${Math.round(x.len)} m, śr. ${Math.round(x.avg*100)}%, max ${Math.round(x.max*100)}%`;
+    ? `Uwaga wypych! · ${Math.round(x.len)} m, śr. ${Math.round(x.avg*100)}%, max ${Math.round(x.max*100)}%, +${Math.round(x.dh)} m`
+    : `Uwaga dzida! · ${Math.round(x.len)} m, śr. ${Math.round(x.avg*100)}%, max ${Math.round(x.max*100)}%`;
 }
 let steepIcons=[];
 function drawSteep(){
@@ -1554,13 +1554,13 @@ function drawSteep(){
     steepLayer.addLayer(L.polyline(x.ll,{interactive:false,color:col,weight:11,opacity:.45,lineCap:'butt'}));
     const mid=x.ll[Math.floor(x.ll.length/2)];
     const sm=L.marker(mid,{zIndexOffset:400,icon:L.divIcon({className:'',html:`<div class="stp ${x.kind}">${x.kind==='push'?'🚶':'⚠️'}</div>`,iconSize:[26,26],iconAnchor:[13,13]})})
-      .bindPopup(`<div class="pop"><b>${x.kind==='push'?'🚶 Wypych':'⚠️ Uwaga piec'}</b><div>${esc(steepText(x))}</div><div class="k">km ${x.from.toFixed(2)}–${x.to.toFixed(2)}</div></div>`);
+      .bindPopup(`<div class="pop"><b>${x.kind==='push'?'🚶 Uwaga wypych!':'⚠️ Uwaga dzida!'}</b><div>${esc(steepText(x))}</div><div class="k">km ${x.from.toFixed(2)}–${x.to.toFixed(2)}</div></div>`);
     steepLayer.addLayer(sm); steepIcons.push({m:sm,ll:x.ll});
   });
   const nPush=steep.filter(x=>x.kind==='push'), pushM=nPush.reduce((a,x)=>a+x.len,0);
   box.innerHTML = (nPush.length?`<div class="note"><b>Wypych łącznie: ${Math.round(pushM)} m</b> w ${nPush.length===1?'1 miejscu':nPush.length+' miejscach'}</div>`:'') +
     steep.map((x,i)=>`<div class="wpr" data-i="${i}"><div class="n ${x.kind==='push'?'p':'d'}">${x.kind==='push'?'🚶':'⚠'}</div>
-      <div class="t" data-a="go">km ${x.from.toFixed(1)}: ${x.kind==='push'?'wypych':'uwaga piec'}<small>${Math.round(x.len)} m · śr. ${Math.round(x.avg*100)}% · max ${Math.round(x.max*100)}%</small></div><div class="b"></div></div>`).join('');
+      <div class="t" data-a="go">km ${x.from.toFixed(1)}: ${x.kind==='push'?'Uwaga wypych!':'Uwaga dzida!'}<small>${Math.round(x.len)} m · śr. ${Math.round(x.avg*100)}% · max ${Math.round(x.max*100)}%</small></div><div class="b"></div></div>`).join('');
 }
 $('steepList').addEventListener('click',e=>{ const row=e.target.closest('.wpr'); if(!row) return; const x=steep[+row.dataset.i]; if(x) map.fitBounds(L.latLngBounds(x.ll),{padding:[60,60],maxZoom:17}); });
 
@@ -1615,7 +1615,7 @@ function drawProfile(){
       if(x1-x0>34 && v>=20) o+=`<text x="${((x0+x1)/2).toFixed(1)}" y="${(by+bh-2).toFixed(1)}" text-anchor="middle" font-size="9.5" font-weight="700" fill="#fff">${v}</text>`;
       a=i; }
     o+=`</g>`; }
-  // strip under the chart: normal / push (wypych) / steep descent (piec) / charging stops
+  // strip under the chart: normal / push (wypych) / steep descent (dzida) / charging stops
   const sy=base+3+BH; o+=`<rect x="${pL}" y="${sy}" width="${pw}" height="6" rx="2" fill="${dark?'#3a3a3a':'#d8d2c4'}"/>`;
   o+=`<g clip-path="url(#pc)">`+steep.map(x=>`<rect x="${X(x.from).toFixed(1)}" y="${sy}" width="${Math.max(2,X(x.to)-X(x.from)).toFixed(1)}" height="6" fill="${x.kind==='push'?'#c92a2a':'#7048e8'}"/>`).join('');
   if(batt) batt.stops.forEach(st=>{ o+=`<rect x="${(X(st.km)-2).toFixed(1)}" y="${sy-1}" width="4" height="8" fill="#fab005"/>`; });
@@ -1646,7 +1646,7 @@ function drawProfile(){
     const st=steep.find(z=>elev.d[i]>=z.from&&elev.d[i]<=z.to);
     const tip=$('profTip'); tip.hidden=false;
     const SAt=(!isAc()&&$('ebOn').checked)?supArray(supSetting()):null;
-    tip.innerHTML=`<b>${elev.d[i].toFixed(2).replace('.',',')} km</b> · ${Math.round(elev.h[i])} m n.p.m.<br>${gr>=0?'↗':'↘'} ${Math.abs(Math.round(gr*100))} %`+(SAt?` · ⚡ ${MODE_NAME[supInfo(supSetting()).l[i]]} ${SAt[i]}%`:'')+(tmin!=null?` · ⏱ ${Math.floor(tmin/60)}:${String(tmin%60).padStart(2,'0')}`:'')+(batt?` · 🔋 ${Math.max(0,Math.round(batt.rem[i]/batt.capWh*100))} %`:'')+(st?`<br>${st.kind==='push'?'🚶 wypych':'⚠️ uwaga piec'}`:'');
+    tip.innerHTML=`<b>${elev.d[i].toFixed(2).replace('.',',')} km</b> · ${Math.round(elev.h[i])} m n.p.m.<br>${gr>=0?'↗':'↘'} ${Math.abs(Math.round(gr*100))} %`+(SAt?` · ⚡ ${MODE_NAME[supInfo(supSetting()).l[i]]} ${SAt[i]}%`:'')+(tmin!=null?` · ⏱ ${Math.floor(tmin/60)}:${String(tmin%60).padStart(2,'0')}`:'')+(batt?` · 🔋 ${Math.max(0,Math.round(batt.rem[i]/batt.capWh*100))} %`:'')+(st?`<br>${st.kind==='push'?'🚶 Uwaga wypych!':'⚠️ Uwaga dzida!'}`:'');
     const tw=tip.offsetWidth, bw=sv.clientWidth; tip.style.left=Math.max(0,Math.min(bw-tw,x-tw/2))+'px'; tip.style.top='26px';
     if(elev.ll){ const ll=elev.ll[i];
       if(!hoverM) hoverM=L.marker(ll,{interactive:false,zIndexOffset:1900,icon:L.divIcon({className:'',html:'<div class="hoverdot"></div>',iconSize:[16,16],iconAnchor:[8,8]})}).addTo(map); else hoverM.setLatLng(ll);
@@ -2178,7 +2178,7 @@ $('gpx').onclick = ()=>{
   const atKm = km => { let i=cum.findIndex(x=>x/1000>=km); if(i<0) i=cs.length-1; return cs[i]; };
   const wpts=[];
   if(batt) batt.stops.forEach((st,i)=>{ const c=st.spot?snap(st.spot.lat,st.spot.lng):atKm(st.km); wpts.push([c,`⚡${i+1} ${st.name||'Ladowanie'}`,st.add>1?`Laduj ~${Math.ceil(st.min/5)*5} min`:'Postoj','Restroom']); });
-  steep.forEach(x=>{ const c=atKm(x.from); wpts.push([c, x.kind==='push'?`Wypych ${Math.round(x.len)} m`:`Uwaga piec ${Math.round(x.max*100)}%`, steepText(x), 'Danger Area']); });
+  steep.forEach(x=>{ const c=atKm(x.from); wpts.push([c, x.kind==='push'?`Uwaga wypych! ${Math.round(x.len)} m`:`Uwaga dzida! ${Math.round(x.max*100)}%`, steepText(x), 'Danger Area']); });
   const wx = wpts.map(([c,n,d,sym])=>`<wpt lat="${c[0].toFixed(6)}" lon="${c[1].toFixed(6)}"><name>${esc(n)}</name><desc>${esc(d)}</desc><sym>${sym}</sym></wpt>`).join('\n');
   const gpx = `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Outrider" xmlns="http://www.topografix.com/GPX/1/1">\n<metadata><name>${esc(name)}</name></metadata>\n${wx}\n<trk><name>${esc(name)}</name><trkseg>\n${body}\n</trkseg></trk>\n</gpx>`;
   const a = document.createElement('a');
