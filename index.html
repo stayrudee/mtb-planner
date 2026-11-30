@@ -151,6 +151,17 @@ details summary{cursor:pointer;font-size:13px;color:var(--mut);margin-top:6px}
 .dragBin .ic{width:24px;height:24px}
 .dragBin.on{opacity:1;transform:scale(1)}
 .dragBin.hot{background:var(--danger);color:#fff;border-color:var(--danger);transform:scale(1.25)}
+#v3d{position:fixed;inset:0;z-index:4500;background:#0a0a0a}
+#v3d[hidden]{display:none}
+#v3dMap{position:absolute;inset:0}
+.v3bar{position:absolute;top:calc(10px + env(safe-area-inset-top));right:10px;display:flex;gap:6px;z-index:2}
+.v3bar button{height:40px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:600 14px 'DM Sans',system-ui,sans-serif;box-shadow:var(--sh);cursor:pointer;min-width:44px}
+.v3bar button:disabled{opacity:.45}
+.v3prog{position:absolute;left:0;right:0;bottom:0;height:4px;background:#0003;opacity:0;transition:opacity .2s;z-index:2}
+.v3prog.on{opacity:1}
+.v3prog i{display:block;height:100%;width:0;background:#7c9082}
+.v3pt{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font:700 12px/1 'DM Sans',system-ui,sans-serif;background:#1a1f2e;color:#fff;border:2px solid #fff;box-shadow:0 2px 6px #0007}
+.v3pt.s{background:#2f9e44}.v3pt.e{background:#fff;color:#000;border-color:#1a1f2e}.v3pt.c{background:#fab005;color:#000}
 #penInk{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:640}
 #map.penMode,#map.penMode .leaflet-interactive{cursor:crosshair}
 .bkc{border:0;border-radius:0;box-shadow:none;min-width:0;max-width:none;background:none}
@@ -2967,6 +2978,7 @@ const ICON={
   compass:IC('M15.6 8.4 13.4 13.4 8.4 15.6 10.6 10.6z','<circle cx="12" cy="12" r="9"/>'),
   download:IC('M12 4v11|M7.5 10.5 12 15l4.5-4.5|M5 20h14'),
   pin:IC('M12 21s-6.5-5.6-6.5-11.2a6.5 6.5 0 0 1 13 0C18.5 15.4 12 21 12 21z','<circle cx="12" cy="9.8" r="2.3"/>'),
+  cube:IC('M12 2.5l8.5 4.75v9.5L12 21.5l-8.5-4.75v-9.5z|M3.5 7.25L12 12l8.5-4.75|M12 12v9.5'),
   pen:IC('M4 20l1-4.5L15.5 4a2.1 2.1 0 0 1 3 3L8 17.5z|M13.5 6l3 3|M4 20l4.5-1'),
   link:IC('M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1.1 1.1|M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1.1-1.1'),
 };
@@ -2975,7 +2987,7 @@ const TB = L.Control.extend({options:{position:'topleft'},onAdd(){
   d.innerHTML=[
     ['tbUndo','undo','Cofnij (Ctrl+Z)'],['tbRedo','redo','Ponów (Ctrl+Shift+Z)'],['tbRev','rev','Odwróć kierunek'],
     ['tbLoop','loop','Zamknij pętlę – powrót do startu'],['tbSnap','snap','Prowadzenie po szlakach / prosta linia'],['tbSlide','slide','Tryb ręczny: prowadź trasę po heatmapie Stravy'],['tbAdd','bolt','Dodaj miejsce ładowania'],['tbPen','pen','Rysuj trasę (Apple Pencil / palec): od końca przedłużasz, od środka zmieniasz odcinek'],
-    ['tbFit','fit','Pokaż całą trasę'],['tbLoc','loc','Moja lokalizacja'],['tbMax','max','Maksymalizuj mapę (M)'],['tbClr','trash','Wyczyść trasę']
+    ['tbFit','fit','Pokaż całą trasę'],['tb3d','cube','Widok 3D (teren + trasa, przelot)'],['tbLoc','loc','Moja lokalizacja'],['tbMax','max','Maksymalizuj mapę (M)'],['tbClr','trash','Wyczyść trasę']
   ].map(([id,ic,t])=>`<button id="${id}" title="${t}" aria-label="${t}">${ICON[ic]}</button>`).join('');
   L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d);
   return d; }});
@@ -3194,6 +3206,69 @@ $('tbAdd').onclick=()=>setAddMode(!addMode);
     recompute(); pts.slice(-40).forEach(p=>{ if(!p.name) nameLater(p); }); toast('✏️ '+msg);
   }
   addEventListener('resize',()=>{ cv.width=0; ink(); });
+}
+// ---------- 3D view: MapLibre GL with terrain (AWS Terrain Tiles, open data) and the Mapy.com map draped on top ----------
+{ const ML='https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl'; let libP=null, m3=null, fly=null, exag=1.5;
+  const loadLib=()=>libP||(libP=new Promise((res,rej)=>{ const c=document.createElement('link'); c.rel='stylesheet'; c.href=ML+'.css'; document.head.appendChild(c);
+    const sc=document.createElement('script'); sc.src=ML+'.js'; sc.onload=()=>res(window.maplibregl); sc.onerror=()=>{ libP=null; rej(new Error('Nie udało się wczytać silnika 3D')); }; document.head.appendChild(sc); }));
+  const ov=document.createElement('div'); ov.id='v3d'; ov.hidden=true;
+  ov.innerHTML=`<div id="v3dMap"></div><div class="v3bar"><button id="v3Fly">▶ Przelot</button><button id="v3Ex" title="Przewyższenie terenu">⛰ 1,5×</button><button id="v3Top" title="Widok z góry / pochylony">2D</button><button id="v3X" aria-label="Zamknij widok 3D">✕</button></div><div class="v3prog" id="v3Prog"><i></i></div>`;
+  document.body.appendChild(ov);
+  const cum=cs=>{ const a=[0]; for(let i=1;i<cs.length;i++) a.push(a[i-1]+map.distance(cs[i-1],cs[i])); return a; };
+  const brg=(a,b)=>{ const r=Math.PI/180, y=Math.sin((b[1]-a[1])*r)*Math.cos(b[0]*r), x=Math.cos(a[0]*r)*Math.sin(b[0]*r)-Math.sin(a[0]*r)*Math.cos(b[0]*r)*Math.cos((b[1]-a[1])*r); return Math.atan2(y,x)/r; };
+  function gradStops(){   // route colour by grade, as line-progress stops
+    if(!elev||!elev.d||elev.d.length<2) return null; const g=gradeArray(), D=elev.d[elev.d.length-1]||1, st=[], step=Math.max(1,Math.floor(elev.d.length/400)); let last=-1;
+    for(let i=0;i<elev.d.length;i+=step){ const f=Math.min(1,elev.d[i]/D); if(f<=last) continue; st.push(f,GRADE_CLS[gradeCls(g[i])][1]); last=f; }
+    if(st[0]!==0){ st.unshift(0,st[1]); } if(last<1) st.push(1,st[st.length-1]); return ['interpolate',['linear'],['line-progress'],...st];
+  }
+  async function open3d(){
+    let gl; try{ gl=await loadLib(); }catch(e){ toast('⚠️ '+e.message); return; }
+    ov.hidden=false; document.body.classList.add('in3d');
+    const cs=(routeRaw||[]).map(c=>[c[1],c[0]]), size=devicePixelRatio>1?'256@2x':'256', ms=$('base').value==='aerial'?'aerial':'outdoor';
+    const style={version:8,
+      sources:{ base:{type:'raster',tiles:[key?`https://api.mapy.com/v1/maptiles/${ms}/${size}/{z}/{x}/{y}?apikey=${encodeURIComponent(key)}`:'https://tile.openstreetmap.org/{z}/{x}/{y}.png'],tileSize:256,maxzoom:19,
+                   attribution:key?MAPY_ATTR:'© OpenStreetMap'},
+                dem:{type:'raster-dem',tiles:['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'],encoding:'terrarium',tileSize:256,maxzoom:15,attribution:'Teren: AWS Terrain Tiles (Mapzen, SRTM, EU-DEM)'},
+                hs:{type:'raster-dem',tiles:['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'],encoding:'terrarium',tileSize:256,maxzoom:15} },
+      layers:[{id:'base',type:'raster',source:'base'},{id:'hs',type:'hillshade',source:'hs',paint:{'hillshade-exaggeration':.35,'hillshade-shadow-color':'#1a1f2e','hillshade-highlight-color':'#ffffff'}}],
+      terrain:{source:'dem',exaggeration:exag},
+      sky:{'sky-color':'#9fb6c9','horizon-color':'#e8ece2','fog-color':'#e8ece2','sky-horizon-blend':.6,'horizon-fog-blend':.6,'fog-ground-blend':.4}};
+    if(m3) m3.remove();
+    m3=new gl.Map({container:'v3dMap',style,center:[map.getCenter().lng,map.getCenter().lat],zoom:Math.min(14,map.getZoom()),pitch:62,bearing:-20,maxPitch:85,attributionControl:{compact:true}});
+    m3.addControl(new gl.NavigationControl({visualizePitch:true}),'top-left');
+    m3.on('load',()=>{
+      if(cs.length>1){
+        m3.addSource('rt',{type:'geojson',lineMetrics:true,data:{type:'Feature',geometry:{type:'LineString',coordinates:cs}}});
+        m3.addLayer({id:'rtCase',type:'line',source:'rt',layout:{'line-join':'round','line-cap':'round'},paint:{'line-color':'#fff','line-width':9,'line-opacity':.9}});
+        const gs=($('grOn').checked&&gradStops())||null;
+        m3.addLayer({id:'rt',type:'line',source:'rt',layout:{'line-join':'round','line-cap':'round'},paint:gs?{'line-width':5.5,'line-gradient':gs}:{'line-width':5.5,'line-color':'#e8590c'}});
+        pts.forEach((p,i)=>{ const el=document.createElement('div'), last=i===pts.length-1; el.className='v3pt'+(i===0?' s':last?' e':'')+(p.charge?' c':''); el.textContent=p.charge?'⚡':i===0?'▶':last?'🏁':String(i);
+          new gl.Marker({element:el}).setLngLat([p.lng,p.lat]).addTo(m3); });
+        const b=cs.reduce((a,c)=>[[Math.min(a[0][0],c[0]),Math.min(a[0][1],c[1])],[Math.max(a[1][0],c[0]),Math.max(a[1][1],c[1])]],[[180,90],[-180,-90]]);
+        m3.fitBounds(b,{padding:70,pitch:62,bearing:-20,duration:1200});
+      }
+    });
+    $('v3Fly').disabled=cs.length<2;
+  }
+  function close3d(){ stopFly(); ov.hidden=true; document.body.classList.remove('in3d'); if(m3){ m3.remove(); m3=null; } }
+  function stopFly(){ if(fly){ cancelAnimationFrame(fly.raf); fly=null; } $('v3Fly').textContent='▶ Przelot'; $('v3Prog').classList.remove('on'); }
+  function startFly(){
+    const cs=(routeRaw||[]); if(!m3||cs.length<2) return; const C=cum(cs), L0=C[C.length-1], dur=Math.max(25,Math.min(100,L0/1000*1.8))*1000;
+    const at=d=>{ let lo=0,hi=C.length-1; while(hi-lo>1){ const k=(lo+hi)>>1; if(C[k]<d) lo=k; else hi=k; } const t=(d-C[lo])/Math.max(1e-9,C[hi]-C[lo]); return [cs[lo][0]+(cs[hi][0]-cs[lo][0])*t, cs[lo][1]+(cs[hi][1]-cs[lo][1])*t]; };
+    let b0=null; const t0=performance.now(); fly={raf:0};
+    $('v3Fly').textContent='⏸ Stop'; $('v3Prog').classList.add('on');
+    const step=now=>{ if(!fly) return; const f=Math.min(1,(now-t0)/dur), d=f*L0, P=at(d), Q=at(Math.min(L0,d+350)), B=brg(P,Q);
+      b0=b0==null?B:b0+(((B-b0+540)%360)-180)*0.04;   // smooth turns
+      m3.jumpTo({center:[P[1],P[0]],bearing:b0,pitch:66,zoom:14.8}); $('v3Prog').firstChild.style.width=(f*100)+'%';
+      if(f<1) fly.raf=requestAnimationFrame(step); else stopFly(); };
+    fly.raf=requestAnimationFrame(step);
+  }
+  $('tb3d').onclick=open3d; $('v3X').onclick=close3d;
+  $('v3Fly').onclick=()=>fly?stopFly():startFly();
+  $('v3Ex').onclick=()=>{ exag=exag>=2?1:exag+.5; $('v3Ex').textContent=`⛰ ${String(exag).replace('.',',')}×`; if(m3) m3.setTerrain({source:'dem',exaggeration:exag}); };
+  $('v3Top').onclick=()=>{ if(!m3) return; const flat=m3.getPitch()<10; m3.easeTo({pitch:flat?62:0,duration:700}); $('v3Top').textContent=flat?'2D':'3D'; };
+  addEventListener('keydown',e=>{ if(e.key==='Escape' && !ov.hidden) close3d(); });
+  ov.addEventListener('pointerdown',e=>{ if(fly && e.target.closest('#v3dMap')) stopFly(); });
 }
 $('tbSlide').onclick=()=>{
   if(selIdx>=0 && pts[selIdx]){ commit(); const k=selIdx, ks=[k,k+1].filter(i=>i>0&&i<pts.length);
