@@ -3893,6 +3893,13 @@ $('tbAdd').onclick=()=>setAddMode(!addMode);
       const pct=Math.round(Math.abs(x.g)*100); feat(ll[1],ll[0],`${AR(x.g,B[1]<A[1])}${pct}%`,{bg:GRADE_CLS[x.c][1],fg:[4,6,7].includes(x.c)?'#1a1f2e':'#fff',cat:'grade'},40+Math.min(20,pct),'center'); });
     pushFeat();
   }
+  // big landmarks on the horizon – always labelled, no network needed (Overpass is too slow for a 100 km area)
+  const BIG=[['Gerlach',2654,49.164,20.1341],['Łomnica',2634,49.1953,20.2131],['Lodowy Szczyt',2627,49.1985,20.1828],['Wysoka',2547,49.1732,20.0935],['Rysy',2501,49.1793,20.0885],['Krywań',2494,49.1628,20.0001],
+    ['Sławkowski Szczyt',2452,49.1661,20.1846],['Świnica',2301,49.2195,20.0094],['Kozi Wierch',2291,49.2183,20.0287],['Bystra',2248,49.1886,19.8426],['Starorobociański Wierch',2172,49.1995,19.8198],
+    ['Kasprowy Wierch',1987,49.2318,19.9817],['Giewont',1895,49.251,19.9341],['Dziumbier',2045,48.9364,19.6403],['Chopok',2023,48.943,19.5927],['Babia Góra',1725,49.573,19.5293],['Wielki Krywań',1708,49.1875,19.0309],
+    ['Wielki Chocz',1611,49.1509,19.3434],['Pilsko',1557,49.528,19.3168],['Turbacz',1310,49.5428,20.1114],['Radziejowa',1262,49.4493,20.6041],['Lubań',1211,49.4893,20.3389],['Mogielica',1171,49.6553,20.2767],['Jaworzyna Krynicka',1114,49.4181,20.8955]];
+  const RANGES=[['TATRY WYSOKIE',49.18,20.12],['TATRY ZACHODNIE',49.21,19.85],['NISKIE TATRY',48.93,19.62],['MAŁA FATRA',49.19,19.05],['BESKID ŻYWIECKI',49.56,19.40],['GORCE',49.55,20.17],
+    ['BESKID SĄDECKI',49.45,20.72],['BESKID WYSPOWY',49.70,20.25],['PIENINY',49.41,20.40],['MAGURA SPISKA',49.32,20.30],['PODHALE',49.43,20.02]];
   async function topo(){   // peaks, passes, huts, viewpoints and villages around the route (OpenStreetMap)
     if(CS.length<2) return; const la=CS.map(c=>c[0]), lo=CS.map(c=>c[1]), pad=.04, bb=`${Math.min(...la)-pad},${Math.min(...lo)-pad},${Math.max(...la)+pad},${Math.max(...lo)+pad}`;
     const els=await overpass(`[out:json][timeout:25];(node["natural"~"^(peak|saddle)$"]["name"](${bb});node["mountain_pass"="yes"]["name"](${bb});nwr["tourism"~"^(alpine_hut|wilderness_hut|viewpoint)$"]["name"](${bb});node["place"~"^(town|village|hamlet)$"]["name"](${bb}););out center tags 300;`).catch(()=>[]);
@@ -3910,13 +3917,16 @@ $('tbAdd').onclick=()=>setAddMode(!addMode);
     pushFeat();
     // far away: the highest summits and the named ranges on the horizon (Tatry, Gorce, Pieniny…), whatever is in view
     const F=.7, bf=`${Math.min(...la)-F*.7},${Math.min(...lo)-F},${Math.max(...la)+F*.7},${Math.max(...lo)+F}`;
-    const far=await overpass(`[out:json][timeout:30];(node["natural"="peak"]["name"]["ele"](if:number(t["ele"])>=1500)(${bf});nwr["natural"="mountain_range"]["name"](${bf}););out center tags 200;`).catch(()=>[]);
+    const nearSet=new Set(it.filter(x=>x.k==='peak').map(x=>x.n)), cLa=(Math.min(...la)+Math.max(...la))/2, cLo=(Math.min(...lo)+Math.max(...lo))/2;
+    BIG.forEach(([n,ele,a,b])=>{ if(nearSet.has(n)) return; const dkm=map.distance([cLa,cLo],[a,b])/1000; if(dkm>130) return; nearSet.add(n);
+      feat(b,a,`▲${U} ${n} ${ele}`,{bg:'rgba(10,10,10,.72)',tail:true,topo:true,w:600,size:11,cat:'peak'},60+Math.min(28,(ele-1100)/55),'bottom'); });
+    RANGES.forEach(([n,a,b])=>{ if(map.distance([cLa,cLo],[a,b])/1000>130) return; feat(b,a,n,{halo:true,size:17,w:800,fg:'#1f2a24',topo:true,cat:'range'},72,'center'); });
+    pushFeat();
+    const far=await overpass(`[out:json][timeout:25];node["natural"="peak"]["name"]["ele"](if:number(t["ele"])>=1700)(${bf});out 120;`).catch(()=>[]);
     if(!m3) return;
-    const nearSet=new Set(it.filter(x=>x.k==='peak').map(x=>x.n));
     (far||[]).filter(e=>e.tags&&e.tags.natural==='peak'&&!nearSet.has(e.tags.name)).map(e=>({n:e.tags.name,ele:parseFloat(e.tags.ele)||0,lat:e.lat,lon:e.lon})).sort((a,b)=>b.ele-a.ele).slice(0,40)
       .forEach(x=>feat(x.lon,x.lat,`▲${U} ${x.n} ${Math.round(x.ele)}`,{bg:'rgba(10,10,10,.72)',tail:true,topo:true,w:600,size:11,cat:'peak'},60+Math.min(25,(x.ele-1500)/40),'bottom'));
-    (far||[]).filter(e=>e.tags&&e.tags.natural==='mountain_range').forEach(e=>{ const la2=e.lat??e.center?.lat, lo2=e.lon??e.center?.lon; if(la2==null) return;
-      feat(lo2,la2,e.tags.name.toUpperCase(),{halo:true,size:17,w:800,fg:'#1f2a24',topo:true,cat:'range'},72,'center'); });
+
     take('place',30,(a,b)=>({town:0,village:1,hamlet:2}[a.pl]-{town:0,village:1,hamlet:2}[b.pl])).forEach(x=>feat(x.lon,x.lat,x.pl==='town'?x.n.toUpperCase():x.n,{halo:true,size:x.pl==='town'?14:x.pl==='village'?13:11.5,w:x.pl==='hamlet'?600:700,topo:true,cat:'place'},x.pl==='town'?55:x.pl==='village'?45:30,'center'));
     pushFeat();
   }
@@ -3995,6 +4005,10 @@ $('tbAdd').onclick=()=>setAddMode(!addMode);
     try{ if(m3.setSourceTileLodParams) m3.setSourceTileLodParams(netQ()==='hi'?3:4, netQ()==='hi'?2:3); }catch(_){}
     // terrain from Mapterhorn (Copernicus + national lidar, CORS-friendly); if its tiles keep failing, fall back to AWS Terrain Tiles
     { let bad=0, sw=false; m3.on('error',e=>{ if(sw||!m3||!e||!/^(dem|hs)$/.test(e.sourceId||'')) return; if(++bad>=4){ sw=true; try{ m3.setTerrain({source:'demAws',exaggeration:exag}); }catch(_){} toast('Teren: zapasowe źródło wysokości'); } }); }
+    // tap/click on the route: move the rider dot there (stats, profile cursor, nearby card follow)
+    m3.on('click',e=>{ if(CS.length<2) return; let best=1e9, bi=-1; const step=Math.max(1,Math.floor(CS.length/1500));
+      for(let k=0;k<CS.length;k+=step){ const q=m3.project([CS[k][1],CS[k][0]]), dd=Math.hypot(q.x-e.point.x,q.y-e.point.y); if(dd<best){ best=dd; bi=k; } }
+      if(bi<0||best>32) return; stopFly(); stopOrb&&stopOrb(); pos=C[bi]; camB=null; camP=null; hud(pos,true); if(catOn('near')) nearby(pos); });
     m3.on('rotate',cmp); m3.on('pitch',cmp); setTimeout(cmp,0); m3.on('move',()=>{ const el=$('v3Dot'); if(!el.hidden&&CS.length){ const P=at(pos), q=m3.project([P[1],P[0]]); el.style.left=q.x+'px'; el.style.top=q.y+'px'; } });
     // middle mouse button pans (left = pan too, right = rotate/tilt)
     { const cv=m3.getCanvasContainer(); let mp=null; cv.addEventListener('mousedown',e=>{ if(e.button===1){ e.preventDefault(); mp=[e.clientX,e.clientY]; stopFly(); } });
