@@ -2369,7 +2369,9 @@ function drawProfile(){
 function routeStatsHTML(i){
   const gr=gradeArray()[i]||0, D=elev.d[elev.d.length-1]||1, tmin=window.__baseHrs?Math.round(window.__baseHrs*60*elev.d[i]/D):null;
   const st=steep.find(z=>elev.d[i]>=z.from&&elev.d[i]<=z.to), SAt=(!isAc()&&$('ebOn').checked)?supArray(supSetting()):null;
-  return `<b>${elev.d[i].toFixed(2).replace('.',',')} km</b> · ${Math.round(elev.h[i])} m n.p.m.<br>${gr>=0?'↗':'↘'} ${Math.abs(Math.round(gr*100))} %`+(SAt?` · ⚡ ${MODE_NAME[supInfo(supSetting()).l[i]]} ${SAt[i]}%`:'')+(tmin!=null?` · ⏱ ${Math.floor(tmin/60)}:${String(tmin%60).padStart(2,'0')}`:'')+(batt?` · 🔋 ${Math.max(0,Math.round(batt.rem[i]/batt.capWh*100))} %`:'')+(st?`<br>${st.kind==='push'?'🚶 Uwaga wypych!':'⚠️ Uwaga dzida!'}`:'');
+  if(!routeStatsHTML.c||routeStatsHTML.c.src!==elev.h){ const c=new Float64Array(elev.h.length); for(let k=1;k<c.length;k++){ const dh=elev.h[k]-elev.h[k-1]; c[k]=c[k-1]+(dh>0?dh:0); } c.src=elev.h; routeStatsHTML.c=c; }
+  const upDone=Math.round(routeStatsHTML.c[i]), upAll=Math.round(routeStatsHTML.c[routeStatsHTML.c.length-1]);
+  return `<b>${elev.d[i].toFixed(2).replace('.',',')} km</b> · ${Math.round(elev.h[i])} m n.p.m. · ↗ ${upDone} / ${upAll} m<br>${gr>=0?'↗':'↘'} ${Math.abs(Math.round(gr*100))} %`+(SAt?` · ⚡ ${MODE_NAME[supInfo(supSetting()).l[i]]} ${SAt[i]}%`:'')+(tmin!=null?` · ⏱ ${Math.floor(tmin/60)}:${String(tmin%60).padStart(2,'0')}`:'')+(batt?` · 🔋 ${Math.max(0,Math.round(batt.rem[i]/batt.capWh*100))} %`:'')+(st?`<br>${st.kind==='push'?'🚶 Uwaga wypych!':'⚠️ Uwaga dzida!'}`:'');
 }
   const sv=$('prof'), ptrs=new Map(); let hoverM=null, pinch=null, tipT=0;
   const kmAt = cx => { const g=sv.__geo, r=sv.getBoundingClientRect(); if(!g) return null; const x=(cx-r.left); return g.za+(x-g.pL)/g.pw*(g.zb-g.za); };
