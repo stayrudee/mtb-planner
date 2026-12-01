@@ -154,6 +154,8 @@ details summary{cursor:pointer;font-size:13px;color:var(--mut);margin-top:6px}
 #v3d{position:fixed;inset:0;z-index:4500;background:#0a0a0a}
 #v3d[hidden]{display:none}
 #v3dMap{position:absolute;inset:0}
+.v3dNew{position:absolute;inset:0;opacity:0;transition:opacity .35s ease}
+.v3dNew.in{opacity:1}
 #v3dMap .maplibregl-ctrl-top-left{top:64px}
 .v3top{position:absolute;top:calc(10px + env(safe-area-inset-top));left:10px;right:10px;display:flex;align-items:center;gap:10px;z-index:2;pointer-events:none}
 .v3top>*{pointer-events:auto}
@@ -3879,7 +3881,7 @@ $('tbAdd').onclick=()=>setAddMode(!addMode);
     take('place',30,(a,b)=>({town:0,village:1,hamlet:2}[a.pl]-{town:0,village:1,hamlet:2}[b.pl])).forEach(x=>feat(x.lon,x.lat,x.pl==='town'?x.n.toUpperCase():x.n,{halo:true,size:x.pl==='town'?14:x.pl==='village'?13:11.5,w:x.pl==='hamlet'?600:700,topo:true,cat:'place'},x.pl==='town'?55:x.pl==='village'?45:30,'center'));
     pushFeat();
   }
-  async function open3d(){
+  async function open3d(keep){   // keep = camera to keep: switching the map style cross-fades in place instead of flying away
     let gl; try{ gl=await loadLib(); }catch(e){ toast('⚠️ '+e.message); return; }
     ov.hidden=false; document.body.classList.add('in3d'); $('v3Menu').hidden=true; $('v3Lbl').classList.remove('on');
     CS=(routeRaw||[]).slice(); C=[0]; for(let i=1;i<CS.length;i++) C.push(C[i-1]+map.distance(CS[i-1],CS[i])); L0=C[C.length-1]||0; pos=0;
@@ -3926,8 +3928,9 @@ $('tbAdd').onclick=()=>setAddMode(!addMode);
         if(key){ vs.sources.ortho={type:'raster',tiles:[`https://api.mapy.com/v1/maptiles/aerial/256/{z}/{x}/{y}?apikey=${encodeURIComponent(key)}`],tileSize:256,maxzoom:19,attribution:MAPY_ATTR};
           const ih=vs.layers.findIndex(l=>l.id==='hs'), io0=vs.layers.findIndex(l=>/^(waterway|tunnel|road|bridge|building)/.test(l.id)), io=ih>=0&&(io0<0||ih<io0)?ih:io0; vs.layers.splice(io<0?vs.layers.length:io,0,{id:'ortho',type:'raster',source:'ortho',paint:{'raster-opacity':.5,'raster-fade-duration':250}}); }
         vs.terrain=style.terrain; vs.sky=style.sky; st=vs; }catch(_){ toast('Mapa 3D niedostępna – używam Mapy.com'); } }
-    if(m3) m3.remove();
-    m3=new gl.Map({container:'v3dMap',style:st,center:[map.getCenter().lng,map.getCenter().lat],zoom:Math.min(13,map.getZoom()),pitch:65,bearing:-20,maxPitch:80,
+    const old=keep?m3:null, oldEl=old?old.getContainer():null; let el='v3dMap';
+    if(old){ el=document.createElement('div'); el.className='v3dNew'; oldEl.after(el); } else if(m3) m3.remove();
+    m3=new gl.Map({container:el,style:st,center:keep?keep.c:[map.getCenter().lng,map.getCenter().lat],zoom:keep?keep.z:Math.min(13,map.getZoom()),pitch:keep?keep.p:65,bearing:keep?keep.b:-20,maxPitch:80,
       antialias:netQ()==='hi',pixelRatio:netQ()==='hi'?Math.min(2,devicePixelRatio||1):1,fadeDuration:220,maxTileCacheSize:netQ()==='hi'?null:120,attributionControl:{compact:true}}); FEAT=[];
     // fewer different zoom levels on screen = even sharpness from the foreground to the horizon (no patchwork of blurry and sharp tiles)
     try{ if(m3.setSourceTileLodParams) m3.setSourceTileLodParams(netQ()==='hi'?3:4, netQ()==='hi'?2:3); }catch(_){}
@@ -3948,21 +3951,23 @@ $('tbAdd').onclick=()=>setAddMode(!addMode);
         m3.addLayer({id:'rtNow',type:'line',source:'rt',layout:LJ,filter:nowFilter(0),paint:{'line-color':['get','c'],'line-width':W(3,7)}});
         const re=document.createElement('div'); re.className='v3rider'; rider=new gl.Marker({element:re}).setLngLat([CS[0][1],CS[0][0]]).addTo(m3);
         const b=gj.geometry.coordinates.reduce((a,c)=>[[Math.min(a[0][0],c[0]),Math.min(a[0][1],c[1])],[Math.max(a[1][0],c[0]),Math.max(a[1][1],c[1])]],[[180,90],[-180,-90]]);
-        m3.fitBounds(b,{padding:{top:90,bottom:170,left:60,right:60},pitch:58,bearing:-20,duration:1400});
+        if(!keep) m3.fitBounds(b,{padding:{top:90,bottom:170,left:60,right:60},pitch:58,bearing:-20,duration:1400});
         addLayers(); applyCats();
-        drawProf(); hud(0,true); (document.fonts?document.fonts.ready:Promise.resolve()).then(()=>{ if(!m3) return; routeInfo(); topo(); });
+        drawProf(); hud(keep?pos:0,true); (document.fonts?document.fonts.ready:Promise.resolve()).then(()=>{ if(!m3) return; routeInfo(); topo(); });
       }
+      if(old){ const nm=m3; let done=false; const swap=()=>{ if(done) return; done=true; el.classList.add('in'); setTimeout(()=>{ try{ old.remove(); }catch(_){} oldEl.remove(); el.id='v3dMap'; el.className=''; if(nm.resize) nm.resize(); },380); };
+        nm.once('idle',swap); setTimeout(swap,2500); }
     });
   }
   function close3d(){ stopFly(); stopOrb&&stopOrb(); ov.hidden=true; document.body.classList.remove('in3d'); if(m3){ try{ m3.getStyle&&Object.keys(m3.style.sourceCaches||{}).forEach(id=>m3.style.sourceCaches[id].clearTiles&&m3.style.sourceCaches[id].clearTiles()); }catch(_){} m3.remove(); m3=null; } FEAT=[]; rider=null; CS=[]; C=[]; }   // free GPU memory and tile caches
-  $('tb3d').onclick=open3d; $('v3X').onclick=close3d;
+  $('tb3d').onclick=()=>open3d(); $('v3X').onclick=close3d;
   $('v3Play').onclick=()=>fly?stopFly():startFly();
   $('v3Sp').onclick=()=>{ speed=speed>=4?.5:speed*2; $('v3Sp').textContent=(speed===.5?'½':speed)+'×'; };
   $('v3Top').onclick=()=>{ if(!m3) return; const flat=m3.getPitch()<10; m3.easeTo({pitch:flat?65:0,duration:700}); $('v3Top').textContent=flat?'2D':'3D'; };
   $('v3Lbl').onclick=e=>{ e.stopPropagation(); const m=$('v3Menu'); if(m.hidden) buildMenu(); m.hidden=!m.hidden; $('v3Lbl').classList.toggle('on',!m.hidden); };
   $('v3Menu').addEventListener('change',e=>{ const t=e.target; if(t.dataset.all!=null){ lblOn=t.checked; LS.set('v3lbl',lblOn); } else if(t.dataset.c){ CAT[t.dataset.c]=t.checked; LS.set('v3cat',CAT); } applyCats(); });
   ov.addEventListener('pointerdown',e=>{ if(!e.target.closest('.v3mw')){ $('v3Menu').hidden=true; $('v3Lbl').classList.remove('on'); } });
-  $('v3Base').onclick=()=>{ v3base={vector:'aerial',aerial:'map',map:'vector'}[v3base]||'vector'; LS.set('v3base2',v3base); const keep=m3&&{c:m3.getCenter(),z:m3.getZoom(),b:m3.getBearing(),p:m3.getPitch()}; open3d().then(()=>{ if(keep&&m3) m3.once('load',()=>m3.jumpTo({center:keep.c,zoom:keep.z,bearing:keep.b,pitch:keep.p})); }); };
+  $('v3Base').onclick=()=>{ v3base={vector:'aerial',aerial:'map',map:'vector'}[v3base]||'vector'; LS.set('v3base2',v3base); stopFly(); const keep=m3&&{c:m3.getCenter(),z:m3.getZoom(),b:m3.getBearing(),p:m3.getPitch()}; open3d(keep||undefined); };
   // scrub the profile: jump the camera there (like Strava's flyover timeline)
   { const pf=$('v3Prof'); let dn=false; const seek=e=>{ const r=pf.getBoundingClientRect(); pos=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width))*L0; if(m3) camAt(pos,dn===1?400:60); dn=2; };
     pf.addEventListener('pointerdown',e=>{ dn=1; stopFly(); try{ pf.setPointerCapture(e.pointerId); }catch(_){} seek(e); });
