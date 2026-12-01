@@ -760,7 +760,8 @@ button.pri:hover{background:var(--acc-hi)!important}
   <div class="legend grl" id="grLegend" hidden></div>
   <label class="chk"><input type="checkbox" id="grOn" checked> Kolory nachylenia na trasie</label>
   <label class="chk"><input type="checkbox" id="gpOn" checked> Podpisy nachylenia (%)</label>
-  <label class="chk"><input type="checkbox" id="legOn" checked> Odległość i czas między punktami</label>
+  <label class="chk"><input type="checkbox" id="legOn" checked> Odległość, czas i przewyższenie przy punktach</label>
+  <div class="seg2" id="legMode" style="margin:2px 0 8px 50px"><button data-v="start">Od startu</button><button data-v="leg">Między punktami</button></div>
   <label class="chk"><input type="checkbox" id="poiOn" checked> Nazwy schronisk i barów przy trasie</label>
   <label class="chk"><input type="checkbox" id="supOn" checked> Plakietki wspomagania przy podjazdach</label>
   <label class="chk"><input type="checkbox" id="penAuto" checked> Apple Pencil zawsze rysuje trasę (palec przesuwa mapę)</label>
@@ -2011,15 +2012,21 @@ function legHours(a,b,rt){   // same model as the route total, for km a..b with 
   const push=steep.filter(x=>x.kind==='push').reduce((s2,x)=>s2+Math.max(0,Math.min(b,x.to)-Math.max(a,x.from)),0), V=tm.V(rt);
   return (b-a)/V + up/tm.vam + push*(1/2.5-1/V);
 }
+// leg label numbers: from the route start to the next point (default) or for this leg only – distance, time, climbing
+function legInfo(i){
+  const glob=$('rtype').value, cum=LS.get('legMode','start')==='start', a=ptKm[i], b=ptKm[i+1], rt=k=>pts[k].rt&&pts[k].rt!=='heat'?pts[k].rt:glob;
+  let hrs=0, from=cum?0:a; if(cum){ for(let k=0;k<=i;k++){ const h=legHours(ptKm[k],ptKm[k+1],rt(k+1)); if(h==null){ hrs=null; break; } hrs+=h; } } else hrs=legHours(a,b,rt(i+1));
+  let up=null; if(elev&&elev.d){ const d=elev.d,h=elev.h; up=0; for(let k=1;k<d.length;k++){ if(d[k]<=from) continue; if(d[k-1]>=b) break; const dh=h[k]-h[k-1]; if(dh>0) up+=dh; } up=Math.round(up); }
+  const km=b-from, mins=hrs==null?null:Math.round(hrs*60);
+  return {km:`${km<10?km.toFixed(1).replace('.',','):Math.round(km)} km`, t:mins==null?'':`${Math.floor(mins/60)}:${String(mins%60).padStart(2,'0')}`, up:up==null?'':`↗${up} m`, cum};
+}
 function drawLegLabels(){
   legLabLayer.clearLayers(); if(!$('legOn').checked || pts.length<2 || !disp.km.length) return;
   const glob=$('rtype').value;
   for(let i=0;i<pts.length-1;i++){
     const a=ptKm[i], b=ptKm[i+1]; if(a==null||b==null||b-a<0.05) continue;
     const pa=map.latLngToLayerPoint(dispAtKm(a)), pb=map.latLngToLayerPoint(dispAtKm(b)); if(pa.distanceTo(pb)<70) continue;
-    const hrs=legHours(a,b,pts[i+1].rt&&pts[i+1].rt!=='heat'?pts[i+1].rt:glob), km=b-a;
-    const mins=hrs==null?0:Math.round(hrs*60), t=hrs==null?'':`${Math.floor(mins/60)}:${String(mins%60).padStart(2,'0')}`;
-    const kt=`${km<10?km.toFixed(1).replace('.',','):Math.round(km)} km`, txt=kt+(t?`<i></i><s></s>${t}`:''), w=textW(kt+t,6.3)+(t?42:30), hgt=22;
+    const L2=legInfo(i), kt=(L2.cum?'Σ ':'')+L2.km, t=L2.t, txt=kt+(t?`<i></i><s></s>${t}`:'')+(L2.up?`<i></i>${L2.up}`:''), w=textW(kt+t+L2.up,6.3)+(t?42:30)+(L2.up?14:0), hgt=22;
     let best=null; const sd=sideAtKm((a+b)/2);
     for(const f of [.5,.4,.6,.3,.7,.22,.78]){ const k=a+(b-a)*f;
       for(const side of sd?[1]:[1,-1]){ const q=besideKm(k,side,20), bx=BOX(q.x,q.y,w,hgt); if(freeBox(bx)){ best={q,bx}; break; } }
@@ -2063,6 +2070,8 @@ function drawGradLabels(phase=0){   // one label per grade section (averaged at 
 
 { const v=LS.get('gpOn',null); if(v!==null) $('gpOn').checked=v; }
 $('gpOn').onchange=()=>{ LS.set('gpOn',$('gpOn').checked); drawGradLabels(); };
+{ const sync=()=>$('legMode').querySelectorAll('[data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v===LS.get('legMode','start')));
+  $('legMode').addEventListener('click',e=>{ const b=e.target.closest('[data-v]'); if(!b) return; LS.set('legMode',b.dataset.v); sync(); layoutRouteIcons(); }); sync(); }
 ['poiOn','supOn','legOn','penAuto'].forEach(id=>{ const v=LS.get(id,null); if(v!==null) $(id).checked=v; $(id).onchange=()=>{ LS.set(id,$(id).checked); layoutRouteIcons(); }; });
 
 // ---------- direction arrows ----------
@@ -3850,8 +3859,8 @@ $('tbAdd').onclick=()=>setAddMode(!addMode);
     (steep||[]).forEach(z=>{ const ll=llAtKm((z.from+z.to)/2); if(ll) feat(ll[1],ll[0],z.kind==='push'?'🚶 Uwaga wypych!':'⚠️ Uwaga dzida!',{bg:z.kind==='push'?'#e8590c':'#c92a2a',tail:true,cat:'steep'},88,'bottom'); });
     const glob=$('rtype').value;
     for(let i=0;i<pts.length-1;i++){ const a=ptKm[i], b=ptKm[i+1]; if(a==null||b==null||b-a<0.2) continue; const ll=llAtKm((a+b)/2); if(!ll) continue;
-      const hrs=legHours(a,b,pts[i+1].rt&&pts[i+1].rt!=='heat'?pts[i+1].rt:glob), km=b-a;
-      feat(ll[1],ll[0],`${km<10?km.toFixed(1).replace('.',','):Math.round(km)} km · ⏱${U} ${hm(hrs)}`,{bg:'rgba(10,10,10,.85)',round:true,w:600,cat:'leg'},62,'center'); }
+      const L2=legInfo(i);
+      feat(ll[1],ll[0],`${L2.cum?'Σ ':''}${L2.km}${L2.t?` · ⏱${U} ${L2.t}`:''}${L2.up?` · ${L2.up}`:''}`,{bg:'rgba(10,10,10,.85)',round:true,w:600,cat:'leg'},62,'center'); }
     secByLen(0.45).filter(x=>Math.abs(x.g)>=0.03).forEach(x=>{ const mi=Math.floor((x.a+x.b)/2), ll=elev.ll[mi], A=elev.ll[x.a], B=elev.ll[x.b];
       const pct=Math.round(Math.abs(x.g)*100); feat(ll[1],ll[0],`${AR(x.g,B[1]<A[1])}${pct}%`,{bg:GRADE_CLS[x.c][1],fg:[4,6,7].includes(x.c)?'#1a1f2e':'#fff',cat:'grade'},40+Math.min(20,pct),'center'); });
     pushFeat();
