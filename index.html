@@ -213,6 +213,16 @@ details summary{cursor:pointer;font-size:13px;color:var(--mut);margin-top:6px}
 @media(max-width:600px){ .v3stats b{font-size:19px} .v3title span{display:none} }
 .fxBw img.leaflet-tile{filter:grayscale(1)}
 .leaflet-tile{image-rendering:auto;-webkit-backface-visibility:hidden;backface-visibility:hidden}
+#routeTip{position:absolute;z-index:660;pointer-events:none;padding:6px 10px;border-radius:12px;background:color-mix(in srgb,var(--card) 92%,transparent);color:var(--ink);border:1px solid var(--line);
+  box-shadow:0 8px 24px #0004;font-size:12.5px;line-height:1.4;white-space:nowrap;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+#routeTip[hidden]{display:none}
+#rmBar{position:absolute;z-index:1000;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:4px;padding:5px;border-radius:16px;
+  background:color-mix(in srgb,var(--card) 88%,transparent);border:1px solid var(--line);box-shadow:0 10px 30px #0004;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+#rmBar button{display:flex;align-items:center;gap:7px;height:40px;min-height:0;padding:0 13px;border:0;border-radius:11px;background:transparent;color:var(--ink);font:700 13px 'DM Sans',system-ui,sans-serif;letter-spacing:.02em;cursor:pointer;white-space:nowrap;box-shadow:none}
+#rmBar button .ic{width:18px;height:18px}
+#rmBar button.on{background:var(--acc);color:var(--acc-fg)}
+#rmBar button:hover:not(.on){background:color-mix(in srgb,var(--acc) 16%,transparent)}
+@media(max-width:600px){ #rmBar button span{display:none} #rmBar button{padding:0 12px} }
 #penInk{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:640}
 #map.penMode,#map.penMode .leaflet-interactive{cursor:crosshair}
 .bkc{border:0;border-radius:0;box-shadow:none;min-width:0;max-width:none;background:none}
@@ -647,6 +657,11 @@ button.pri:hover{background:var(--acc-hi)!important}
 .la button.sure{background:var(--danger);color:#fff;border-color:var(--danger);font-size:12px;font-weight:700}
 .lren{width:100%;font-weight:700}
 .lempty{padding:30px 10px;text-align:center;color:var(--mut)}
+.lcloud{margin:0 18px 10px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px}
+.lcloud .cst{flex:1;min-width:0;color:var(--mut)}
+.lcloud button{min-height:32px;padding:4px 12px;border-radius:10px;font-size:12px;font-weight:700}
+.lcloud details{width:100%}
+.lcloud summary{cursor:pointer;font-weight:700;color:var(--acc);padding:4px 0}
 .lpre{color:var(--acc)}
 .ld{display:block;font-size:12px;line-height:1.35;color:var(--mut);margin-top:3px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 #rtList .wpr{cursor:pointer}
@@ -678,6 +693,7 @@ button.pri:hover{background:var(--acc-hi)!important}
     <div class="lrow"><input type="text" id="libTags" placeholder="Tagi, po przecinku (np. weekend, z Kubą)" autocomplete="off"></div>
     <div class="lrow"><button class="pri" id="libDoSave">Zapisz</button><button id="libDoNew" hidden>Zapisz jako nową</button></div>
   </div>
+  <div class="lcloud" id="libCloud"></div>
   <div class="lsearch"><input type="search" id="libQ" placeholder="Szukaj: nazwa, pasmo, szczyt, tag…" autocomplete="off">
     <select id="libSort"><option value="new">Najnowsze</option><option value="old">Najstarsze</option><option value="long">Najdłuższe</option><option value="short">Najkrótsze</option><option value="up">Największe przewyższenie</option><option value="name">Nazwa A–Z</option></select></div>
   <div class="lchips" id="libChips"></div>
@@ -942,7 +958,7 @@ const view = LS.get('view',{c:[50.06,19.94],z:12}); // default: Kraków
 // seamless tiles: every tile is drawn half a pixel larger, so the scaled frames of a zoom never show hairline gaps or tiles drifting apart
 if(L.GridLayer && L.GridLayer.prototype && L.GridLayer.prototype._initTile){ const _it=L.GridLayer.prototype._initTile;
   L.GridLayer.prototype._initTile=function(tile){ _it.call(this,tile); const sz=this.getTileSize(); tile.style.width=(sz.x+0.5)+'px'; tile.style.height=(sz.y+0.5)+'px'; }; }
-const map = L.map('map',{zoomControl:true,zoomAnimationThreshold:6,fadeAnimation:true,markerZoomAnimation:true}).setView(view.c, view.z);
+const map = L.map('map',{zoomControl:true,zoomAnimationThreshold:6,fadeAnimation:true,markerZoomAnimation:true,zoomSnap:0.25,zoomDelta:0.5,wheelPxPerZoomLevel:110,wheelDebounceTime:25,bounceAtZoomLimits:false}).setView(view.c, view.z);
 { const LogoCtl=L.Control.extend({options:{position:'topleft'},onAdd(){ const d=L.DomUtil.create('div','mapLogo'); d.innerHTML='<h1 id="appTitle" title="Strona startowa">Outrider</h1>'; L.DomEvent.disableClickPropagation(d); return d; }});
   new LogoCtl().addTo(map);
   const lg=document.querySelector('.mapLogo'); if(lg){ const c=lg.closest('.leaflet-control')||lg; c.parentNode.insertBefore(c,c.parentNode.firstChild); } }
@@ -1194,6 +1210,7 @@ function onMapClick(e){
   if(tapN>=3){ map.setZoomAround(at,z-2); tapN=0; return; }   // undo the double-tap zoom-in and go one further out
   tapTm=setTimeout(()=>{ const n=tapN, ev=tapE; tapN=0; tapE=null; if(n!==1) return;
     if(DESK){ longPress(ev.latlng); return; }      // computer with a mouse: a click plans (the first click is the start)
+    if(window.__routeHoverAt && __routeHoverAt(ev.latlng,map.latLngToContainerPoint(ev.latlng),24,true)) return;
     showInfo(ev.latlng,false); }, 280);
 }
 map.doubleClickZoom&&map.doubleClickZoom.disable();
@@ -2334,10 +2351,17 @@ function drawProfile(){
 }
 // ---- chart interaction: press/drag = point info + map marker, pinch / wheel = zoom
 {
+// stats at one point of the route (profile tooltip, route hover on the map)
+function routeStatsHTML(i){
+  const gr=gradeArray()[i]||0, D=elev.d[elev.d.length-1]||1, tmin=window.__baseHrs?Math.round(window.__baseHrs*60*elev.d[i]/D):null;
+  const st=steep.find(z=>elev.d[i]>=z.from&&elev.d[i]<=z.to), SAt=(!isAc()&&$('ebOn').checked)?supArray(supSetting()):null;
+  return `<b>${elev.d[i].toFixed(2).replace('.',',')} km</b> · ${Math.round(elev.h[i])} m n.p.m.<br>${gr>=0?'↗':'↘'} ${Math.abs(Math.round(gr*100))} %`+(SAt?` · ⚡ ${MODE_NAME[supInfo(supSetting()).l[i]]} ${SAt[i]}%`:'')+(tmin!=null?` · ⏱ ${Math.floor(tmin/60)}:${String(tmin%60).padStart(2,'0')}`:'')+(batt?` · 🔋 ${Math.max(0,Math.round(batt.rem[i]/batt.capWh*100))} %`:'')+(st?`<br>${st.kind==='push'?'🚶 Uwaga wypych!':'⚠️ Uwaga dzida!'}`:'');
+}
   const sv=$('prof'), ptrs=new Map(); let hoverM=null, pinch=null, tipT=0;
   const kmAt = cx => { const g=sv.__geo, r=sv.getBoundingClientRect(); if(!g) return null; const x=(cx-r.left); return g.za+(x-g.pL)/g.pw*(g.zb-g.za); };
-  function showAt(clientX){
-    if(!elev||!sv.__geo) return; const g=sv.__geo, km=Math.max(g.za,Math.min(g.zb,kmAt(clientX)));
+  function showAt(clientX){ if(!elev||!sv.__geo) return; const g=sv.__geo; showAtKm(Math.max(g.za,Math.min(g.zb,kmAt(clientX))),false); }
+  function showAtKm(km,fromMap){
+    if(!elev||!sv.__geo) return; let g=sv.__geo; if(km<g.za||km>g.zb){ profZoom=null; drawProfile(); g=sv.__geo; }
     let i=elev.d.findIndex(x=>x>=km); if(i<0) i=elev.d.length-1;
     const x=g.X(elev.d[i]), y=g.Y(elev.h[i]), gr=gradeArray()[i];
     const X_=$('pX'); if(!X_) return; X_.setAttribute('visibility','visible'); $('pXl').setAttribute('x1',x); $('pXl').setAttribute('x2',x); $('pXc').setAttribute('cx',x); $('pXc').setAttribute('cy',y);
@@ -2345,12 +2369,13 @@ function drawProfile(){
     const st=steep.find(z=>elev.d[i]>=z.from&&elev.d[i]<=z.to);
     const tip=$('profTip'); tip.hidden=false;
     const SAt=(!isAc()&&$('ebOn').checked)?supArray(supSetting()):null;
-    tip.innerHTML=`<b>${elev.d[i].toFixed(2).replace('.',',')} km</b> · ${Math.round(elev.h[i])} m n.p.m.<br>${gr>=0?'↗':'↘'} ${Math.abs(Math.round(gr*100))} %`+(SAt?` · ⚡ ${MODE_NAME[supInfo(supSetting()).l[i]]} ${SAt[i]}%`:'')+(tmin!=null?` · ⏱ ${Math.floor(tmin/60)}:${String(tmin%60).padStart(2,'0')}`:'')+(batt?` · 🔋 ${Math.max(0,Math.round(batt.rem[i]/batt.capWh*100))} %`:'')+(st?`<br>${st.kind==='push'?'🚶 Uwaga wypych!':'⚠️ Uwaga dzida!'}`:'');
+    tip.innerHTML=routeStatsHTML(i);
     const tw=tip.offsetWidth, bw=sv.clientWidth; tip.style.left=Math.max(0,Math.min(bw-tw,x-tw/2))+'px'; tip.style.top='26px';
     if(elev.ll){ const ll=elev.ll[i];
       if(!hoverM) hoverM=L.marker(ll,{interactive:false,zIndexOffset:1900,icon:L.divIcon({className:'',html:'<div class="hoverdot"></div>',iconSize:[16,16],iconAnchor:[8,8]})}).addTo(map); else hoverM.setLatLng(ll);
-      if(!map.getBounds().pad(-0.1).contains(ll)) map.panTo(ll,{animate:false}); }
+      if(!fromMap && !map.getBounds().pad(-0.1).contains(ll)) map.panTo(ll,{animate:false}); }
   }
+  window.__profAt=showAtKm; window.__profHide=()=>hide();
   function hide(){ const X_=$('pX'); if(X_) X_.setAttribute('visibility','hidden'); $('profTip').hidden=true; if(hoverM){ map.removeLayer(hoverM); hoverM=null; } }
   function zoomAround(km,factor){
     if(!elev) return; const D=elev.d[elev.d.length-1]; const [a,b]=profZoom||[0,D];
@@ -2578,7 +2603,7 @@ async function openLib(focusSave){
     $('libDoSave').textContent=cur?'Zapisz zmiany':'Zapisz'; $('libDoNew').hidden=!cur;
     $('libName').value=cur?cur.name:''; $('libTags').value=cur?(cur.tags||[]).join(', '):'';
     if(!cur) autoName(); if(focusSave) setTimeout(()=>$('libName').focus(),50); }
-  renderLib();
+  renderLib(); cloudUI(); if(GH.tok) cloudSync();
 }
 let libSug=null;
 async function autoName(){ $('libAuto').disabled=true; $('libAuto').textContent='…'; libSug=await suggestName(); $('libAuto').disabled=false; $('libAuto').textContent='Auto';
@@ -2590,12 +2615,43 @@ function saveRoute(asNew){
   const list=libAll(), m=routeMeta(), name=$('libName').value.trim()||(libSug&&libSug.name)||`Trasa ${m.km.toFixed(0)} km`;
   const tags=$('libTags').value.split(',').map(x=>x.trim().replace(/^#/,'')).filter(Boolean);
   const old=!asNew&&curRouteId?list.find(r=>r.id===curRouteId):null;
-  const rec={...(old||{}),id:old?old.id:'r'+Date.now(),name,pts:JSON.parse(JSON.stringify(pts)),rtype:$('rtype').value,t:Date.now(),...m,tags,
+  const rec={...(old||{}),id:old?old.id:'r'+Date.now(),u:Date.now(),name,pts:JSON.parse(JSON.stringify(pts)),rtype:$('rtype').value,t:Date.now(),...m,tags,
     range:(libSug&&libSug.range)||(old&&old.range)||null,peak:(libSug&&libSug.peak)||(old&&old.peak)||null,region:(libSug&&libSug.region)||(old&&old.region)||null};
   const out=[rec,...list.filter(r=>r.id!==rec.id)].slice(0,200);
   try{ LS.set('routes',out); }catch(e){ toast('⚠️ Brak miejsca w pamięci przeglądarki'); return; }
-  curRouteId=rec.id; LS.set('curRouteId',curRouteId); toast(`💾 Zapisano „${name}”`); openLib(false);
+  curRouteId=rec.id; LS.set('curRouteId',curRouteId); toast(`💾 Zapisano „${name}”`+(GH.tok?' · ☁':'')); openLib(false); cloudSoon();
 }
+// ---------- routes on a server: private GitHub Gist, synced across devices (iPad, computer) ----------
+const GH={tok:LS.get('ghTok',''), id:LS.get('ghGist','')}; let ghSt='', ghT=0, ghBusy=false;
+async function gh(path,opt={}){ const r=await fetch('https://api.github.com'+path,{...opt,headers:{'Authorization':'Bearer '+GH.tok,'Accept':'application/vnd.github+json',...(opt.body?{'Content-Type':'application/json'}:{})}});
+  if(!r.ok) throw new Error(r.status===401?'zły lub wygasły token GitHub':r.status===404?'brak dostępu do gistów (token potrzebuje uprawnienia „gist”)':'GitHub '+r.status); return r.json(); }
+function cloudUI(){ const el=$('libCloud'); if(!el) return;
+  el.innerHTML=GH.tok?`<span class="cst">${ghSt||'☁ Trasy zapisują się na serwerze (prywatny Gist GitHub)'}</span><button id="ghNow">Synchronizuj</button><button id="ghOff">Rozłącz</button>`
+    :`<details><summary>☁ Zapisuj trasy na serwerze – dostęp z iPada i komputera</summary><p class="note">Trasy trafią do Twojego prywatnego Gista na GitHubie (darmowe konto). Utwórz token na <a href="https://github.com/settings/tokens/new?scopes=gist&description=Outrider" target="_blank" rel="noopener">github.com/settings/tokens</a> z uprawnieniem <b>gist</b> i wklej go poniżej – na każdym urządzeniu ten sam. Token zostaje tylko w tej przeglądarce.</p>
+      <div class="lrow"><input type="password" id="ghTokIn" placeholder="Token GitHub (ghp_… / github_pat_…)" autocomplete="off"><button class="pri" id="ghOn">Połącz</button></div></details>`;
+  const on=$('ghOn'), off=$('ghOff'), now=$('ghNow');
+  if(on) on.onclick=()=>{ const t=$('ghTokIn').value.trim(); if(!t) return; GH.tok=t; GH.id=''; LS.set('ghTok',t); LS.set('ghGist',''); cloudSync(); };
+  if(off) off.onclick=()=>{ GH.tok=''; GH.id=''; LS.set('ghTok',''); LS.set('ghGist',''); ghSt=''; cloudUI(); toast('☁ Rozłączono – trasy zostają na tym urządzeniu'); };
+  if(now) now.onclick=()=>cloudSync(); }
+function cloudSoon(){ if(!GH.tok) return; clearTimeout(ghT); ghT=setTimeout(cloudSync,1500); }
+async function cloudSync(){
+  if(!GH.tok||ghBusy) return; ghBusy=true; ghSt='☁ Synchronizuję…'; cloudUI();
+  try{
+    if(!GH.id){ const list=await gh('/gists?per_page=100'); const g=list.find(x=>x.files&&x.files['outrider-routes.json']); if(g){ GH.id=g.id; LS.set('ghGist',g.id); } }
+    let remote={routes:[],del:{}};
+    if(GH.id){ const g=await gh('/gists/'+GH.id); const f=g.files&&g.files['outrider-routes.json']; if(f){ let txt=f.content; if(f.truncated) txt=await fetch(f.raw_url).then(r=>r.text()); try{ remote=JSON.parse(txt)||remote; }catch(_){} } }
+    const del={...(remote.del||{}),...LS.get('routesDel',{})}, by=new Map(), ts=r=>r.u||r.t||0;
+    [...(remote.routes||[]),...LS.get('routes',[])].forEach(r=>{ if(!r||!r.id) return; const o=by.get(r.id); if(!o||ts(r)>ts(o)) by.set(r.id,r); });
+    const merged=[...by.values()].filter(r=>!(del[r.id]&&del[r.id]>=ts(r))).sort((a,b)=>(b.t||0)-(a.t||0));
+    LS.set('routes',merged); LS.set('routesDel',del);
+    const body=JSON.stringify({description:'Outrider – zapisane trasy',files:{'outrider-routes.json':{content:JSON.stringify({v:1,routes:merged,del})}},...(GH.id?{}:{public:false})});
+    if(GH.id) await gh('/gists/'+GH.id,{method:'PATCH',body}); else { const g=await gh('/gists',{method:'POST',body}); GH.id=g.id; LS.set('ghGist',g.id); }
+    ghSt=`☁ Zsynchronizowano ${new Date().toLocaleTimeString('pl-PL',{hour:'2-digit',minute:'2-digit'})} · ${merged.length} tras`;
+    if(!$('libDlg').hidden) renderLib(); else renderSaved();
+  }catch(e){ ghSt='⚠️ Serwer: '+e.message; }
+  ghBusy=false; cloudUI();
+}
+if(GH.tok) setTimeout(cloudSync,2500);
 $('libDoSave').onclick=()=>saveRoute(false); $('libDoNew').onclick=()=>saveRoute(true);
 $('libX').onclick=()=>{ $('libDlg').hidden=true; };
 $('libDlg').addEventListener('click',e=>{ if(e.target.id==='libDlg') $('libDlg').hidden=true; });
@@ -2612,8 +2668,8 @@ $('libList').addEventListener('click',e=>{
   const row=e.target.closest('.lr'), a=e.target.closest('[data-a]')?.dataset.a; if(!row||!a) return; const id=row.dataset.id; if(a==='open'){ loadRoute(id); return; } const list=libAll(), r=list.find(x=>x.id===id); if(!r) return;
   if(a==='open') loadRoute(id);
   else if(a==='ren'){ const t=row.querySelector('.lt b'); const inp=document.createElement('input'); inp.value=r.name; inp.className='lren'; t.replaceWith(inp); inp.focus(); inp.select();
-    const done=()=>{ const v=inp.value.trim(); if(v){ r.name=v; LS.set('routes',list); } renderLib(); }; inp.onkeydown=ev=>{ if(ev.key==='Enter') done(); if(ev.key==='Escape') renderLib(); }; inp.onblur=done; }
-  else if(a==='del'){ const b=e.target.closest('button'); if(b.dataset.sure){ LS.set('routes',list.filter(x=>x.id!==id)); if(curRouteId===id){ curRouteId=null; LS.set('curRouteId',null); } renderLib(); toast('🗑 Trasa usunięta'); }
+    const done=()=>{ const v=inp.value.trim(); if(v&&v!==r.name){ r.name=v; r.u=Date.now(); LS.set('routes',list); cloudSoon(); } renderLib(); }; inp.onkeydown=ev=>{ if(ev.key==='Enter') done(); if(ev.key==='Escape') renderLib(); }; inp.onblur=done; }
+  else if(a==='del'){ const b=e.target.closest('button'); if(b.dataset.sure){ LS.set('routes',list.filter(x=>x.id!==id)); { const dl=LS.get('routesDel',{}); dl[id]=Date.now(); LS.set('routesDel',dl); } cloudSoon(); if(curRouteId===id){ curRouteId=null; LS.set('curRouteId',null); } renderLib(); toast('🗑 Trasa usunięta'); }
     else { b.dataset.sure='1'; b.classList.add('sure'); b.innerHTML='Usuń?'; setTimeout(()=>{ if(b.isConnected){ delete b.dataset.sure; b.classList.remove('sure'); b.innerHTML=ICON.trash; } },2500); } }
 });
 $('rtList').addEventListener('click',e=>{ const row=e.target.closest('[data-id]'); if(row) loadRoute(row.dataset.id); });
@@ -3495,7 +3551,8 @@ $('tbAdd').onclick=()=>setAddMode(!addMode);
   const mc=map.getContainer(), host=mc.parentNode, cv=document.createElement('canvas'); cv.id='penInk'; mc.appendChild(cv); const g=cv.getContext('2d');
   const setMode=on=>{ penMode=on; $('tbPen').classList.toggle('on',on); mc.classList.toggle('penMode',on);
     if(on) toast(penSeen?'✏️ Rysuj Pencilem – palcem przesuwasz mapę':'✏️ Rysuj trasę: od końca przedłużasz, od środka zmieniasz odcinek'); };
-  $('tbPen').onclick=()=>setMode(!penMode);
+  $('tbPen').onclick=()=>{ setMode(!penMode); window.__rmodeSync&&__rmodeSync(); };
+  window.__penSet=on=>setMode(on); window.__penOn=()=>penMode;
   // Apple Pencil draws whenever it touches the map (setting, on by default) – finger keeps panning; the button is for finger / mouse drawing.
   // Styluses with a barrel / eraser button (Surface, Wacom, S Pen) toggle drawing with it. (Safari does not pass Pencil double-tap / squeeze to web pages.)
   const auto=()=>$('penAuto').checked;
@@ -3562,6 +3619,40 @@ $('tbAdd').onclick=()=>setAddMode(!addMode);
     h.addEventListener('click',e=>{ if(e.target.closest('a,button:not(h2)')) return; tg(); });
     h.addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); tg(); } });
   });
+}
+// ---------- route hover: mouse over (or tap on) the route → stats at that spot + cursor on both charts ----------
+{ const mc=map.getContainer(), tip=document.createElement('div'); tip.id='routeTip'; tip.hidden=true; mc.appendChild(tip);
+  let dot=null, raf=0, pinT=0;
+  function hideRH(){ tip.hidden=true; if(dot){ map.removeLayer(dot); dot=null; } window.__profHide&&__profHide(); window.__miniHide&&__miniHide(); }
+  window.__routeHoverAt=(ll,cp,tol,pin)=>{
+    if(!elev||!elev.d||!disp.km.length||pts.length<2) return false; const k=dispKmNear(ll); if(k==null){ hideRH(); return false; }
+    const at=dispAtKm(k), q=map.latLngToContainerPoint(at); if(q.distanceTo(cp)>tol){ if(!pin) hideRH(); return false; }
+    let i=elev.d.findIndex(x=>x>=k); if(i<0) i=elev.d.length-1;
+    tip.innerHTML=routeStatsHTML(i); tip.hidden=false; const W=mc.clientWidth, tw=tip.offsetWidth, th=tip.offsetHeight;
+    tip.style.left=Math.max(6,Math.min(W-tw-6,q.x-tw/2))+'px'; tip.style.top=(q.y-th-18<60?q.y+20:q.y-th-18)+'px';
+    if(!dot) dot=L.marker(at,{interactive:false,zIndexOffset:1900,icon:L.divIcon({className:'',html:'<div class="hoverdot"></div>',iconSize:[16,16],iconAnchor:[8,8]})}).addTo(map); else dot.setLatLng(at);
+    window.__profAt&&__profAt(k,true); window.__miniAt&&__miniAt(k);
+    clearTimeout(pinT); if(pin) pinT=setTimeout(hideRH,4500); return true; };
+  if(DESK){ map.on('mousemove',e=>{ if(e.originalEvent.buttons||moveIdx!==null) return; const ll=e.latlng, cp=e.containerPoint; if(raf) return; raf=requestAnimationFrame(()=>{ raf=0; __routeHoverAt(ll,cp,12,false); }); });
+    map.on('mouseout',hideRH); }
+  map.on('movestart zoomstart',()=>{ if(!tip.hidden) hideRH(); });
+}
+// ---------- floating routing tools: how new points are routed ----------
+{ const RM=[['mapy','compass','Mapy.com','Po szlakach i drogach (Mapy.com)'],['strava','flame','Strava','Klej do heatmapy Stravy'],['manual','line','Ręcznie','Prosta linia, bez klejenia'],['pen','pen','Pencil','Rysuj trasę palcem / Pencilem']];
+  const bar=document.createElement('div'); bar.id='rmBar'; bar.innerHTML=RM.map(([v,ic,t,tt])=>`<button data-rm="${v}" title="${tt}">${ICON[ic]}<span>${t}</span></button>`).join('');
+  map.getContainer().appendChild(bar); L.DomEvent.disableClickPropagation(bar); L.DomEvent.disableScrollPropagation(bar);
+  let mode=LS.get('rmode','mapy');
+  function setRM(v,quiet){ mode=v; LS.set('rmode',v);
+    heatAdd = v==='strava'; LS.set('heatAdd',heatAdd);
+    $('snap').checked = v!=='manual';
+    if(window.__penSet) __penSet(v==='pen');
+    if(v==='strava' && !$('stOn').checked) toast('🔥 Strava: włącz heatmapę (płomień), żeby kleić do jej śladów');
+    syncTb(); sync(); if(!quiet) toast({mapy:'Nowe punkty: po szlakach Mapy.com',strava:'Nowe punkty: klejone do heatmapy Stravy',manual:'Nowe punkty: prosta linia, bez klejenia',pen:'Rysuj trasę – od końca przedłużasz, od środka zmieniasz odcinek'}[v]); }
+  function sync(){ const cur=window.__penOn&&__penOn()?'pen':(!$('snap').checked?'manual':heatAdd?'strava':'mapy'); mode=cur; bar.querySelectorAll('[data-rm]').forEach(b=>b.classList.toggle('on',b.dataset.rm===cur)); }
+  window.__rmodeSync=sync;
+  bar.addEventListener('click',e=>{ const b=e.target.closest('[data-rm]'); if(b) setRM(b.dataset.rm); });
+  $('snap').addEventListener('change',sync);
+  setRM(mode==='pen'?'mapy':mode,true);
 }
 // ---------- 3D view (like Strava / Komoot / Mapy.com 3D): MapLibre GL terrain + Mapy.com map, follow-cam flyover with live stats ----------
 { const ML='https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl'; let libP=null, m3=null, fly=null, exag=1, C=[], CS=[], L0=0, rider=null, pos=0, speed=1, v3base=LS.get('v3base2','vector'), lblOn=LS.get('v3lbl',true), CAT=LS.get('v3cat',{});
@@ -3842,9 +3933,9 @@ $('tbSlide').onclick=()=>{
     const on=!ks.every(i=>pts[i].rt==='heat');
     ks.forEach(i=>{ if(on) pts[i].rt='heat'; else delete pts[i].rt; delete pts[i].track; delete pts[i].heatTrack; delete pts[i].heatFail; delete pts[i].heat; pts[i].snap=true; });
     toast(on?(heatReady()?`🧲 Punkt ${k}: odcinki przyklejone do heatmapy`:'🧲 Włącz 🔥 heatmapę, żeby przykleić odcinki'):`Punkt ${k}: zwykłe routowanie`); selectPoint(-1); recompute(); return; }
-  heatAdd=!heatAdd; LS.set('heatAdd',heatAdd); syncTb();
+  heatAdd=!heatAdd; LS.set('heatAdd',heatAdd); syncTb(); window.__rmodeSync&&__rmodeSync();
   toast(heatAdd?(heatReady()?'🧲 Klejenie włączone: nowe punkty pójdą po heatmapie':'🧲 Klejenie włączone – włącz 🔥 heatmapę, żeby działało'):'🧲 Klejenie wyłączone'); };
-$('tbSnap').onclick=()=>{ $('snap').checked=!$('snap').checked; syncTb(); msg($('snap').checked?'Kolejne punkty: prowadzenie po szlakach.':'Kolejne punkty: prosta linia (poza szlakiem).'); };
+$('tbSnap').onclick=()=>{ $('snap').checked=!$('snap').checked; syncTb(); window.__rmodeSync&&__rmodeSync(); msg($('snap').checked?'Kolejne punkty: prowadzenie po szlakach.':'Kolejne punkty: prosta linia (poza szlakiem).'); };
 $('snap').addEventListener('change',syncTb);
 $('tbFit').onclick=()=>{ if(routeLine.getLatLngs().length>1) map.fitBounds(routeLine.getBounds(),{padding:[40,40]}); else if(pts.length) map.setView([pts[0].lat,pts[0].lng],15); };
 let locMarker=null;
@@ -3906,6 +3997,10 @@ function syncTb(){
       if(!map.getBounds().pad(-0.12).contains(ll)) map.panTo(ll,{animate:!down}); }
   }
   function hide(now){ clearTimeout(hideT); hideT=setTimeout(()=>{ tip.hidden=true; sv.querySelector('#mXl')?.remove(); sv.querySelector('#mXr')?.remove(); if(hm){ map.removeLayer(hm); hm=null; } }, now?0:1600); }
+  window.__miniAt=km=>{ if(!elev||sv.hasAttribute('hidden')) return; const D=elev.d[elev.d.length-1]||1, x=Math.max(0,Math.min(300,km/D*300));
+    let c=sv.querySelector('#mXl'); if(!c){ sv.insertAdjacentHTML('beforeend','<rect id="mXr" y="0" height="46" fill="currentColor" opacity=".10"/><line id="mXl" y1="0" y2="46" stroke="#7c9082" stroke-width="2" vector-effect="non-scaling-stroke"/>'); c=sv.querySelector('#mXl'); }
+    c.setAttribute('x1',x); c.setAttribute('x2',x); sv.querySelector('#mXr').setAttribute('width',x); clearTimeout(hideT); };
+  window.__miniHide=()=>{ sv.querySelector('#mXl')?.remove(); sv.querySelector('#mXr')?.remove(); };
   sv.addEventListener('pointerdown',e=>{ down=true; try{ sv.setPointerCapture(e.pointerId); }catch(_){} show(e.clientX); e.preventDefault(); });
   sv.addEventListener('pointermove',e=>{ if(down || e.pointerType==='mouse') show(e.clientX); });
   sv.addEventListener('pointerup',()=>{ down=false; hide(); });
