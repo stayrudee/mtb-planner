@@ -161,6 +161,8 @@ details summary{cursor:pointer;font-size:13px;color:var(--mut);margin-top:6px}
 .v3top>*{pointer-events:auto}
 .v3title{display:flex;align-items:center;gap:10px;height:42px;padding:0 14px;border-radius:14px;background:color-mix(in srgb,#0a0a0a 72%,transparent);color:#f1f1ef;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);min-width:0}
 .v3title b{font:400 19px/1 'Anton','Impact',sans-serif;letter-spacing:.05em;transform:skewX(-7deg)}
+.v3title em{font-style:normal;font-size:11.5px;font-weight:700;color:#9aab9e;white-space:nowrap}
+.v3title em[hidden]{display:none}
 .v3title span{font-size:13px;font-weight:600;color:#ced4bf;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .v3bar{margin-left:auto;display:flex;gap:6px}
 .v3bar button,.v3ctl>button{height:42px;min-width:44px;padding:0 13px;border-radius:12px;border:1px solid #ffffff22;background:color-mix(in srgb,#0a0a0a 72%,transparent);color:#f1f1ef;font:700 14px 'DM Sans',system-ui,sans-serif;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);cursor:pointer}
@@ -3704,7 +3706,7 @@ $('tbAdd').onclick=()=>setAddMode(!addMode);
     const sc=document.createElement('script'); sc.src=ML+'.js'; sc.onload=()=>res(window.maplibregl); sc.onerror=()=>{ libP=null; rej(new Error('Nie udało się wczytać silnika 3D')); }; document.head.appendChild(sc); }));
   const ov=document.createElement('div'); ov.id='v3d'; ov.hidden=true;
   ov.innerHTML=`<div id="v3dMap"></div>
-   <div class="v3top"><div class="v3title"><b>OUTRIDER</b><span id="v3Name"></span></div>
+   <div class="v3top"><div class="v3title"><b>OUTRIDER</b><span id="v3Name"></span><em id="v3Pre" hidden></em></div>
      <div class="v3bar"><button id="v3Top" title="Widok z góry / pochylony">2D</button><button id="v3Base" title="Satelita / mapa turystyczna">Satelita</button><span class="v3mw"><button id="v3Lbl" title="Co pokazać na mapie">▲ Opisy ▾</button><div id="v3Menu" hidden></div></span><button id="v3X" aria-label="Zamknij widok 3D">✕</button></div></div>
    <div class="v3cam" id="v3Cam"><button data-cam="rl" title="Obróć w lewo">⟲</button><button data-cam="rr" title="Obróć w prawo">⟳</button><button data-cam="tu" title="Bardziej z boku">◢</button><button data-cam="td" title="Bardziej z góry">◣</button><button data-cam="orb" title="Obracaj wokół (orbita)">◎</button><button data-cam="n" title="Północ u góry">N</button></div>
    <div class="v3pad" id="v3Pad"><button data-pan="u" title="Przesuń">▲</button><button data-pan="l" title="Przesuń">◀</button><button data-pan="r" title="Przesuń">▶</button><button data-pan="d" title="Przesuń">▼</button></div>
@@ -3881,6 +3883,26 @@ $('tbAdd').onclick=()=>setAddMode(!addMode);
     take('place',30,(a,b)=>({town:0,village:1,hamlet:2}[a.pl]-{town:0,village:1,hamlet:2}[b.pl])).forEach(x=>feat(x.lon,x.lat,x.pl==='town'?x.n.toUpperCase():x.n,{halo:true,size:x.pl==='town'?14:x.pl==='village'?13:11.5,w:x.pl==='hamlet'?600:700,topo:true,cat:'place'},x.pl==='town'?55:x.pl==='village'?45:30,'center'));
     pushFeat();
   }
+  // preload the whole surroundings of the route (map, orthophoto, terrain) into the browser cache, so tiles are ready when you fly
+  let preJob=0;
+  async function prefetchRoute(st){
+    if(CS.length<2) return; const job=++preJob, hi=netQ()==='hi', R=Math.PI/180;
+    const tx=(lon,z)=>Math.floor((lon+180)/360*2**z), ty=(lat,z)=>Math.floor((1-Math.log(Math.tan(lat*R)+1/Math.cos(lat*R))/Math.PI)/2*2**z);
+    const samp=[]; for(let d=0;d<=L0;d+=150) samp.push(at(d));
+    const tiles=(z,bufM)=>{ const set=new Set(), lat0=samp[0][0], tm=40075016*Math.cos(lat0*R)/2**z, b=Math.ceil(bufM/tm);
+      samp.forEach(([la,lo])=>{ const x=tx(lo,z), y=ty(la,z); for(let dx=-b;dx<=b;dx++) for(let dy=-b;dy<=b;dy++) set.add(z+'/'+(x+dx)+'/'+(y+dy)); }); return [...set]; };
+    const U=[], add=(tpl,zs)=>zs.forEach(([z,buf])=>tiles(z,buf).forEach(k=>{ const [zz,x,y]=k.split('/'); U.push(tpl.replace('{z}',zz).replace('{x}',x).replace('{y}',y)); }));
+    const mk=(ms,size)=>`https://api.mapy.com/v1/maptiles/${ms}/${size}/{z}/{x}/{y}?apikey=${encodeURIComponent(key)}`;
+    add('https://tiles.mapterhorn.com/{z}/{x}/{y}.webp',hi?[[10,6000],[11,4000],[12,2500],[13,1500]]:[[10,5000],[11,2500],[12,1200]]);
+    if(key){ if(v3base==='map') add(mk($('base').value==='winter'?'winter':'outdoor',devicePixelRatio>1&&hi?'256@2x':'256'),hi?[[12,4000],[13,2500],[14,1500],[15,700]]:[[12,3000],[13,1500],[14,700]]);
+             else add(mk('aerial','256'),hi?[[12,4000],[13,2500],[14,1500],[15,700]]:[[12,3000],[13,1500],[14,700]]); }
+    if(v3base==='vector'){ try{ const src=st&&st.sources&&st.sources.openmaptiles, tj=src&&src.url?await fetch(src.url).then(r=>r.json()):src; const tpl=tj&&tj.tiles&&tj.tiles[0];
+      if(tpl) add(tpl,hi?[[10,6000],[11,4000],[12,2500],[13,1500]]:[[10,5000],[11,2500],[12,1200]]); }catch(_){} }
+    const N=Math.min(U.length,hi?1400:400), list=U.slice(0,N); let i=0, done=0; const el=$('v3Pre');
+    const upd=()=>{ if(job!==preJob) return; const p=Math.round(done/N*100); el.hidden=p>=100; el.textContent=`⬇ okolica trasy ${p}%`; };
+    upd(); const worker=async()=>{ while(i<N && job===preJob && m3){ const u=list[i++]; try{ await fetch(u,{mode:'cors',credentials:'omit'}); }catch(_){} done++; if(done%8===0||done===N) upd(); } };
+    await Promise.all(Array.from({length:hi?8:4},worker)); done=N; upd();
+  }
   async function open3d(keep){   // keep = camera to keep: switching the map style cross-fades in place instead of flying away
     let gl; try{ gl=await loadLib(); }catch(e){ toast('⚠️ '+e.message); return; }
     ov.hidden=false; document.body.classList.add('in3d'); $('v3Menu').hidden=true; $('v3Lbl').classList.remove('on');
@@ -3953,13 +3975,13 @@ $('tbAdd').onclick=()=>setAddMode(!addMode);
         const b=gj.geometry.coordinates.reduce((a,c)=>[[Math.min(a[0][0],c[0]),Math.min(a[0][1],c[1])],[Math.max(a[1][0],c[0]),Math.max(a[1][1],c[1])]],[[180,90],[-180,-90]]);
         if(!keep) m3.fitBounds(b,{padding:{top:90,bottom:170,left:60,right:60},pitch:58,bearing:-20,duration:1400});
         addLayers(); applyCats();
-        drawProf(); hud(keep?pos:0,true); (document.fonts?document.fonts.ready:Promise.resolve()).then(()=>{ if(!m3) return; routeInfo(); topo(); });
+        drawProf(); hud(keep?pos:0,true); setTimeout(()=>prefetchRoute(st),keep?200:1600); (document.fonts?document.fonts.ready:Promise.resolve()).then(()=>{ if(!m3) return; routeInfo(); topo(); });
       }
       if(old){ const nm=m3; let done=false; const swap=()=>{ if(done) return; done=true; el.classList.add('in'); setTimeout(()=>{ try{ old.remove(); }catch(_){} oldEl.remove(); el.id='v3dMap'; el.className=''; if(nm.resize) nm.resize(); },380); };
         nm.once('idle',swap); setTimeout(swap,2500); }
     });
   }
-  function close3d(){ stopFly(); stopOrb&&stopOrb(); ov.hidden=true; document.body.classList.remove('in3d'); if(m3){ try{ m3.getStyle&&Object.keys(m3.style.sourceCaches||{}).forEach(id=>m3.style.sourceCaches[id].clearTiles&&m3.style.sourceCaches[id].clearTiles()); }catch(_){} m3.remove(); m3=null; } FEAT=[]; rider=null; CS=[]; C=[]; }   // free GPU memory and tile caches
+  function close3d(){ preJob++; $('v3Pre').hidden=true; stopFly(); stopOrb&&stopOrb(); ov.hidden=true; document.body.classList.remove('in3d'); if(m3){ try{ m3.getStyle&&Object.keys(m3.style.sourceCaches||{}).forEach(id=>m3.style.sourceCaches[id].clearTiles&&m3.style.sourceCaches[id].clearTiles()); }catch(_){} m3.remove(); m3=null; } FEAT=[]; rider=null; CS=[]; C=[]; }   // free GPU memory and tile caches
   $('tb3d').onclick=()=>open3d(); $('v3X').onclick=close3d;
   $('v3Play').onclick=()=>fly?stopFly():startFly();
   $('v3Sp').onclick=()=>{ speed=speed>=4?.5:speed*2; $('v3Sp').textContent=(speed===.5?'½':speed)+'×'; };
