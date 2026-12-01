@@ -175,6 +175,10 @@ details summary{cursor:pointer;font-size:13px;color:var(--mut);margin-top:6px}
 #v3Rm.open .rmDone{display:flex;background:#7c9082;color:#0a0a0a;margin-left:4px}
 #v3Rm.open .rmOpen{display:none}
 #v3Rm.open{flex-wrap:nowrap}
+.v3far{position:absolute;inset:0;z-index:1;pointer-events:none;overflow:hidden}
+.v3far>div{position:absolute;left:0;top:0;width:0;height:0}
+.v3far>div::before{content:'';position:absolute;left:-.5px;top:-24px;width:1px;height:24px;background:linear-gradient(#0a0a0ab3,#0a0a0a00)}
+.v3far b{position:absolute;bottom:22px;left:0;transform:translateX(-50%);white-space:nowrap;padding:3px 8px;border-radius:8px;background:rgba(10,10,10,.72);color:#f1f1ef;font:600 11px/1.2 'DM Sans',system-ui,sans-serif;box-shadow:0 2px 6px #0005}
 #v3d #v3Rm,#v3d .v3cam,#v3d .v3pad,#v3d .v3bar{transition:opacity .35s,visibility .35s}
 #v3d.flying #v3Rm,#v3d.flying .v3cam,#v3d.flying .v3pad,#v3d.flying .v3bar{opacity:0;visibility:hidden;pointer-events:none}
 #v3Menu{max-height:calc(100vh - 260px);overflow-y:auto}
@@ -3776,6 +3780,7 @@ $('tbAdd').onclick=()=>setAddMode(!addMode);
      <div class="v3bar"><button id="v3Base" title="Satelita / mapa turystyczna">Satelita</button><button id="v3Heat" title="Heatmapa Stravy">🔥\uFE0E</button><span class="v3mw"><button id="v3Lbl" title="Co pokazać na mapie">▲ Opisy ▾</button><div id="v3Menu" hidden></div></span><button id="v3X" aria-label="Zamknij widok 3D">✕</button></div></div>
    <div class="v3cam" id="v3Cam"><div class="vsw"><button data-v="2d" title="Mapa 2D">2D</button><button class="on" data-v="3d" title="Widok 3D">3D</button></div><i></i><button data-cam="zin" title="Przybliż"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></button><button data-cam="zout" title="Oddal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/></svg></button><i></i><button data-cam="n" class="v3cmp" title="Północ u góry (kliknij)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l4 9h-8z" fill="#e03131" stroke="#e03131"/><path d="M12 21l-4-9h8z" fill="currentColor" stroke="none" opacity=".55"/></svg></button><button data-cam="rl" title="Obróć w lewo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 2.3-5.6"/><path d="M4 4v5h5"/></svg></button><button data-cam="rr" title="Obróć w prawo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v5h-5"/></svg></button><i></i><button data-cam="tu" title="Pochyl – bardziej z boku"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18L12 8l8 10z"/><path d="M12 3v3"/></svg></button><button data-cam="td" title="Wyprostuj – bardziej z góry"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="5" width="14" height="14" rx="2"/><path d="M12 9v6M9 12h6"/></svg></button><button data-cam="orb" title="Orbita – obracaj wokół"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="12" rx="9" ry="4"/><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M19 9l2 3-3 1"/></svg></button></div>
    <div class="v3pad" id="v3Pad"><button data-pan="u" title="Przesuń w górę"><b></b></button><button data-pan="l" title="Przesuń w lewo"><b></b></button><button data-pan="r" title="Przesuń w prawo"><b></b></button><button data-pan="d" title="Przesuń w dół"><b></b></button><span></span></div>
+   <div class="v3far" id="v3Far"></div>
    <div class="v3dot" id="v3Dot" hidden></div>
    <div id="v3Rm"></div>
    <div class="v3near" id="v3Near"></div>
@@ -3812,7 +3817,30 @@ $('tbAdd').onclick=()=>setAddMode(!addMode);
     secByLen(Math.max(0.15,D/120)).forEach(x=>{ let pth=`M${X(d[x.a]).toFixed(1)},80`; for(let i=x.a;i<=x.b;i+=Math.max(1,Math.floor((x.b-x.a)/30))) pth+=`L${X(d[i]).toFixed(1)},${Y(h[i]).toFixed(1)}`; pth+=`L${X(d[x.b]).toFixed(1)},${Y(h[x.b]).toFixed(1)}L${X(d[x.b]).toFixed(1)},80Z`; o+=`<path d="${pth}" fill="${GRADE_CLS[x.c][1]}" opacity=".85"/>`; });
     sv.innerHTML=o+`<path d="${line}" fill="none" stroke="#fff" stroke-width="2" vector-effect="non-scaling-stroke"/><rect id="v3Done" x="0" y="0" height="80" width="0" fill="#000" opacity=".0"/>`;
   }
-  let hudT=0, UPC=null, TOPO=[], nearT=0, nearKey='';
+  let hudT=0, UPC=null, TOPO=[], nearT=0, nearKey='', FAR=[];
+  // far, high summits on the horizon: MapLibre drops symbols in the hazy distance (no tiles loaded there), so these are drawn
+  // as an HTML overlay, projected every frame with the map's own camera matrix at their real summit height
+  function farLayer(){
+    if(!m3||m3.getLayer('farLbl')||!window.maplibregl) return; const box=$('v3Far');
+    m3.addLayer({id:'farLbl',type:'custom',renderingMode:'3d',onAdd(){},render(gl,a){
+      const M=(a&&(a.modelViewProjectionMatrix||(a.defaultProjectionData&&a.defaultProjectionData.mainMatrix)))||(a&&a.length===16?a:null);
+      if(!M||!m3) return; place(M); }});
+    const pr=(M,lo,la,h,W,H)=>{ const mc=maplibregl.MercatorCoordinate.fromLngLat([lo,la],h), x=mc.x, y=mc.y, z=mc.z, cw=M[3]*x+M[7]*y+M[11]*z+M[15];
+      return cw<=0?null:{x:((M[0]*x+M[4]*y+M[8]*z+M[12])/cw+1)/2*W, y:(1-(M[1]*x+M[5]*y+M[9]*z+M[13])/cw)/2*H}; };
+    function place(M){ if(!m3) return;
+      const cv=m3.getCanvas(), W=cv.clientWidth, H=cv.clientHeight, c=m3.getCenter();
+      // self-check against MapLibre's own projection at the map centre; a small offset is corrected, a wrong matrix falls back to project()
+      let dx=0, dy=0, bad=false; try{ const e=m3.queryTerrainElevation?(m3.queryTerrainElevation(c)||0):0, a=pr(M,c.lng,c.lat,e,W,H), b=m3.project(c); if(!a) bad=true; else { dx=b.x-a.x; dy=b.y-a.y; if(Math.hypot(dx,dy)>150) bad=true; } }catch(_){ bad=true; }
+      const used=[]; let html='';
+      const on=lblOn&&catOn('peak');
+      if(on) for(const f of FAR){ if(map.distance([c.lat,c.lng],[f.lat,f.lon])<6000) continue;
+        const q=bad?m3.project([f.lon,f.lat]):pr(M,f.lon,f.lat,f.ele*(exag||1),W,H); if(!q) continue; const sx=q.x+(bad?0:dx), sy=q.y+(bad?0:dy);
+        if(sx<-60||sx>W+60||sy<40||sy>H-40) continue;
+        const txt=`▲ ${f.n} ${f.ele}`, w=txt.length*6.2+16, r=[sx-w/2,sy-44,sx+w/2,sy-24];
+        if(used.some(u=>r[0]<u[2]+4&&r[2]>u[0]-4&&r[1]<u[3]+2&&r[3]>u[1]-2)) continue; used.push(r);
+        html+=`<div style="transform:translate(${sx.toFixed(1)}px,${sy.toFixed(1)}px)"><b>${txt}</b></div>`; if(used.length>=28) break; }
+      if(box.__h!==html){ box.__h=html; box.innerHTML=html; } }
+  }
   function dotStats(d,i){   // the same stats as on the 2D route, in a bubble above the rider dot (switchable in Opisy)
     const el=$('v3Dot'); if(!m3||!catOn('dot')||i==null||!rider){ el.hidden=true; return; }
     try{ el.innerHTML=routeStatsHTML(i); }catch(_){ el.hidden=true; return; } const P=at(d), q=m3.project([P[1],P[0]]);
@@ -3972,14 +4000,14 @@ $('tbAdd').onclick=()=>setAddMode(!addMode);
     // far away: the highest summits and the named ranges on the horizon (Tatry, Gorce, Pieniny…), whatever is in view
     const F=.7, bf=`${Math.min(...la)-F*.7},${Math.min(...lo)-F},${Math.max(...la)+F*.7},${Math.max(...lo)+F}`;
     const nearSet=new Set(it.filter(x=>x.k==='peak').map(x=>x.n)), cLa=(Math.min(...la)+Math.max(...la))/2, cLo=(Math.min(...lo)+Math.max(...lo))/2;
-    BIG.forEach(([n,ele,a,b])=>{ if(nearSet.has(n)) return; const dkm=map.distance([cLa,cLo],[a,b])/1000; if(dkm>130) return; nearSet.add(n);
-      feat(b,a,`▲${U} ${n} ${ele}`,{bg:'rgba(10,10,10,.72)',tail:true,topo:true,w:600,size:11,cat:'peak'},60+Math.min(28,(ele-1100)/55),'bottom'); });
+    FAR=[]; BIG.forEach(([n,ele,a,b])=>{ if(nearSet.has(n)) return; const dkm=map.distance([cLa,cLo],[a,b])/1000; if(dkm>130) return; nearSet.add(n); FAR.push({n,ele,lat:a,lon:b}); });
+    FAR.sort((a,b)=>b.ele-a.ele); if(m3.triggerRepaint) m3.triggerRepaint();
     RANGES.forEach(([n,a,b])=>{ if(map.distance([cLa,cLo],[a,b])/1000>130) return; feat(b,a,n,{halo:true,size:17,w:800,fg:'#1f2a24',topo:true,cat:'range'},72,'center'); });
     pushFeat();
     const far=await overpass(`[out:json][timeout:25];node["natural"="peak"]["name"]["ele"](if:number(t["ele"])>=1700)(${bf});out 120;`).catch(()=>[]);
     if(!m3) return;
-    (far||[]).filter(e=>e.tags&&e.tags.natural==='peak'&&!nearSet.has(e.tags.name)).map(e=>({n:e.tags.name,ele:parseFloat(e.tags.ele)||0,lat:e.lat,lon:e.lon})).sort((a,b)=>b.ele-a.ele).slice(0,40)
-      .forEach(x=>feat(x.lon,x.lat,`▲${U} ${x.n} ${Math.round(x.ele)}`,{bg:'rgba(10,10,10,.72)',tail:true,topo:true,w:600,size:11,cat:'peak'},60+Math.min(25,(x.ele-1500)/40),'bottom'));
+    (far||[]).filter(e=>e.tags&&e.tags.natural==='peak'&&!nearSet.has(e.tags.name)).map(e=>({n:e.tags.name,ele:Math.round(parseFloat(e.tags.ele)||0),lat:e.lat,lon:e.lon})).forEach(x=>{ nearSet.add(x.n); FAR.push(x); });
+    FAR.sort((a,b)=>b.ele-a.ele); if(m3.triggerRepaint) m3.triggerRepaint();
 
     take('place',30,(a,b)=>({town:0,village:1,hamlet:2}[a.pl]-{town:0,village:1,hamlet:2}[b.pl])).forEach(x=>feat(x.lon,x.lat,x.pl==='town'?x.n.toUpperCase():x.n,{halo:true,size:x.pl==='town'?14:x.pl==='village'?13:11.5,w:x.pl==='hamlet'?600:700,topo:true,cat:'place'},x.pl==='town'?55:x.pl==='village'?45:30,'center'));
     pushFeat();
@@ -4090,7 +4118,7 @@ $('tbAdd').onclick=()=>setAddMode(!addMode);
         const re=document.createElement('div'); re.className='v3rider'; rider=new gl.Marker({element:re}).setLngLat([CS[0][1],CS[0][0]]).addTo(m3);
         const b=gj.geometry.coordinates.reduce((a,c)=>[[Math.min(a[0][0],c[0]),Math.min(a[0][1],c[1])],[Math.max(a[1][0],c[0]),Math.max(a[1][1],c[1])]],[[180,90],[-180,-90]]);
         if(!keep) m3.fitBounds(b,{padding:{top:90,bottom:170,left:60,right:60},pitch:58,bearing:-20,duration:1400});
-        addLayers(); applyCats();
+        addLayers(); applyCats(); farLayer();
         drawProf(); hud(keep?pos:0,true); setTimeout(()=>prefetchRoute(st),keep?200:1600); (document.fonts?document.fonts.ready:Promise.resolve()).then(()=>{ if(!m3) return; routeInfo(); topo(); });
       }
       if(old){ const nm=m3; let done=false; const swap=()=>{ if(done) return; done=true; el.classList.add('in'); setTimeout(()=>{ try{ old.remove(); }catch(_){} oldEl.remove(); el.id='v3dMap'; el.className=''; if(nm.resize) nm.resize(); },380); };
@@ -4189,7 +4217,7 @@ $('tbAdd').onclick=()=>setAddMode(!addMode);
     if(!rider&&CS.length>1&&window.maplibregl){ const re=document.createElement('div'); re.className='v3rider'; rider=new maplibregl.Marker({element:re}).setLngLat([CS[0][1],CS[0][0]]).addTo(m3); }
   }
   addEventListener('routechange',()=>{ if(!ov.hidden) refresh3d(); });
-  function close3d(){ preJob++; $('v3Pre').hidden=true; stopFly(); stopOrb&&stopOrb(); ov.hidden=true; document.body.classList.remove('in3d'); if(m3){ try{ m3.getStyle&&Object.keys(m3.style.sourceCaches||{}).forEach(id=>m3.style.sourceCaches[id].clearTiles&&m3.style.sourceCaches[id].clearTiles()); }catch(_){} m3.remove(); m3=null; } FEAT=[]; rider=null; CS=[]; C=[]; wp3=[]; edit3=false; sel3=-1; }   // free GPU memory and tile caches
+  function close3d(){ preJob++; $('v3Pre').hidden=true; stopFly(); stopOrb&&stopOrb(); ov.hidden=true; document.body.classList.remove('in3d'); if(m3){ try{ m3.getStyle&&Object.keys(m3.style.sourceCaches||{}).forEach(id=>m3.style.sourceCaches[id].clearTiles&&m3.style.sourceCaches[id].clearTiles()); }catch(_){} m3.remove(); m3=null; } FEAT=[]; FAR=[]; $('v3Far').innerHTML=''; $('v3Far').__h=''; rider=null; CS=[]; C=[]; wp3=[]; edit3=false; sel3=-1; }   // free GPU memory and tile caches
   $('tb3d').onclick=()=>open3d(); $('v3X').onclick=close3d;
   $('v3Play').onclick=()=>fly?stopFly():startFly();
   $('v3Sp').onclick=()=>{ speed=speed>=4?.5:speed*2; $('v3Sp').textContent=(speed===.5?'½':speed)+'×'; };
