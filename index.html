@@ -168,6 +168,14 @@ details summary{cursor:pointer;font-size:13px;color:var(--mut);margin-top:6px}
 .v3bar button,.v3ctl>button{height:42px;min-width:44px;padding:0 13px;border-radius:12px;border:1px solid #ffffff22;background:color-mix(in srgb,#0a0a0a 72%,transparent);color:#f1f1ef;font:700 14px 'DM Sans',system-ui,sans-serif;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);cursor:pointer}
 .v3bar button.on{background:#7c9082;color:#0a0a0a;border-color:#7c9082}
 .v3mw{position:relative}
+.v3edit{position:absolute;left:50%;top:calc(64px + env(safe-area-inset-top));transform:translateX(-50%);z-index:2;display:flex;align-items:center;gap:4px;padding:5px;border-radius:14px;
+  background:color-mix(in srgb,#0a0a0a 72%,transparent);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border:1px solid #ffffff1a;box-shadow:0 10px 30px #0006}
+.v3edit button{height:36px;min-height:0;padding:0 11px;border:0;border-radius:10px;background:transparent;color:#f1f1ef;font:700 13px 'DM Sans',system-ui,sans-serif;cursor:pointer;box-shadow:none;white-space:nowrap}
+.v3edit button:hover{background:#ffffff1c}
+.v3edit button.on{background:#7c9082;color:#0a0a0a}
+.v3edit .v3seg,.v3edit .v3act{display:none;gap:2px;padding-left:5px;margin-left:2px;border-left:1px solid #ffffff26}
+.v3edit.open .v3seg,.v3edit.open .v3act{display:flex}
+.v3edit .v3act button{font-size:16px;padding:0 9px}
 .v3cam{position:absolute;left:12px;top:calc(70px + env(safe-area-inset-top));z-index:2;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px;border-radius:18px;
   background:color-mix(in srgb,#0a0a0a 72%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:1px solid #ffffff1a;box-shadow:0 10px 30px #0006}
 .v3cam i{width:24px;height:1px;background:#ffffff26;margin:4px 0}
@@ -2333,7 +2341,7 @@ function drawMiniElev(){
   sv.innerHTML=o; sv.dataset.mx=Math.round(mx); sv.dataset.mn=Math.round(mn);
 }
 function drawProfile(){
-  drawMiniElev();
+  drawMiniElev(); clearTimeout(drawProfile.t); drawProfile.t=setTimeout(()=>dispatchEvent(new Event('routechange')),60);
   const s=$('prof'), W=s.clientWidth||300, H=s.clientHeight||190;
   s.setAttribute('viewBox',`0 0 ${W} ${H}`);
   if(!elev){ $('profStats').innerHTML=''; $('profReset').hidden=true; s.innerHTML = `<text x="${W/2}" y="${H/2}" text-anchor="middle" font-size="13" fill="currentColor" opacity=".55">${pts.length<2?'Przytrzymaj palec na mapie, żeby zacząć':'Profil wysokości wymaga klucza API'}</text>`; return; }
@@ -3704,7 +3712,7 @@ $('tbAdd').onclick=()=>setAddMode(!addMode);
     if(v==='strava' && !$('stOn').checked) toast('🔥 Strava: włącz heatmapę (płomień), żeby kleić do jej śladów');
     syncTb(); sync(); if(!quiet) toast({mapy:'Nowe punkty: po szlakach Mapy.com',strava:'Nowe punkty: klejone do heatmapy Stravy',manual:'Nowe punkty: prosta linia, bez klejenia',pen:'Rysuj trasę – od końca przedłużasz, od środka zmieniasz odcinek'}[v]); }
   function sync(){ const cur=window.__penOn&&__penOn()?'pen':(!$('snap').checked?'manual':heatAdd?'strava':'mapy'); mode=cur; bar.querySelectorAll('[data-rm]').forEach(b=>b.classList.toggle('on',b.dataset.rm===cur)); }
-  window.__rmodeSync=sync;
+  window.__rmodeSync=sync; window.__setRM=v=>setRM(v); window.__rmMode=()=>mode;
   bar.addEventListener('click',e=>{ const a=e.target.closest('[data-act]'); if(a){ $(a.dataset.act).click(); syncAct(); return; }
     const b=e.target.closest('[data-rm]'); if(!b) return;
     if(b.dataset.rm==='strava' && selIdx>0){ $('tbSlide').click(); return; }   // with a point selected: glue just its leg to the heatmap
@@ -3723,10 +3731,11 @@ $('tbAdd').onclick=()=>setAddMode(!addMode);
   const ov=document.createElement('div'); ov.id='v3d'; ov.hidden=true;
   ov.innerHTML=`<div id="v3dMap"></div>
    <div class="v3top"><div class="v3title"><b>OUTRIDER</b><span id="v3Name"></span><em id="v3Pre" hidden></em></div>
-     <div class="v3bar"><button id="v3Top" title="Widok z góry / pochylony">2D</button><button id="v3Base" title="Satelita / mapa turystyczna">Satelita</button><span class="v3mw"><button id="v3Lbl" title="Co pokazać na mapie">▲ Opisy ▾</button><div id="v3Menu" hidden></div></span><button id="v3X" aria-label="Zamknij widok 3D">✕</button></div></div>
+     <div class="v3bar"><button id="v3Top" title="Widok z góry / pochylony">2D</button><button id="v3Base" title="Satelita / mapa turystyczna">Satelita</button><button id="v3Heat" title="Heatmapa Stravy">🔥\uFE0E</button><span class="v3mw"><button id="v3Lbl" title="Co pokazać na mapie">▲ Opisy ▾</button><div id="v3Menu" hidden></div></span><button id="v3X" aria-label="Zamknij widok 3D">✕</button></div></div>
    <div class="v3cam" id="v3Cam"><button data-cam="zin" title="Przybliż"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></button><button data-cam="zout" title="Oddal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/></svg></button><i></i><button data-cam="n" class="v3cmp" title="Północ u góry (kliknij)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l4 9h-8z" fill="#e03131" stroke="#e03131"/><path d="M12 21l-4-9h8z" fill="currentColor" stroke="none" opacity=".55"/></svg></button><button data-cam="rl" title="Obróć w lewo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 2.3-5.6"/><path d="M4 4v5h5"/></svg></button><button data-cam="rr" title="Obróć w prawo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v5h-5"/></svg></button><i></i><button data-cam="tu" title="Pochyl – bardziej z boku"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18L12 8l8 10z"/><path d="M12 3v3"/></svg></button><button data-cam="td" title="Wyprostuj – bardziej z góry"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="5" width="14" height="14" rx="2"/><path d="M12 9v6M9 12h6"/></svg></button><button data-cam="orb" title="Orbita – obracaj wokół"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="12" rx="9" ry="4"/><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M19 9l2 3-3 1"/></svg></button></div>
    <div class="v3pad" id="v3Pad"><button data-pan="u" title="Przesuń w górę"><b></b></button><button data-pan="l" title="Przesuń w lewo"><b></b></button><button data-pan="r" title="Przesuń w prawo"><b></b></button><button data-pan="d" title="Przesuń w dół"><b></b></button><span></span></div>
    <div class="v3dot" id="v3Dot" hidden></div>
+   <div class="v3edit" id="v3Edit"><button data-e="edit" title="Edytuj trasę w 3D: kliknij teren, żeby dodać punkt">✎ Edytuj</button><span class="v3seg"><button data-e="mapy">Mapy.com</button><button data-e="strava">Strava</button><button data-e="manual">Ręcznie</button></span><span class="v3act"><button data-e="tbUndo" title="Cofnij">↶</button><button data-e="tbRedo" title="Ponów">↷</button><button data-e="tbLoop" title="Zamknij pętlę">⟲</button><button data-e="tbRev" title="Odwróć trasę">⇄</button><button data-e="tbClr" title="Wyczyść trasę">✕</button></span></div>
    <div class="v3near" id="v3Near"></div>
    <div class="v3hud" id="v3Hud" hidden>
      <div class="v3stats"><div><b id="v3Km">0,0</b><small>km z <span id="v3Kt"></span></small></div><div><b id="v3Alt">–</b><small>m n.p.m.</small></div><div><b id="v3Gr">–</b><small>nachylenie</small></div><div><b id="v3Up">0</b><small>↗ m</small></div><div><b id="v3T">0:00</b><small>czas</small></div></div>
@@ -3952,7 +3961,7 @@ $('tbAdd').onclick=()=>setAddMode(!addMode);
   }
   async function open3d(keep){   // keep = camera to keep: switching the map style cross-fades in place instead of flying away
     let gl; try{ gl=await loadLib(); }catch(e){ toast('⚠️ '+e.message); return; }
-    ov.hidden=false; document.body.classList.add('in3d'); $('v3Menu').hidden=true; $('v3Lbl').classList.remove('on');
+    ov.hidden=false; document.body.classList.add('in3d'); syncEdit(); $('v3Menu').hidden=true; $('v3Lbl').classList.remove('on');
     CS=(routeRaw||[]).slice(); C=[0]; for(let i=1;i<CS.length;i++) C.push(C[i-1]+map.distance(CS[i-1],CS[i])); L0=C[C.length-1]||0; pos=0;
     const has=CS.length>1; $('v3Hud').hidden=!has; $('v3Kt').textContent=(L0/1000).toFixed(1).replace('.',',');
     const cur=curRouteId&&libAll().find(r=>r.id===curRouteId); $('v3Name').textContent=cur?cur.name:(has?`${(L0/1000).toFixed(1).replace('.',',')} km · ↗${$('sUp').textContent} m`:'');
@@ -4008,6 +4017,7 @@ $('tbAdd').onclick=()=>setAddMode(!addMode);
     // tap/click on the route: move the rider dot there (stats, profile cursor, nearby card follow)
     m3.on('click',e=>{ if(CS.length<2) return; let best=1e9, bi=-1; const step=Math.max(1,Math.floor(CS.length/1500));
       for(let k=0;k<CS.length;k+=step){ const q=m3.project([CS[k][1],CS[k][0]]), dd=Math.hypot(q.x-e.point.x,q.y-e.point.y); if(dd<best){ best=dd; bi=k; } }
+      if((bi<0||best>32) && edit3){ longPress(L.latLng(e.lngLat.lat,e.lngLat.lng)); return; }
       if(bi<0||best>32) return; stopFly(); stopOrb&&stopOrb(); pos=C[bi]; camB=null; camP=null; hud(pos,true); if(catOn('near')) nearby(pos); });
     m3.on('rotate',cmp); m3.on('pitch',cmp); setTimeout(cmp,0); m3.on('move',()=>{ const el=$('v3Dot'); if(!el.hidden&&CS.length){ const P=at(pos), q=m3.project([P[1],P[0]]); el.style.left=q.x+'px'; el.style.top=q.y+'px'; } });
     // middle mouse button pans (left = pan too, right = rotate/tilt)
@@ -4019,6 +4029,7 @@ $('tbAdd').onclick=()=>setAddMode(!addMode);
         // the route as short pieces coloured by the grade at that distance; where the route runs over itself (up and back down the same
         // trail) the pass you are riding is redrawn on top, so a descent never shows the colours of the climb underneath it
         m3.addSource('rt',{type:'geojson',data:routeFC(),tolerance:.2});
+        addHeat(gl);
         const W=(a,b)=>['interpolate',['linear'],['zoom'],10,a,15,b], LJ={'line-join':'round','line-cap':'round'};
         m3.addLayer({id:'rtGlow',type:'line',source:'rt',layout:LJ,paint:{'line-color':'#000','line-width':W(6,14),'line-opacity':.25,'line-blur':4}});
         m3.addLayer({id:'rtCase',type:'line',source:'rt',layout:LJ,paint:{'line-color':'#fff','line-width':W(5,11)}});
@@ -4035,6 +4046,40 @@ $('tbAdd').onclick=()=>setAddMode(!addMode);
         nm.once('idle',swap); setTimeout(swap,2500); }
     });
   }
+  // ---- Strava heatmap in 3D: same tiles as the 2D map (Tampermonkey bridge or your proxy), decoded and coloured the same way ----
+  let heatProto=false;
+  function addHeat(gl){
+    if(!m3) return; const custom=$('stSrc').value==='custom';
+    if(!custom && !heatProto){ heatProto=true; gl.addProtocol('oheat',async(params)=>{ const m=params.url.match(/oheat:\/\/(\d+)\/(\d+)\/(\d+)/); if(!m) throw new Error('bad');
+        const [z,x,y]=m.slice(1).map(Number), buf=await heatGet(grayUrl($('stAct').value,z,x,y),{}); const png=await heatPng(); const dec=png.decodeHeatmapPNG(new Uint8Array(buf.slice(0)));
+        const data=await fetch(colorizeDensity(dec,$('stCol').value)).then(r=>r.arrayBuffer()); return {data}; }); }
+    try{ if(m3.getLayer('heat')) m3.removeLayer('heat'); if(m3.getSource('heat')) m3.removeSource('heat'); }catch(_){}
+    m3.addSource('heat',{type:'raster',tiles:[custom?stravaUrl().u:'oheat://{z}/{x}/{y}'],tileSize:256,maxzoom:15});
+    const sym=(m3.getStyle().layers||[]).find(l=>l.type==='symbol'), before=sym?sym.id:(m3.getLayer('rtGlow')?'rtGlow':undefined);   // under map labels and the route
+    m3.addLayer({id:'heat',type:'raster',source:'heat',layout:{visibility:$('stOn').checked?'visible':'none'},paint:{'raster-opacity':+$('stOp').value||.6,'raster-fade-duration':200}},before);
+    $('v3Heat').classList.toggle('on',$('stOn').checked);
+  }
+  $('v3Heat').onclick=()=>{ $('heatBtn').click(); setTimeout(()=>{ if(!m3) return; const on=$('stOn').checked; $('v3Heat').classList.toggle('on',on);
+    if(!m3.getLayer('heat')) addHeat(window.maplibregl); else m3.setLayoutProperty('heat','visibility',on?'visible':'none'); },50); };
+  $('stOp').addEventListener('input',()=>{ if(m3&&m3.getLayer('heat')) m3.setPaintProperty('heat','raster-opacity',+$('stOp').value); });
+  ['stAct','stCol','stSrc'].forEach(id=>$(id).addEventListener('change',()=>{ if(m3&&window.maplibregl) addHeat(window.maplibregl); }));
+  // ---- edit the route in 3D: add points by clicking the terrain, routing modes and undo/loop/reverse like in 2D ----
+  let edit3=false;
+  function syncEdit(){ const ed=$('v3Edit'); ed.querySelector('[data-e=edit]').classList.toggle('on',edit3); ed.classList.toggle('open',edit3);
+    const md=window.__rmMode?__rmMode():'mapy'; ed.querySelectorAll('.v3seg [data-e]').forEach(b=>b.classList.toggle('on',b.dataset.e===md)); }
+  $('v3Edit').addEventListener('click',e=>{ const b=e.target.closest('[data-e]'); if(!b) return; const k=b.dataset.e;
+    if(k==='edit'){ edit3=!edit3; if(edit3){ stopFly(); toast('✎ Kliknij teren, żeby dodać punkt na końcu trasy'); } }
+    else if(['mapy','strava','manual'].includes(k)) window.__setRM&&__setRM(k);
+    else $(k).click();
+    syncEdit(); });
+  function refresh3d(){   // the 2D route changed (point added, undo, reverse…) → redraw route, points and info in 3D
+    if(!m3||ov.hidden||!m3.getSource('rt')) return;
+    CS=(routeRaw||[]).slice(); C=[0]; for(let i=1;i<CS.length;i++) C.push(C[i-1]+map.distance(CS[i-1],CS[i])); L0=C[C.length-1]||0; pos=Math.min(pos,L0); HS=null; UPC=null;
+    $('v3Kt').textContent=(L0/1000).toFixed(1).replace('.',','); $('v3Hud').hidden=CS.length<2;
+    m3.getSource('rt').setData(routeFC()); FEAT=FEAT.filter(f=>f.properties.topo); routeInfo(); drawProf(); hud(pos,true);
+    if(!rider&&CS.length>1&&window.maplibregl){ const re=document.createElement('div'); re.className='v3rider'; rider=new maplibregl.Marker({element:re}).setLngLat([CS[0][1],CS[0][0]]).addTo(m3); }
+  }
+  addEventListener('routechange',()=>{ if(!ov.hidden) refresh3d(); });
   function close3d(){ preJob++; $('v3Pre').hidden=true; stopFly(); stopOrb&&stopOrb(); ov.hidden=true; document.body.classList.remove('in3d'); if(m3){ try{ m3.getStyle&&Object.keys(m3.style.sourceCaches||{}).forEach(id=>m3.style.sourceCaches[id].clearTiles&&m3.style.sourceCaches[id].clearTiles()); }catch(_){} m3.remove(); m3=null; } FEAT=[]; rider=null; CS=[]; C=[]; }   // free GPU memory and tile caches
   $('tb3d').onclick=()=>open3d(); $('v3X').onclick=close3d;
   $('v3Play').onclick=()=>fly?stopFly():startFly();
