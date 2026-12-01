@@ -168,14 +168,30 @@ details summary{cursor:pointer;font-size:13px;color:var(--mut);margin-top:6px}
 .v3bar button,.v3ctl>button{height:42px;min-width:44px;padding:0 13px;border-radius:12px;border:1px solid #ffffff22;background:color-mix(in srgb,#0a0a0a 72%,transparent);color:#f1f1ef;font:700 14px 'DM Sans',system-ui,sans-serif;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);cursor:pointer}
 .v3bar button.on{background:#7c9082;color:#0a0a0a;border-color:#7c9082}
 .v3mw{position:relative}
-.v3cam,.v3pad{position:absolute;left:10px;z-index:2;display:grid;gap:4px;padding:5px;border-radius:14px;background:color-mix(in srgb,#0a0a0a 72%,transparent);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border:1px solid #ffffff1a}
-.v3cam{top:calc(180px + env(safe-area-inset-top));grid-template-columns:1fr 1fr}
-.v3pad{top:calc(330px + env(safe-area-inset-top));grid-template-columns:repeat(3,1fr);grid-template-areas:". u ." "l . r" ". d ."}
-.v3pad [data-pan=u]{grid-area:u}.v3pad [data-pan=l]{grid-area:l}.v3pad [data-pan=r]{grid-area:r}.v3pad [data-pan=d]{grid-area:d}
-.v3cam button,.v3pad button{width:36px;height:36px;min-height:0;padding:0;border:0;border-radius:10px;background:transparent;color:#f1f1ef;font:700 15px 'DM Sans',system-ui,sans-serif;cursor:pointer;box-shadow:none}
-.v3cam button:hover,.v3pad button:hover{background:#ffffff1f}
+.v3cam{position:absolute;left:12px;top:calc(70px + env(safe-area-inset-top));z-index:2;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px;border-radius:18px;
+  background:color-mix(in srgb,#0a0a0a 72%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:1px solid #ffffff1a;box-shadow:0 10px 30px #0006}
+.v3cam i{width:24px;height:1px;background:#ffffff26;margin:4px 0}
+.v3cam button{width:42px;height:42px;min-height:0;padding:0;border:0;border-radius:12px;background:transparent;color:#f1f1ef;cursor:pointer;box-shadow:none;display:grid;place-items:center;transition:background .15s}
+.v3cam button svg{width:20px;height:20px}
+.v3cam button:hover{background:#ffffff1c}
+.v3cam button:active{transform:scale(.92)}
 .v3cam button.on{background:#7c9082;color:#0a0a0a}
-@media(max-width:600px){ .v3pad{display:none} }
+.v3cmp svg{width:24px!important;height:24px!important;transition:transform .1s linear}
+.v3pad{position:absolute;left:12px;top:calc(470px + env(safe-area-inset-top));z-index:2;width:110px;height:110px;border-radius:50%;
+  background:color-mix(in srgb,#0a0a0a 72%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:1px solid #ffffff1a;box-shadow:0 10px 30px #0006}
+.v3pad span{position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;border:2px solid #ffffff40}
+.v3pad button{position:absolute;width:38px;height:38px;min-height:0;padding:0;border:0;border-radius:50%;background:transparent;cursor:pointer;display:grid;place-items:center;box-shadow:none}
+.v3pad button:hover{background:#ffffff1c}
+.v3pad button b{width:0;height:0;border:7px solid transparent}
+.v3pad [data-pan=u]{left:36px;top:2px}.v3pad [data-pan=u] b{border-bottom:9px solid #f1f1ef;border-top:0;margin-top:-4px}
+.v3pad [data-pan=d]{left:36px;bottom:2px}.v3pad [data-pan=d] b{border-top:9px solid #f1f1ef;border-bottom:0;margin-top:4px}
+.v3pad [data-pan=l]{left:2px;top:36px}.v3pad [data-pan=l] b{border-right:9px solid #f1f1ef;border-left:0;margin-left:-4px}
+.v3pad [data-pan=r]{right:2px;top:36px}.v3pad [data-pan=r] b{border-left:9px solid #f1f1ef;border-right:0;margin-left:4px}
+.v3dot{position:absolute;z-index:2;transform:translate(-50%,calc(-100% - 18px));pointer-events:none;padding:6px 10px;border-radius:12px;background:color-mix(in srgb,#0a0a0a 80%,transparent);color:#f1f1ef;
+  font-size:12px;line-height:1.4;white-space:nowrap;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border:1px solid #ffffff22;box-shadow:0 8px 24px #0006}
+.v3dot b{font-weight:700}
+.v3dot[hidden]{display:none}
+@media(max-width:600px),(max-height:700px){ .v3pad{display:none} }
 #v3Menu{position:absolute;right:0;top:48px;width:250px;max-height:70vh;overflow:auto;padding:10px 12px;border-radius:14px;background:color-mix(in srgb,#0a0a0a 84%,transparent);color:#f1f1ef;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:1px solid #ffffff22;box-shadow:0 14px 40px #0007;z-index:5}
 #v3Menu[hidden]{display:none}
 #v3Menu hr{border:0;border-top:1px solid #ffffff22;margin:6px 0}
@@ -3700,7 +3716,7 @@ $('tbAdd').onclick=()=>setAddMode(!addMode);
 }
 // ---------- 3D view (like Strava / Komoot / Mapy.com 3D): MapLibre GL terrain + Mapy.com map, follow-cam flyover with live stats ----------
 { const ML='https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl'; let libP=null, m3=null, fly=null, exag=1, C=[], CS=[], L0=0, rider=null, pos=0, speed=1, v3base=LS.get('v3base2','vector'), lblOn=LS.get('v3lbl',true), CAT=LS.get('v3cat',{});
-  const CATS=[['grade','Nachylenia %'],['leg','Odległość i czas'],['steep','Wypych / dzida'],['chg','Ładowanie'],['peak','Szczyty'],['hut','Schroniska'],['pass','Przełęcze'],['view','Punkty widokowe'],['place','Miejscowości'],['near','Karta „co obok” w przelocie'],['ortho','Ortofotomapa 50%'],['shade','Cieniowanie terenu']];
+  const CATS=[['dot','Statystyki przy kropce'],['grade','Nachylenia %'],['leg','Odległość i czas'],['steep','Wypych / dzida'],['chg','Ładowanie'],['peak','Szczyty'],['hut','Schroniska'],['pass','Przełęcze'],['view','Punkty widokowe'],['place','Miejscowości'],['near','Karta „co obok” w przelocie'],['ortho','Ortofotomapa 50%'],['shade','Cieniowanie terenu']];
   const catOn=c=>CAT[c]!==false, catList=()=>CATS.map(x=>x[0]).filter(catOn).concat(['x']);
   const loadLib=()=>libP||(libP=new Promise((res,rej)=>{ const c=document.createElement('link'); c.rel='stylesheet'; c.href=ML+'.css'; document.head.appendChild(c);
     const sc=document.createElement('script'); sc.src=ML+'.js'; sc.onload=()=>res(window.maplibregl); sc.onerror=()=>{ libP=null; rej(new Error('Nie udało się wczytać silnika 3D')); }; document.head.appendChild(sc); }));
@@ -3708,8 +3724,9 @@ $('tbAdd').onclick=()=>setAddMode(!addMode);
   ov.innerHTML=`<div id="v3dMap"></div>
    <div class="v3top"><div class="v3title"><b>OUTRIDER</b><span id="v3Name"></span><em id="v3Pre" hidden></em></div>
      <div class="v3bar"><button id="v3Top" title="Widok z góry / pochylony">2D</button><button id="v3Base" title="Satelita / mapa turystyczna">Satelita</button><span class="v3mw"><button id="v3Lbl" title="Co pokazać na mapie">▲ Opisy ▾</button><div id="v3Menu" hidden></div></span><button id="v3X" aria-label="Zamknij widok 3D">✕</button></div></div>
-   <div class="v3cam" id="v3Cam"><button data-cam="rl" title="Obróć w lewo">⟲</button><button data-cam="rr" title="Obróć w prawo">⟳</button><button data-cam="tu" title="Bardziej z boku">◢</button><button data-cam="td" title="Bardziej z góry">◣</button><button data-cam="orb" title="Obracaj wokół (orbita)">◎</button><button data-cam="n" title="Północ u góry">N</button></div>
-   <div class="v3pad" id="v3Pad"><button data-pan="u" title="Przesuń">▲</button><button data-pan="l" title="Przesuń">◀</button><button data-pan="r" title="Przesuń">▶</button><button data-pan="d" title="Przesuń">▼</button></div>
+   <div class="v3cam" id="v3Cam"><button data-cam="zin" title="Przybliż"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></button><button data-cam="zout" title="Oddal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/></svg></button><i></i><button data-cam="n" class="v3cmp" title="Północ u góry (kliknij)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l4 9h-8z" fill="#e03131" stroke="#e03131"/><path d="M12 21l-4-9h8z" fill="currentColor" stroke="none" opacity=".55"/></svg></button><button data-cam="rl" title="Obróć w lewo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 2.3-5.6"/><path d="M4 4v5h5"/></svg></button><button data-cam="rr" title="Obróć w prawo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v5h-5"/></svg></button><i></i><button data-cam="tu" title="Pochyl – bardziej z boku"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18L12 8l8 10z"/><path d="M12 3v3"/></svg></button><button data-cam="td" title="Wyprostuj – bardziej z góry"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="5" width="14" height="14" rx="2"/><path d="M12 9v6M9 12h6"/></svg></button><button data-cam="orb" title="Orbita – obracaj wokół"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="12" rx="9" ry="4"/><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M19 9l2 3-3 1"/></svg></button></div>
+   <div class="v3pad" id="v3Pad"><button data-pan="u" title="Przesuń w górę"><b></b></button><button data-pan="l" title="Przesuń w lewo"><b></b></button><button data-pan="r" title="Przesuń w prawo"><b></b></button><button data-pan="d" title="Przesuń w dół"><b></b></button><span></span></div>
+   <div class="v3dot" id="v3Dot" hidden></div>
    <div class="v3near" id="v3Near"></div>
    <div class="v3hud" id="v3Hud" hidden>
      <div class="v3stats"><div><b id="v3Km">0,0</b><small>km z <span id="v3Kt"></span></small></div><div><b id="v3Alt">–</b><small>m n.p.m.</small></div><div><b id="v3Gr">–</b><small>nachylenie</small></div><div><b id="v3Up">0</b><small>↗ m</small></div><div><b id="v3T">0:00</b><small>czas</small></div></div>
@@ -3745,13 +3762,19 @@ $('tbAdd').onclick=()=>setAddMode(!addMode);
     sv.innerHTML=o+`<path d="${line}" fill="none" stroke="#fff" stroke-width="2" vector-effect="non-scaling-stroke"/><rect id="v3Done" x="0" y="0" height="80" width="0" fill="#000" opacity=".0"/>`;
   }
   let hudT=0, UPC=null, TOPO=[], nearT=0, nearKey='';
+  function dotStats(d,i){   // the same stats as on the 2D route, in a bubble above the rider dot (switchable in Opisy)
+    const el=$('v3Dot'); if(!m3||!catOn('dot')||i==null||!rider){ el.hidden=true; return; }
+    try{ el.innerHTML=routeStatsHTML(i); }catch(_){ el.hidden=true; return; } const P=at(d), q=m3.project([P[1],P[0]]);
+    el.hidden=false; el.style.left=q.x+'px'; el.style.top=q.y+'px';
+  }
   function hud(d,force){   // live numbers at distance d (m); text refreshed ~8×/s so the flight stays smooth
-    if(rider){ const P=at(d); rider.setLngLat([P[1],P[0]]); }
+    if(rider){ const P=at(d); rider.setLngLat([P[1],P[0]]); const el=$('v3Dot'); if(!el.hidden){ const q=m3.project([P[1],P[0]]); el.style.left=q.x+'px'; el.style.top=q.y+'px'; } }
     nowPass(d,force);
     $('v3Cur').style.left=(L0?d/L0*100:0)+'%';
     const now=performance.now(); if(!force && now-hudT<120) return; hudT=now;
     if(fly && catOn('near') && now-nearT>400){ nearT=now; nearby(d); }
     const km=d/1000, i=eAt(kmE(d)); $('v3Km').textContent=km.toFixed(1).replace('.',',');
+    dotStats(d,i);
     if(elev && (!UPC||UPC.length!==elev.h.length)){ UPC=new Float64Array(elev.h.length); for(let k=1;k<elev.h.length;k++){ const dh=elev.h[k]-elev.h[k-1]; UPC[k]=UPC[k-1]+(dh>0?dh:0); } }
     if(i!=null){ const g=gradeArray()[i]||0; $('v3Alt').textContent=Math.round(elev.h[i]); $('v3Gr').textContent=(g>=0?'↗':'↘')+'\uFE0E'+Math.abs(Math.round(g*100))+'%'; $('v3Gr').style.color=GRADE_CLS[gradeCls(g)][1];
       $('v3Up').textContent=Math.round(UPC[i]);
@@ -3840,6 +3863,7 @@ $('tbAdd').onclick=()=>setAddMode(!addMode);
     try{ m3.setFilter('info',F(false)); m3.setFilter('topo',F(true)); }catch(_){}
     vis('info',lblOn); vis('topo',lblOn); vis('peaks',lblOn&&catOn('peak')); vis('ortho',catOn('ortho')); vis('hs',catOn('shade'));
     if(!catOn('near')) $('v3Near').classList.remove('on');
+    if(!catOn('dot')) $('v3Dot').hidden=true; else if(m3&&elev) hud(pos,true);
   }
   function buildMenu(){
     $('v3Menu').innerHTML=`<label class="lyO"><span>Wszystkie opisy</span><input type="checkbox" data-all ${lblOn?'checked':''}></label><hr>`+
@@ -3958,7 +3982,10 @@ $('tbAdd').onclick=()=>setAddMode(!addMode);
     try{ if(m3.setSourceTileLodParams) m3.setSourceTileLodParams(netQ()==='hi'?3:4, netQ()==='hi'?2:3); }catch(_){}
     // terrain from Mapterhorn (Copernicus + national lidar, CORS-friendly); if its tiles keep failing, fall back to AWS Terrain Tiles
     { let bad=0, sw=false; m3.on('error',e=>{ if(sw||!m3||!e||!/^(dem|hs)$/.test(e.sourceId||'')) return; if(++bad>=4){ sw=true; try{ m3.setTerrain({source:'demAws',exaggeration:exag}); }catch(_){} toast('Teren: zapasowe źródło wysokości'); } }); }
-    m3.addControl(new gl.NavigationControl({visualizePitch:true}),'top-left');
+    m3.on('rotate',cmp); m3.on('pitch',cmp); setTimeout(cmp,0); m3.on('move',()=>{ const el=$('v3Dot'); if(!el.hidden&&CS.length){ const P=at(pos), q=m3.project([P[1],P[0]]); el.style.left=q.x+'px'; el.style.top=q.y+'px'; } });
+    // middle mouse button pans (left = pan too, right = rotate/tilt)
+    { const cv=m3.getCanvasContainer(); let mp=null; cv.addEventListener('mousedown',e=>{ if(e.button===1){ e.preventDefault(); mp=[e.clientX,e.clientY]; stopFly(); } });
+      addEventListener('mousemove',e=>{ if(!mp||!m3) return; m3.panBy([mp[0]-e.clientX,mp[1]-e.clientY],{duration:0}); mp=[e.clientX,e.clientY]; }); addEventListener('mouseup',e=>{ if(e.button===1) mp=null; }); cv.addEventListener('auxclick',e=>{ if(e.button===1) e.preventDefault(); }); }
     m3.on('load',()=>{
       if(has){
         const gj={type:'Feature',geometry:{type:'LineString',coordinates:CS.map(c=>[c[1],c[0]])}};
@@ -3996,7 +4023,9 @@ $('tbAdd').onclick=()=>setAddMode(!addMode);
     pf.addEventListener('pointermove',e=>{ if(dn) seek(e); }); pf.addEventListener('pointerup',()=>dn=false); pf.addEventListener('pointercancel',()=>dn=false); }
   // camera controls: rotate, tilt, orbit, north-up, pan (buttons; also mouse right-drag / two fingers / keyboard arrows)
   let orb=0; const stopOrb=()=>{ if(orb){ cancelAnimationFrame(orb); orb=0; } ov.querySelector('[data-cam=orb]')?.classList.remove('on'); };
+  function cmp(){ const n=ov.querySelector('.v3cmp svg'); if(n&&m3) n.style.transform=`rotateX(${m3.getPitch()*0.6}deg) rotate(${-m3.getBearing()}deg)`; }
   $('v3Cam').addEventListener('click',e=>{ const b=e.target.closest('[data-cam]'); if(!b||!m3) return; const k=b.dataset.cam; stopFly(); if(k!=='orb') stopOrb();
+    if(k==='zin') m3.easeTo({zoom:m3.getZoom()+0.7,duration:350}); if(k==='zout') m3.easeTo({zoom:m3.getZoom()-0.7,duration:350});
     if(k==='rl') m3.easeTo({bearing:m3.getBearing()-30,duration:500}); if(k==='rr') m3.easeTo({bearing:m3.getBearing()+30,duration:500});
     if(k==='tu') m3.easeTo({pitch:Math.min(80,m3.getPitch()+12),duration:400}); if(k==='td') m3.easeTo({pitch:Math.max(0,m3.getPitch()-12),duration:400});
     if(k==='n') m3.easeTo({bearing:0,duration:600});
