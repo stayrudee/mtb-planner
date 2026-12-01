@@ -1156,7 +1156,7 @@ function drawMarkers(){
     m.on('dragstart',()=>{ commit(); binIdx=i; binShow(m.getLatLng()); });
     m.on('drag',e=>binHover(e.target.getLatLng()));
     m.on('dragend',e=>{ binIdx=-1; if(binHide()){ pts.splice(i,1); if(pts[i]) delete pts[i].track; selIdx=-1; optsOpen=-1; recompute(); toast('🗑 Punkt usunięty'); return; }
-      const ll=e.target.getLatLng(); pts[i].lat=ll.lat; pts[i].lng=ll.lng; delete pts[i].track; delete pts[i].heatFail; if(pts[i].auto) delete pts[i].name; recompute(); nameLater(pts[i]); });
+      const ll=e.target.getLatLng(); pts[i].lat=ll.lat; pts[i].lng=ll.lng; delete pts[i].track; delete pts[i].heatFail; delete pts[i].mglued; if(pts[i].auto) delete pts[i].name; recompute(); nameLater(pts[i]); });
     m.on('click',()=>selectPoint(i===selIdx?-1:i,{open:false}));
     markers.addLayer(m);
   });
@@ -1420,7 +1420,15 @@ async function recompute(){
         const seg=q2=>q2>=0&&q2+1<coords.length?map.distance(coords[q2],coords[q2+1]):0;
         const connector = best<8 && Math.max(seg(bq-1),seg(bq))>=150;
         if(best>=80 || connector) off.push(k); }
-      if(off.length){ off.forEach(k=>{ if(k>i){ pts[k].snap=false; pts[k].offTrail=true; pts[k].heat=true; } if(pts[k+1] && pts[k+1].snap && !pts[k+1].track){ pts[k+1].snap=false; pts[k+1].offTrail=true; pts[k+1].heat=true; } });
+      // Mapy.com mode: a point beside the map's trails is moved onto the nearest trail/road the router knows (never onto the Strava heatmap)
+      if(off.length && !heatAdd){ let moved=false;
+        off.forEach(k=>{ const p=pts[k]; if(p.heat||p.rt==='heat'||p.mglued) return; let best=Infinity, at=null;
+          for(const c of coords){ const d=map.distance([p.lat,p.lng],c); if(d>3 && d<best){ best=d; at=c; } }
+          if(at && best<400){ p.lat=at[0]; p.lng=at[1]; p.mglued=true; delete p.track; if(pts[k+1]) delete pts[k+1].track; moved=true; }   // once per point
+          else if(k>i){ p.snap=false; p.offTrail=true; } });
+        if(moved){ toast('Punkt przyklejony do najbliższego szlaku Mapy.com'); return recompute(); }
+        if(off.some(k=>k>i&&!pts[k].mglued)){ toast('Brak szlaku w pobliżu → prosta linia'); return recompute(); } }
+      else if(off.length){ off.forEach(k=>{ if(k>i){ pts[k].snap=false; pts[k].offTrail=true; pts[k].heat=true; } if(pts[k+1] && pts[k+1].snap && !pts[k+1].track){ pts[k+1].snap=false; pts[k+1].offTrail=true; pts[k+1].heat=true; } });
         toast(heatReady()?'Punkt poza szlakiem → prowadzę po heatmapie 🔥':'Punkt poza szlakiem → prosta linia (🔥 heatmapa poprowadzi ją po śladach)'); return recompute(); }
       out.push(coords);
       i = j;
