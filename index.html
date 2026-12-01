@@ -164,6 +164,14 @@ details summary{cursor:pointer;font-size:13px;color:var(--mut);margin-top:6px}
 .v3bar button,.v3ctl>button{height:42px;min-width:44px;padding:0 13px;border-radius:12px;border:1px solid #ffffff22;background:color-mix(in srgb,#0a0a0a 72%,transparent);color:#f1f1ef;font:700 14px 'DM Sans',system-ui,sans-serif;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);cursor:pointer}
 .v3bar button.on{background:#7c9082;color:#0a0a0a;border-color:#7c9082}
 .v3mw{position:relative}
+.v3cam,.v3pad{position:absolute;left:10px;z-index:2;display:grid;gap:4px;padding:5px;border-radius:14px;background:color-mix(in srgb,#0a0a0a 72%,transparent);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border:1px solid #ffffff1a}
+.v3cam{top:calc(180px + env(safe-area-inset-top));grid-template-columns:1fr 1fr}
+.v3pad{top:calc(330px + env(safe-area-inset-top));grid-template-columns:repeat(3,1fr);grid-template-areas:". u ." "l . r" ". d ."}
+.v3pad [data-pan=u]{grid-area:u}.v3pad [data-pan=l]{grid-area:l}.v3pad [data-pan=r]{grid-area:r}.v3pad [data-pan=d]{grid-area:d}
+.v3cam button,.v3pad button{width:36px;height:36px;min-height:0;padding:0;border:0;border-radius:10px;background:transparent;color:#f1f1ef;font:700 15px 'DM Sans',system-ui,sans-serif;cursor:pointer;box-shadow:none}
+.v3cam button:hover,.v3pad button:hover{background:#ffffff1f}
+.v3cam button.on{background:#7c9082;color:#0a0a0a}
+@media(max-width:600px){ .v3pad{display:none} }
 #v3Menu{position:absolute;right:0;top:48px;width:250px;max-height:70vh;overflow:auto;padding:10px 12px;border-radius:14px;background:color-mix(in srgb,#0a0a0a 84%,transparent);color:#f1f1ef;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:1px solid #ffffff22;box-shadow:0 14px 40px #0007;z-index:5}
 #v3Menu[hidden]{display:none}
 #v3Menu hr{border:0;border-top:1px solid #ffffff22;margin:6px 0}
@@ -218,6 +226,12 @@ details summary{cursor:pointer;font-size:13px;color:var(--mut);margin-top:6px}
 #routeTip[hidden]{display:none}
 #rmBar{position:absolute;z-index:1000;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:4px;padding:5px;border-radius:16px;
   background:color-mix(in srgb,var(--card) 88%,transparent);border:1px solid var(--line);box-shadow:0 10px 30px #0004;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+.rtTool{display:none!important}
+#rmBar .rmSeg,#rmBar .rmAct{display:flex;gap:4px}
+#rmBar .rmAct{padding-left:6px;margin-left:2px;border-left:1px solid var(--line)}
+#rmBar .rmAct button{padding:0 10px}
+#rmBar button:disabled{opacity:.35}
+#rmBar{flex-wrap:wrap;justify-content:center;max-width:calc(100% - 20px)}
 #rmBar button{display:flex;align-items:center;gap:7px;height:40px;min-height:0;padding:0 13px;border:0;border-radius:11px;background:transparent;color:var(--ink);font:700 13px 'DM Sans',system-ui,sans-serif;letter-spacing:.02em;cursor:pointer;white-space:nowrap;box-shadow:none}
 #rmBar button .ic{width:18px;height:18px}
 #rmBar button.on{background:var(--acc);color:var(--acc-fg)}
@@ -2371,7 +2385,8 @@ function routeStatsHTML(i){
     const SAt=(!isAc()&&$('ebOn').checked)?supArray(supSetting()):null;
     tip.innerHTML=routeStatsHTML(i);
     const tw=tip.offsetWidth, bw=sv.clientWidth; tip.style.left=Math.max(0,Math.min(bw-tw,x-tw/2))+'px'; tip.style.top='26px';
-    if(elev.ll){ const ll=elev.ll[i];
+    if(fromMap && hoverM){ map.removeLayer(hoverM); hoverM=null; }   // the route hover draws its own dot
+    if(elev.ll && !fromMap){ const ll=elev.ll[i];
       if(!hoverM) hoverM=L.marker(ll,{interactive:false,zIndexOffset:1900,icon:L.divIcon({className:'',html:'<div class="hoverdot"></div>',iconSize:[16,16],iconAnchor:[8,8]})}).addTo(map); else hoverM.setLatLng(ll);
       if(!fromMap && !map.getBounds().pad(-0.1).contains(ll)) map.panTo(ll,{animate:false}); }
   }
@@ -3385,7 +3400,7 @@ const TB = L.Control.extend({options:{position:'topleft'},onAdd(){
     ['tbUndo','undo','Cofnij (Ctrl+Z)'],['tbRedo','redo','Ponów (Ctrl+Shift+Z)'],['tbRev','rev','Odwróć kierunek'],
     ['tbLoop','loop','Zamknij pętlę – powrót do startu'],['tbSnap','snap','Prowadzenie po szlakach / prosta linia'],['tbSlide','slide','Tryb ręczny: prowadź trasę po heatmapie Stravy'],['tbAdd','bolt','Dodaj miejsce ładowania'],['tbPen','pen','Rysuj trasę (Apple Pencil / palec): od końca przedłużasz, od środka zmieniasz odcinek'],
     ['tbFit','fit','Pokaż całą trasę'],['tb3d','cube','Widok 3D (teren + trasa, przelot)'],['tbLoc','loc','Moja lokalizacja'],['tbMax','max','Maksymalizuj mapę (M)'],['tbClr','trash','Wyczyść trasę']
-  ].map(([id,ic,t])=>`<button id="${id}" title="${t}" aria-label="${t}">${ICON[ic]}</button>`).join('');
+  ].map(([id,ic,t])=>`<button id="${id}"${['tbUndo','tbRedo','tbRev','tbLoop','tbSnap','tbSlide','tbAdd','tbPen','tbClr'].includes(id)?' class="rtTool"':''} title="${t}" aria-label="${t}">${ICON[ic]}</button>`).join('');   // left bar = navigation only; editing lives in the floating routing bar
   L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d);
   return d; }});
 const TR = L.Control.extend({options:{position:'topright'},onAdd(){
@@ -3639,7 +3654,8 @@ $('tbAdd').onclick=()=>setAddMode(!addMode);
 }
 // ---------- floating routing tools: how new points are routed ----------
 { const RM=[['mapy','compass','Mapy.com','Po szlakach i drogach (Mapy.com)'],['strava','flame','Strava','Klej do heatmapy Stravy'],['manual','line','Ręcznie','Prosta linia, bez klejenia'],['pen','pen','Pencil','Rysuj trasę palcem / Pencilem']];
-  const bar=document.createElement('div'); bar.id='rmBar'; bar.innerHTML=RM.map(([v,ic,t,tt])=>`<button data-rm="${v}" title="${tt}">${ICON[ic]}<span>${t}</span></button>`).join('');
+  const ACT=[['tbUndo','undo','Cofnij'],['tbRedo','redo','Ponów'],['tbLoop','loop','Zamknij pętlę – powrót do startu'],['tbRev','rev','Odwróć kierunek trasy'],['tbAdd','bolt','Dodaj miejsce ładowania'],['tbClr','trash','Wyczyść trasę']];
+  const bar=document.createElement('div'); bar.id='rmBar'; bar.innerHTML=`<div class="rmSeg">${RM.map(([v,ic,t,tt])=>`<button data-rm="${v}" title="${tt}">${ICON[ic]}<span>${t}</span></button>`).join('')}</div><div class="rmAct">${ACT.map(([id,ic,t])=>`<button data-act="${id}" title="${t}" aria-label="${t}">${ICON[ic]}</button>`).join('')}</div>`;
   map.getContainer().appendChild(bar); L.DomEvent.disableClickPropagation(bar); L.DomEvent.disableScrollPropagation(bar);
   let mode=LS.get('rmode','mapy');
   function setRM(v,quiet){ mode=v; LS.set('rmode',v);
@@ -3650,7 +3666,12 @@ $('tbAdd').onclick=()=>setAddMode(!addMode);
     syncTb(); sync(); if(!quiet) toast({mapy:'Nowe punkty: po szlakach Mapy.com',strava:'Nowe punkty: klejone do heatmapy Stravy',manual:'Nowe punkty: prosta linia, bez klejenia',pen:'Rysuj trasę – od końca przedłużasz, od środka zmieniasz odcinek'}[v]); }
   function sync(){ const cur=window.__penOn&&__penOn()?'pen':(!$('snap').checked?'manual':heatAdd?'strava':'mapy'); mode=cur; bar.querySelectorAll('[data-rm]').forEach(b=>b.classList.toggle('on',b.dataset.rm===cur)); }
   window.__rmodeSync=sync;
-  bar.addEventListener('click',e=>{ const b=e.target.closest('[data-rm]'); if(b) setRM(b.dataset.rm); });
+  bar.addEventListener('click',e=>{ const a=e.target.closest('[data-act]'); if(a){ $(a.dataset.act).click(); syncAct(); return; }
+    const b=e.target.closest('[data-rm]'); if(!b) return;
+    if(b.dataset.rm==='strava' && selIdx>0){ $('tbSlide').click(); return; }   // with a point selected: glue just its leg to the heatmap
+    setRM(b.dataset.rm); });
+  function syncAct(){ bar.querySelectorAll('[data-act]').forEach(b=>{ const src=$(b.dataset.act); if(src){ b.disabled=src.disabled; b.classList.toggle('on',src.classList.contains('on')); } }); }
+  { const _u=updHistBtns; updHistBtns=function(){ _u(); syncAct(); }; } setTimeout(syncAct,500);
   $('snap').addEventListener('change',sync);
   setRM(mode==='pen'?'mapy':mode,true);
 }
@@ -3664,6 +3685,8 @@ $('tbAdd').onclick=()=>setAddMode(!addMode);
   ov.innerHTML=`<div id="v3dMap"></div>
    <div class="v3top"><div class="v3title"><b>OUTRIDER</b><span id="v3Name"></span></div>
      <div class="v3bar"><button id="v3Top" title="Widok z góry / pochylony">2D</button><button id="v3Base" title="Satelita / mapa turystyczna">Satelita</button><span class="v3mw"><button id="v3Lbl" title="Co pokazać na mapie">▲ Opisy ▾</button><div id="v3Menu" hidden></div></span><button id="v3X" aria-label="Zamknij widok 3D">✕</button></div></div>
+   <div class="v3cam" id="v3Cam"><button data-cam="rl" title="Obróć w lewo">⟲</button><button data-cam="rr" title="Obróć w prawo">⟳</button><button data-cam="tu" title="Bardziej z boku">◢</button><button data-cam="td" title="Bardziej z góry">◣</button><button data-cam="orb" title="Obracaj wokół (orbita)">◎</button><button data-cam="n" title="Północ u góry">N</button></div>
+   <div class="v3pad" id="v3Pad"><button data-pan="u" title="Przesuń">▲</button><button data-pan="l" title="Przesuń">◀</button><button data-pan="r" title="Przesuń">▶</button><button data-pan="d" title="Przesuń">▼</button></div>
    <div class="v3near" id="v3Near"></div>
    <div class="v3hud" id="v3Hud" hidden>
      <div class="v3stats"><div><b id="v3Km">0,0</b><small>km z <span id="v3Kt"></span></small></div><div><b id="v3Alt">–</b><small>m n.p.m.</small></div><div><b id="v3Gr">–</b><small>nachylenie</small></div><div><b id="v3Up">0</b><small>↗ m</small></div><div><b id="v3T">0:00</b><small>czas</small></div></div>
@@ -3912,7 +3935,7 @@ $('tbAdd').onclick=()=>setAddMode(!addMode);
       }
     });
   }
-  function close3d(){ stopFly(); ov.hidden=true; document.body.classList.remove('in3d'); if(m3){ try{ m3.getStyle&&Object.keys(m3.style.sourceCaches||{}).forEach(id=>m3.style.sourceCaches[id].clearTiles&&m3.style.sourceCaches[id].clearTiles()); }catch(_){} m3.remove(); m3=null; } FEAT=[]; rider=null; CS=[]; C=[]; }   // free GPU memory and tile caches
+  function close3d(){ stopFly(); stopOrb&&stopOrb(); ov.hidden=true; document.body.classList.remove('in3d'); if(m3){ try{ m3.getStyle&&Object.keys(m3.style.sourceCaches||{}).forEach(id=>m3.style.sourceCaches[id].clearTiles&&m3.style.sourceCaches[id].clearTiles()); }catch(_){} m3.remove(); m3=null; } FEAT=[]; rider=null; CS=[]; C=[]; }   // free GPU memory and tile caches
   $('tb3d').onclick=open3d; $('v3X').onclick=close3d;
   $('v3Play').onclick=()=>fly?stopFly():startFly();
   $('v3Sp').onclick=()=>{ speed=speed>=4?.5:speed*2; $('v3Sp').textContent=(speed===.5?'½':speed)+'×'; };
@@ -3925,6 +3948,16 @@ $('tbAdd').onclick=()=>setAddMode(!addMode);
   { const pf=$('v3Prof'); let dn=false; const seek=e=>{ const r=pf.getBoundingClientRect(); pos=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width))*L0; if(m3) camAt(pos,dn===1?400:60); dn=2; };
     pf.addEventListener('pointerdown',e=>{ dn=1; stopFly(); try{ pf.setPointerCapture(e.pointerId); }catch(_){} seek(e); });
     pf.addEventListener('pointermove',e=>{ if(dn) seek(e); }); pf.addEventListener('pointerup',()=>dn=false); pf.addEventListener('pointercancel',()=>dn=false); }
+  // camera controls: rotate, tilt, orbit, north-up, pan (buttons; also mouse right-drag / two fingers / keyboard arrows)
+  let orb=0; const stopOrb=()=>{ if(orb){ cancelAnimationFrame(orb); orb=0; } ov.querySelector('[data-cam=orb]')?.classList.remove('on'); };
+  $('v3Cam').addEventListener('click',e=>{ const b=e.target.closest('[data-cam]'); if(!b||!m3) return; const k=b.dataset.cam; stopFly(); if(k!=='orb') stopOrb();
+    if(k==='rl') m3.easeTo({bearing:m3.getBearing()-30,duration:500}); if(k==='rr') m3.easeTo({bearing:m3.getBearing()+30,duration:500});
+    if(k==='tu') m3.easeTo({pitch:Math.min(80,m3.getPitch()+12),duration:400}); if(k==='td') m3.easeTo({pitch:Math.max(0,m3.getPitch()-12),duration:400});
+    if(k==='n') m3.easeTo({bearing:0,duration:600});
+    if(k==='orb'){ if(orb){ stopOrb(); return; } b.classList.add('on'); let t0=0; const st=t=>{ if(!m3||!orb) return; const dt=t0?t-t0:16; t0=t; m3.setBearing(m3.getBearing()+dt*0.012); orb=requestAnimationFrame(st); }; orb=requestAnimationFrame(st); } });
+  $('v3Pad').addEventListener('click',e=>{ const b=e.target.closest('[data-pan]'); if(!b||!m3) return; stopFly(); const k=b.dataset.pan, s2=Math.min(m3.getContainer().clientWidth,m3.getContainer().clientHeight)*0.3;
+    m3.panBy(k==='u'?[0,-s2]:k==='d'?[0,s2]:k==='l'?[-s2,0]:[s2,0],{duration:450}); });
+  ov.addEventListener('pointerdown',e=>{ if(orb && e.target.closest('#v3dMap')) stopOrb(); });
   addEventListener('keydown',e=>{ if(ov.hidden) return; if(e.key==='Escape') close3d(); if(e.key===' '){ e.preventDefault(); $('v3Play').click(); } });
   ov.addEventListener('pointerdown',e=>{ if(fly && e.target.closest('#v3dMap')) stopFly(); });
 }
