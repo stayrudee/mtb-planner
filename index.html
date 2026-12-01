@@ -175,6 +175,8 @@ details summary{cursor:pointer;font-size:13px;color:var(--mut);margin-top:6px}
 #v3Rm.open .rmDone{display:flex;background:#7c9082;color:#0a0a0a;margin-left:4px}
 #v3Rm.open .rmOpen{display:none}
 #v3Rm.open{flex-wrap:nowrap}
+#v3d #v3Rm,#v3d .v3cam,#v3d .v3pad,#v3d .v3bar{transition:opacity .35s,visibility .35s}
+#v3d.flying #v3Rm,#v3d.flying .v3cam,#v3d.flying .v3pad,#v3d.flying .v3bar{opacity:0;visibility:hidden;pointer-events:none}
 #v3Menu{max-height:calc(100vh - 260px);overflow-y:auto}
 #v3d .wp3{position:relative;width:44px;height:44px;display:flex;align-items:center;justify-content:center;cursor:grab}
 #v3d .wp3 .wp.s,#v3d .wp3 .wp.e,#v3d .wp3 .wp.c{width:26px;height:26px;display:flex;align-items:center;justify-content:center;color:#fff;font:700 12px/1 system-ui;border:2.5px solid #fff;box-shadow:0 1px 4px #0007}
@@ -731,6 +733,18 @@ button.pri:hover{background:var(--acc-hi)!important}
 .ld{display:block;font-size:12px;line-height:1.35;color:var(--mut);margin-top:3px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 #rtList .wpr{cursor:pointer}
 @media(max-width:560px){ .lsp{width:64px} .la button:not(.pri){display:none} .lr{flex-wrap:wrap} }
+/* one navigation bar look in 2D and 3D: same size, padding, rounded buttons */
+.leaflet-control.tb,.tb{width:auto!important;padding:6px!important;gap:2px;border-radius:18px!important}
+.tb button,.tb .vsw button{width:var(--tbh,42px)!important;height:var(--tbh,42px)!important;border:0!important;border-radius:12px!important;background:transparent!important}
+.tb>button:hover{background:color-mix(in srgb,var(--acc) 16%,transparent)!important}
+.tb button .ic,.v3cam button svg{width:20px;height:20px}
+.tb .vsw,.v3cam .vsw{padding:0 0 4px!important;margin-bottom:4px;border-bottom:1px solid var(--line);width:auto}
+.v3cam .vsw{border-color:#ffffff26}
+.v3cam .vsw+i{display:none}
+.v3cam button{width:var(--tbh,42px)!important;height:var(--tbh,42px)!important}
+.tb .vsw button.on{background:var(--acc)!important}
+.tb.two{grid-template-columns:repeat(2,var(--tbh,42px))}
+.tb.two .vsw{grid-column:1/-1;flex-direction:row}
 </style>
 </head>
 <body>
@@ -1024,7 +1038,7 @@ const view = LS.get('view',{c:[50.06,19.94],z:12}); // default: Kraków
 // seamless tiles: every tile is drawn half a pixel larger, so the scaled frames of a zoom never show hairline gaps or tiles drifting apart
 if(L.GridLayer && L.GridLayer.prototype && L.GridLayer.prototype._initTile){ const _it=L.GridLayer.prototype._initTile;
   L.GridLayer.prototype._initTile=function(tile){ _it.call(this,tile); const sz=this.getTileSize(); tile.style.width=(sz.x+0.5)+'px'; tile.style.height=(sz.y+0.5)+'px'; }; }
-const map = L.map('map',{zoomControl:true,zoomAnimationThreshold:6,fadeAnimation:true,markerZoomAnimation:true,zoomSnap:0.25,zoomDelta:0.5,wheelPxPerZoomLevel:110,wheelDebounceTime:25,bounceAtZoomLimits:false}).setView(view.c, view.z);
+const map = L.map('map',{zoomControl:false,zoomAnimationThreshold:6,fadeAnimation:true,markerZoomAnimation:true,zoomSnap:0.25,zoomDelta:0.5,wheelPxPerZoomLevel:110,wheelDebounceTime:25,bounceAtZoomLimits:false}).setView(view.c, view.z);
 { const LogoCtl=L.Control.extend({options:{position:'topleft'},onAdd(){ const d=L.DomUtil.create('div','mapLogo'); d.innerHTML='<h1 id="appTitle" title="Strona startowa">Outrider</h1>'; L.DomEvent.disableClickPropagation(d); return d; }});
   new LogoCtl().addTo(map);
   const lg=document.querySelector('.mapLogo'); if(lg){ const c=lg.closest('.leaflet-control')||lg; c.parentNode.insertBefore(c,c.parentNode.firstChild); } }
@@ -3554,8 +3568,8 @@ $('tbUndo').onclick=undo; $('tbRedo').onclick=redo;
   q.addEventListener('blur',()=>setTimeout(()=>list.hidden=true,150));
 }
 // left column (logo, zoom, toolbar) always fits above the Mapy.com logo: buttons shrink on a short map
-new ResizeObserver(()=>{ const H=map.getContainer().clientHeight, n=document.querySelectorAll('.tb button').length||1, narrow=innerWidth<=760;
-  const free=H-(narrow?48+82:52+90)-40-56; const two=free/n<30, rows=two?Math.ceil(n/2):n; document.querySelector('.tb')?.classList.toggle('two',two); document.documentElement.style.setProperty('--tbh',Math.max(28,Math.min(narrow?36:40,Math.floor(free/rows)))+'px'); }).observe(map.getContainer());
+new ResizeObserver(()=>{ const H=map.getContainer().clientHeight, n=[...document.querySelectorAll('.tb button')].filter(b=>getComputedStyle(b).display!=='none').length||1, narrow=innerWidth<=760;
+  const free=H-(narrow?48+82:52+90)-40-56-12*1; const two=free/n<30, rows=two?Math.ceil(n/2):n; document.querySelector('.tb')?.classList.toggle('two',two); document.documentElement.style.setProperty('--tbh',Math.max(30,Math.min(42,Math.floor(free/rows)))+'px'); }).observe(map.getContainer());
 // ---- selected bike card (bottom right) – own line-art icons ----
 const BRAND={kenevo2:'S',levosl2:'S',custom:'E',acoustic:'A'};   // a plain initial in the app's font – not the maker's logo artwork
 const brandBadge=k=>`<span class="brand">${BRAND[k]||'E‑BIKE'}</span>`;
@@ -3858,9 +3872,9 @@ $('tbAdd').onclick=()=>setAddMode(!addMode);
     else m3.jumpTo({center:[P[1],P[0]],bearing:camB,pitch:62,zoom:14.6,elevation:alt});
     hud(d,!fly);
   }
-  function stopFly(){ if(fly){ if(fly>0) cancelAnimationFrame(fly); fly=null; } $('v3Near').classList.remove('on'); nearKey=''; if(m3&&m3.setPixelRatio&&m3.__pr) m3.setPixelRatio(m3.__pr); if(m3&&m3.setCenterClampedToGround) m3.setCenterClampedToGround(true); $('v3Play').textContent='▶'; $('v3Play').classList.remove('on'); }
+  function stopFly(){ if(fly){ if(fly>0) cancelAnimationFrame(fly); fly=null; } $('v3Near').classList.remove('on'); nearKey=''; if(m3&&m3.setPixelRatio&&m3.__pr) m3.setPixelRatio(m3.__pr); if(m3&&m3.setCenterClampedToGround) m3.setCenterClampedToGround(true); $('v3Play').textContent='▶'; $('v3Play').classList.remove('on'); ov.classList.remove('flying'); }
   function startFly(){
-    if(!m3||CS.length<2) return; if(pos>=L0-5) pos=0; camB=null; camP=null; tgtH=null; HS=null; lastT=0; if(m3.setPixelRatio&&m3.getPixelRatio){ m3.__pr=m3.getPixelRatio(); if(m3.__pr>1.5) m3.setPixelRatio(1.5); } if(m3.setCenterClampedToGround) m3.setCenterClampedToGround(false); $('v3Play').textContent='❚❚'; $('v3Play').classList.add('on');
+    if(!m3||CS.length<2) return; if(pos>=L0-5) pos=0; camB=null; camP=null; tgtH=null; HS=null; lastT=0; if(m3.setPixelRatio&&m3.getPixelRatio){ m3.__pr=m3.getPixelRatio(); if(m3.__pr>1.5) m3.setPixelRatio(1.5); } if(m3.setCenterClampedToGround) m3.setCenterClampedToGround(false); $('v3Play').textContent='❚❚'; $('v3Play').classList.add('on'); ov.classList.add('flying'); $('v3Menu').hidden=true; $('v3Lbl').classList.remove('on');
     const v=Math.min(Math.max(L0/75,60),220);   // m per second at 1× (≈75 s for the route, 60–220 m/s) – the camera keeps up with the terrain
     const step=now=>{ if(!fly) return; const dt=lastT?now-lastT:16; lastT=now; pos=Math.min(L0,pos+v*speed*dt/1000); camAt(pos,dt); if(pos<L0) fly=requestAnimationFrame(step); else stopFly(); };
     // glide from the overview into the chase position, then ride
@@ -4046,13 +4060,14 @@ $('tbAdd').onclick=()=>setAddMode(!addMode);
     // terrain from Mapterhorn (Copernicus + national lidar, CORS-friendly); if its tiles keep failing, fall back to AWS Terrain Tiles
     { let bad=0, sw=false; m3.on('error',e=>{ if(sw||!m3||!e||!/^(dem|hs)$/.test(e.sourceId||'')) return; if(++bad>=4){ sw=true; try{ m3.setTerrain({source:'demAws',exaggeration:exag}); }catch(_){} toast('Teren: zapasowe źródło wysokości'); } }); }
     // tap/click on the route: move the rider dot there (stats, profile cursor, nearby card follow)
-    m3.on('click',e=>{ if(CS.length<2) return; let best=1e9, bi=-1; const step=Math.max(1,Math.floor(CS.length/1500));
+    m3.on('dblclick',()=>clearTimeout(tap3));
+    m3.on('click',e=>{ if(CS.length<2&&!edit3) return; let best=1e9, bi=-1; const step=Math.max(1,Math.floor(CS.length/1500));
       for(let k=0;k<CS.length;k+=step){ const q=m3.project([CS[k][1],CS[k][0]]), dd=Math.hypot(q.x-e.point.x,q.y-e.point.y); if(dd<best){ best=dd; bi=k; } }
-      if(edit3){ if(Date.now()-lp3<900) return; if(sel3>=0){ sel3=-1; drawWp3(); return; } if(DESK && !(e.originalEvent&&e.originalEvent.pointerType==='touch')) addAt3(e.lngLat,e.point); return; }
+      if(edit3){ if(Date.now()-lp3<900) return; if(sel3>=0){ sel3=-1; drawWp3(); return; } clearTimeout(tap3); const ll=e.lngLat, pt=e.point; tap3=setTimeout(()=>{ if(Date.now()-lp3<900||!edit3) return; addAt3(ll,pt); },260); return; }
       if(bi<0||best>32) return; stopFly(); stopOrb&&stopOrb(); pos=C[bi]; camB=null; camP=null; hud(pos,true); if(catOn('near')) nearby(pos); });
     { let lp=null; m3.on('touchstart',e=>{ if(e.points&&e.points.length>1){ clearTimeout(lp); return; } const ll=e.lngLat, p0=e.point; clearTimeout(lp);
         lp=setTimeout(()=>{ lp=null; if(!edit3) return; lp3=Date.now(); addAt3(ll,p0); },550); lp.p0=p0; });
-      m3.on('touchmove',e=>{ if(lp&&lp.p0&&e.point&&Math.hypot(e.point.x-lp.p0.x,e.point.y-lp.p0.y)<10) return; clearTimeout(lp); }); m3.on('touchend',()=>clearTimeout(lp)); m3.on('dragstart',()=>clearTimeout(lp)); }
+      m3.on('touchmove',e=>{ if(lp&&lp.p0&&e.point&&Math.hypot(e.point.x-lp.p0.x,e.point.y-lp.p0.y)<10) return; clearTimeout(lp); }); m3.on('touchend',()=>clearTimeout(lp)); }
     m3.on('rotate',cmp); m3.on('pitch',cmp); setTimeout(cmp,0); m3.on('move',()=>{ const el=$('v3Dot'); if(!el.hidden&&CS.length){ const P=at(pos), q=m3.project([P[1],P[0]]); el.style.left=q.x+'px'; el.style.top=q.y+'px'; } });
     // middle mouse button pans (left = pan too, right = rotate/tilt)
     { const cv=m3.getCanvasContainer(); let mp=null; cv.addEventListener('mousedown',e=>{ if(e.button===1){ e.preventDefault(); mp=[e.clientX,e.clientY]; stopFly(); } });
@@ -4071,6 +4086,7 @@ $('tbAdd').onclick=()=>setAddMode(!addMode);
         m3.addLayer({id:'rt',type:'line',source:'rt',layout:LJ,paint:{'line-color':['get','c'],'line-width':W(3,7)}});
         m3.addLayer({id:'rtNowCase',type:'line',source:'rt',layout:LJ,filter:nowFilter(0),paint:{'line-color':'#fff','line-width':W(5,11)}});
         m3.addLayer({id:'rtNow',type:'line',source:'rt',layout:LJ,filter:nowFilter(0),paint:{'line-color':['get','c'],'line-width':W(3,7)}});
+        addDir(gj);
         const re=document.createElement('div'); re.className='v3rider'; rider=new gl.Marker({element:re}).setLngLat([CS[0][1],CS[0][0]]).addTo(m3);
         const b=gj.geometry.coordinates.reduce((a,c)=>[[Math.min(a[0][0],c[0]),Math.min(a[0][1],c[1])],[Math.max(a[1][0],c[0]),Math.max(a[1][1],c[1])]],[[180,90],[-180,-90]]);
         if(!keep) m3.fitBounds(b,{padding:{top:90,bottom:170,left:60,right:60},pitch:58,bearing:-20,duration:1400});
@@ -4082,7 +4098,7 @@ $('tbAdd').onclick=()=>setAddMode(!addMode);
     });
   }
   // ---- Strava heatmap in 3D: same tiles as the 2D map (Tampermonkey bridge or your proxy), decoded and coloured the same way ----
-  let heatProto=false, lp3=0;
+  let heatProto=false, lp3=0, tap3=null;
   function addHeat(gl){
     if(!m3) return; const custom=$('stSrc').value==='custom';
     if(!custom && !heatProto){ heatProto=true; gl.addProtocol('oheat',async(params)=>{ const m=params.url.match(/oheat:\/\/(\d+)\/(\d+)\/(\d+)/); if(!m) throw new Error('bad');
@@ -4114,6 +4130,42 @@ $('tbAdd').onclick=()=>setAddMode(!addMode);
       wp3.push(mk);
     });
   }
+  // drag the route to add a point (rubber band), exactly like on the 2D map – mouse, finger or Pencil
+  { let rd=null, ghost=null;
+    const near3=(x,y)=>{ let best=1e9, bk=-1, prev=m3.project([CS[0][1],CS[0][0]]);   // distance to the drawn segments (not just vertices), returns metres along the route
+      for(let k=1;k<CS.length;k++){ const q=m3.project([CS[k][1],CS[k][0]]), dx=q.x-prev.x, dy=q.y-prev.y, L2=dx*dx+dy*dy, t=L2?Math.max(0,Math.min(1,((x-prev.x)*dx+(y-prev.y)*dy)/L2)):0, d=Math.hypot(prev.x+dx*t-x,prev.y+dy*t-y);
+        if(d<best){ best=d; bk=C[k-1]+(C[k]-C[k-1])*t; } prev=q; } return best<18?bk:-1; };
+    const band=(a,ll,b)=>{ const fc={type:'FeatureCollection',features:a?[{type:'Feature',properties:{},geometry:{type:'LineString',coordinates:[[a.lng,a.lat],[ll.lng,ll.lat],[b.lng,b.lat]]}}]:[]};
+      if(!m3.getSource('band')){ m3.addSource('band',{type:'geojson',data:fc}); m3.addLayer({id:'band',type:'line',source:'band',paint:{'line-color':'#e8590c','line-width':3,'line-dasharray':[2,2]}}); } else m3.getSource('band').setData(fc); };
+    ov.addEventListener('pointerdown',e=>{
+      if(rd||!m3||!edit3||pts.length<2||CS.length<2||e.button>0||e.target.tagName!=='CANVAS') return;
+      const r=m3.getContainer().getBoundingClientRect(), x=e.clientX-r.left, y=e.clientY-r.top, bm=near3(x,y); if(bm<0) return;
+      const at=bm/1000, ri=routeIndex(); let k=pts.length-1; for(let i=1;i<pts.length;i++){ if((ptKm[i]??nearestOnRoute(ri,pts[i].lat,pts[i].lng).km)>=at){ k=i; break; } }
+      rd={id:e.pointerId,k,x:e.clientX,y:e.clientY,moved:false,ll:null,r}; e.stopPropagation();
+      try{ m3.dragPan.disable(); m3.touchZoomRotate.disable(); m3.dragRotate.disable(); }catch(_){}
+    },true);
+    ['mousedown','touchstart'].forEach(t=>ov.addEventListener(t,e=>{ if(rd){ e.stopPropagation(); if(t==='touchstart') e.preventDefault(); } },{capture:true,passive:false}));
+    addEventListener('pointermove',e=>{ if(!rd||e.pointerId!==rd.id||!m3) return;
+      if(!rd.moved && Math.hypot(e.clientX-rd.x,e.clientY-rd.y)<6) return; rd.moved=true;
+      const g=m3.unproject([e.clientX-rd.r.left,e.clientY-rd.r.top]); rd.ll=g; const a=pts[rd.k-1], b=pts[rd.k]; if(a&&b) band(a,g,b);
+      if(!ghost){ const el=document.createElement('div'); el.className='wp mv'; el.style.cssText='width:18px;height:18px'; ghost=new maplibregl.Marker({element:el}).setLngLat(g).addTo(m3); } else ghost.setLngLat(g); },true);
+    const end=ins=>e=>{ if(!rd||e.pointerId!==rd.id) return; const r=rd; rd=null;
+      try{ m3.dragPan.enable(); m3.touchZoomRotate.enable(); m3.dragRotate.enable(); }catch(_){}
+      if(ghost){ ghost.remove(); ghost=null; } if(m3&&m3.getSource('band')) band(null);
+      if(r.moved&&r.ll){ lp3=Date.now(); if(ins&&pts[r.k]){ commit(); const p=heatTag({lat:r.ll.lat,lng:r.ll.lng,snap:pts[r.k].snap!==false}); delete pts[r.k].track; pts.splice(r.k,0,p); sel3=-1; recompute(); nameLater(p); toast('Dodano punkt'); } }
+      else if(!r.moved){ lp3=Date.now(); addAt3(m3.unproject([r.x-r.r.left,r.y-r.r.top]),{x:r.x-r.r.left,y:r.y-r.r.top}); } };   // a plain tap on the route = insert a point there
+    addEventListener('pointerup',end(true),true); addEventListener('pointercancel',end(false),true);
+  }
+  // riding direction: small chevrons along the whole route, like on the 2D map
+  function addDir(gj){
+    if(!m3.hasImage||!m3.hasImage('dirArr')){ const c=document.createElement('canvas'), R=2; c.width=c.height=22*R; const g=c.getContext('2d'); g.scale(R,R);
+      g.lineJoin='round'; g.lineCap='round'; g.beginPath(); g.moveTo(7,5); g.lineTo(14,11); g.lineTo(7,17);
+      g.strokeStyle='rgba(0,0,0,.55)'; g.lineWidth=6; g.stroke(); g.strokeStyle='#fff'; g.lineWidth=3; g.stroke();
+      try{ m3.addImage('dirArr',g.getImageData(0,0,c.width,c.height),{pixelRatio:R}); }catch(_){} }
+    if(m3.getSource('rtLine')) m3.getSource('rtLine').setData(gj); else m3.addSource('rtLine',{type:'geojson',data:gj});
+    if(!m3.getLayer('rtDir')) m3.addLayer({id:'rtDir',type:'symbol',source:'rtLine',layout:{'symbol-placement':'line','symbol-spacing':['interpolate',['linear'],['zoom'],10,60,15,110],'icon-image':'dirArr','icon-size':['interpolate',['linear'],['zoom'],10,.6,15,.9],
+      'icon-allow-overlap':true,'icon-ignore-placement':true,'icon-rotation-alignment':'map','icon-pitch-alignment':'map','icon-keep-upright':false}});
+  }
   function addAt3(lngLat,point){   // like 2D: on the route = insert a point there, elsewhere = add at the end
     sel3=-1; let near=false;
     if(CS.length>1&&point){ const step=Math.max(1,Math.floor(CS.length/1500)); for(let k=0;k<CS.length;k+=step){ const q=m3.project([CS[k][1],CS[k][0]]); if(Math.hypot(q.x-point.x,q.y-point.y)<14){ near=true; break; } } }
@@ -4123,7 +4175,7 @@ $('tbAdd').onclick=()=>setAddMode(!addMode);
   // ---- routing in 3D: the same floating bar as on the 2D map, above the chart; click (or long-press on touch) the terrain to add a point ----
   { const RM3=[['mapy','compass','Mapy.com'],['strava','flame','Strava'],['manual','line','Ręcznie']], ACT3=[['tbUndo','undo','Cofnij'],['tbRedo','redo','Ponów'],['tbLoop','loop','Zamknij pętlę'],['tbRev','rev','Odwróć trasę'],['tbAdd','bolt','Dodaj ładowanie'],['tbClr','trash','Wyczyść trasę']];
     $('v3Rm').innerHTML=`<button class="rmOpen" data-ed="1">${ICON.pen}<span>Edytuj trasę</span></button><div class="rmSeg">${RM3.map(([v,ic,t])=>`<button data-rm="${v}" title="${t}">${ICON[ic]}<span>${t}</span></button>`).join('')}</div><div class="rmAct">${ACT3.map(([id,ic,t])=>`<button data-act="${id}" title="${t}" aria-label="${t}">${ICON[ic]}</button>`).join('')}</div><button class="rmDone" data-ed="0">✓ Gotowe</button>`;
-    $('v3Rm').addEventListener('click',e=>{ const ed=e.target.closest('[data-ed]'); if(ed){ edit3=ed.dataset.ed==='1'; sel3=-1; $('v3Rm').classList.toggle('open',edit3); drawWp3(); if(edit3){ stopFly(); toast(DESK?'Kliknij teren, żeby dodać punkt na końcu trasy':'Przytrzymaj palec na terenie, żeby dodać punkt'); } return; } const a=e.target.closest('[data-act]'); if(a){ $(a.dataset.act).click(); setTimeout(syncEdit,50); return; } const b=e.target.closest('[data-rm]'); if(b){ window.__setRM&&__setRM(b.dataset.rm); syncEdit(); } });
+    $('v3Rm').addEventListener('click',e=>{ const ed=e.target.closest('[data-ed]'); if(ed){ edit3=ed.dataset.ed==='1'; sel3=-1; $('v3Rm').classList.toggle('open',edit3); drawWp3(); if(edit3){ stopFly(); toast('Stuknij teren = punkt na końcu · przeciągnij trasę = punkt pośredni · punkty można przesuwać'); } return; } const a=e.target.closest('[data-act]'); if(a){ $(a.dataset.act).click(); setTimeout(syncEdit,50); return; } const b=e.target.closest('[data-rm]'); if(b){ window.__setRM&&__setRM(b.dataset.rm); syncEdit(); } });
   }
   function syncEdit(){ const md=window.__rmMode?__rmMode():'mapy'; $('v3Rm').querySelectorAll('[data-rm]').forEach(b=>b.classList.toggle('on',b.dataset.rm===md));
     $('v3Rm').querySelectorAll('[data-act]').forEach(b=>{ const src=$(b.dataset.act); if(src) b.disabled=src.disabled; }); }
@@ -4133,7 +4185,7 @@ $('tbAdd').onclick=()=>setAddMode(!addMode);
     if(!m3||ov.hidden||!m3.getSource('rt')) return;
     CS=(routeRaw||[]).slice(); C=[0]; for(let i=1;i<CS.length;i++) C.push(C[i-1]+map.distance(CS[i-1],CS[i])); L0=C[C.length-1]||0; pos=Math.min(pos,L0); HS=null; UPC=null;
     $('v3Kt').textContent=(L0/1000).toFixed(1).replace('.',','); $('v3Hud').hidden=CS.length<2; $('v3Rm').style.bottom=CS.length>1?'':'calc(14px + env(safe-area-inset-bottom))';
-    m3.getSource('rt').setData(routeFC()); FEAT=FEAT.filter(f=>f.properties.topo); routeInfo(); drawProf(); hud(pos,true); drawWp3();
+    addDir({type:'Feature',properties:{},geometry:{type:'LineString',coordinates:CS.map(c=>[c[1],c[0]])}}); m3.getSource('rt').setData(routeFC()); FEAT=FEAT.filter(f=>f.properties.topo); routeInfo(); drawProf(); hud(pos,true); drawWp3();
     if(!rider&&CS.length>1&&window.maplibregl){ const re=document.createElement('div'); re.className='v3rider'; rider=new maplibregl.Marker({element:re}).setLngLat([CS[0][1],CS[0][0]]).addTo(m3); }
   }
   addEventListener('routechange',()=>{ if(!ov.hidden) refresh3d(); });
