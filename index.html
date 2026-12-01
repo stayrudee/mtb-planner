@@ -3858,7 +3858,7 @@ $('tbAdd').onclick=()=>setAddMode(!addMode);
     let st=style;
     if(v3base==='vector'){ try{ const vs=await fetch('https://tiles.openfreemap.org/styles/liberty').then(r=>{ if(!r.ok) throw 0; return r.json(); });
         vs.sources={...vs.sources,dem:style.sources.dem,hs:style.sources.hs,demAws:style.sources.demAws};
-        const iw=vs.layers.findIndex(l=>l.type==='symbol'); const hs={id:'hs',type:'hillshade',source:'hs',paint:{'hillshade-exaggeration':.75,'hillshade-shadow-color':'#24302a','hillshade-highlight-color':'#ffffff','hillshade-accent-color':'#3f4d44','hillshade-illumination-anchor':'viewport'}};
+        const iw=vs.layers.findIndex(l=>l.type==='symbol'); const hs={id:'hs',type:'hillshade',source:'hs',paint:{'hillshade-exaggeration':.7,'hillshade-shadow-color':'rgba(28,36,31,.85)','hillshade-highlight-color':'rgba(255,255,255,0)','hillshade-accent-color':'rgba(40,50,44,.35)','hillshade-illumination-anchor':'map','hillshade-illumination-direction':315}};   // matte: shadows only, no bright glossy highlights
         vs.layers.splice(iw<0?vs.layers.length:iw,0,hs);
         // bolder, more legible cartography (closer to Mapy.com): thicker lines, stronger forests and paths, slightly larger text
         const scl=(v,k)=>{ if(typeof v==='number') return v*k; if(v&&v.stops) return {...v,stops:v.stops.map(([z,w])=>[z,typeof w==='number'?w*k:w])};
