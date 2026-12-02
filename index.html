@@ -3467,7 +3467,9 @@ $('rev').onclick = ()=>{ if(pts.length<2) return; commit();
   const tr=pts.map(p=>p.track); pts.forEach(p=>delete p.track);
   for(let i=1;i<tr.length;i++) if(tr[i]) pts[i-1].track=[...tr[i]].reverse();
   pts.reverse(); if(pts[0].track) delete pts[0].track; recompute(); };
-$('loop').onclick = ()=>{ if(pts.length>1){ commit(); pts.push({lat:pts[0].lat,lng:pts[0].lng,snap:$('snap').checked}); recompute(); } };
+$('loop').onclick = ()=>{ if(pts.length<2) return; const a=pts[0], z=pts[pts.length-1];
+  if(map.distance([a.lat,a.lng],[z.lat,z.lng])<30){ toast('Pętla już jest zamknięta'); return; }
+  commit(); pts.push(heatTag({lat:a.lat,lng:a.lng,snap:$('snap').checked,mglued:true,loopEnd:true})); recompute(); toast('Pętla zamknięta – powrót do startu'); };
 if(!LEVEL[$('rtype').value]) $('rtype').value='bike_mountain';
 $('rtype').onchange = ()=>{ const L_=LEVEL[$('rtype').value]; if(L_){ $('ebCrr').value=L_.crr; LS.set('ebCrr',L_.crr); }
   // leaving manual Heat mode: legs it drew go back to normal routing; entering it: retry earlier failures
