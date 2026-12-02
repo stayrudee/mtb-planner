@@ -293,6 +293,7 @@ details summary{cursor:pointer;font-size:13px;color:var(--mut);margin-top:6px}
 #pngDlg #pngBusy[hidden]{display:none}
 #pngDlg .pngOpts label{display:block;margin:10px 0 6px;font-size:11px;font-weight:700;color:var(--mut);text-transform:uppercase;letter-spacing:.06em}
 #pngDlg .pngSeg{display:flex;flex-wrap:wrap;gap:6px}
+#pngDlg .pngCap{width:100%;box-sizing:border-box;padding:10px 12px;border-radius:11px;border:1px solid var(--line);background:transparent;color:var(--ink);font:600 14px 'DM Sans',system-ui,sans-serif}
 #pngDlg .pngSeg button{min-height:34px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--ink);font:600 13px 'DM Sans',system-ui,sans-serif;cursor:pointer}
 #pngDlg .pngSeg button.on{background:var(--acc);color:var(--acc-fg);border-color:var(--acc)}
 #pngDlg .garRow{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
@@ -2798,7 +2799,7 @@ async function suggestName(){
   name+= meta.loop?' · pętla':(B&&B!==A&&B!==mid?' – '+B:'');
   if(range) name=`${range}: ${name}`;
   if(!name.trim()) name=`Trasa ${meta.km.toFixed(0)} km`;
-  return {name,range,peak:peak||hut,region:(a&&a.region)||null};
+  return {name,range,peak:peak||hut,region:(a&&a.region)||null,start:A||null,end:meta.loop?A||null:(B||null),mid,loop:!!meta.loop};
 }
 function libSpark(prof,w=96,h=34){
   if(!prof||prof.length<2) return `<svg viewBox="0 0 ${w} ${h}"></svg>`;
@@ -3410,11 +3411,15 @@ function pngDlg(){
   const seg=(k,map_)=>`<div class="pngSeg" data-k="${k}">${Object.entries(map_).map(([v,t])=>`<button data-v="${v}" class="${PNG_OPT[k]===v?'on':''}">${Array.isArray(t)?t[2]:t}</button>`).join('')}</div>`;
   d.innerHTML=`<div class="hcard pngCard"><button class="hx" data-p="x">✕</button><h3>Eksport PNG</h3>
     <div class="pngWrap"><div class="pngPrev"><canvas id="pngCv"></canvas><span id="pngBusy">Rysuję…</span></div>
-    <div class="pngOpts"><label>Format</label>${seg('fmt',PNG_FMT)}<label>Podkład</label>${seg('base',PNG_BASE)}<label>Trasa</label>${seg('line',{grade:'Nachylenie',solid:'Jeden kolor'})}<label>Parametry</label>${seg('stats',{full:'Z profilem',mini:'Same liczby',none:'Bez'})}<label>Tabelka</label>${seg('card',PNG_CARD)}<label>Dodatki</label><div class="pngSeg pngTog">${[['chev','Szewrony kierunku'],['wpts','Punkty trasy'],['kms','Znaczniki km']].map(([k,t])=>`<button data-t="${k}" class="${PNG_OPT[k]==='1'?'on':''}">${t}</button>`).join('')}</div>
+    <div class="pngOpts"><label>Podpis</label><input id="pngCap" class="pngCap" type="text" maxlength="70" placeholder="Trasa: start → meta" autocomplete="off"><label>Format</label>${seg('fmt',PNG_FMT)}<label>Podkład</label>${seg('base',PNG_BASE)}<label>Trasa</label>${seg('line',{grade:'Nachylenie',solid:'Jeden kolor'})}<label>Parametry</label>${seg('stats',{full:'Z profilem',mini:'Same liczby',none:'Bez'})}<label>Tabelka</label>${seg('card',PNG_CARD)}<label>Dodatki</label><div class="pngSeg pngTog">${[['chev','Szewrony kierunku'],['wpts','Punkty trasy'],['kms','Znaczniki km']].map(([k,t])=>`<button data-t="${k}" class="${PNG_OPT[k]==='1'?'on':''}">${t}</button>`).join('')}</div>
     <div class="garRow"><button class="hbtn" data-p="save">${ICON.download} Zapisz PNG</button>${navigator.canShare?`<button class="hbtn sec" data-p="share">Udostępnij</button>`:''}</div></div></div></div>`;
   d.hidden=false;
-  let seq=0; PNG_OPT.name=(window.__curRouteName||'').trim();
-  if(!PNG_OPT.name) suggestName().then(r=>{ if(r&&r.name&&!$('pngDlg').hidden){ PNG_OPT.name=r.name; prev(); } }).catch(()=>{});
+  let seq=0, auto=(window.__curRouteName||'').trim(); PNG_OPT.name=auto;
+  const capIn=$('pngCap'); capIn.placeholder=auto||'Trasa: start → meta';
+  suggestName().then(r=>{ if(!r) return; const A=r.start, B=r.end, M=r.mid&&!/n\.p\.m/.test(r.mid)?r.mid:null;
+    const cap=r.loop?(A?`Pętla: ${A}${M&&M!==A?' · '+M:''}`:''):(A&&B?`Trasa: ${A}${M&&M!==A&&M!==B?' → '+M:''} → ${B}`:'');
+    auto=(window.__curRouteName||'').trim()||cap||r.name||''; capIn.placeholder=auto||capIn.placeholder; if(!capIn.value.trim()&&!$('pngDlg').hidden){ PNG_OPT.name=auto; prev(); } }).catch(()=>{});
+  let capT=null; capIn.oninput=()=>{ clearTimeout(capT); capT=setTimeout(()=>{ PNG_OPT.name=capIn.value.trim()||auto; prev(); },350); };
   const prev=async()=>{ const my=++seq; $('pngBusy').hidden=false; try{ await document.fonts.load("40px Anton"); const cv=await renderPng(PNG_OPT,.3); if(my!==seq) return; const p=$('pngCv'); p.width=cv.width; p.height=cv.height; p.getContext('2d').drawImage(cv,0,0); }catch(e){ toast(e.message); } if(my===seq) $('pngBusy').hidden=true; };
   const full=async()=>{ $('pngBusy').hidden=false; $('pngBusy').textContent='Rysuję w pełnej jakości…'; try{ await document.fonts.load("40px Anton"); const cv=await renderPng(PNG_OPT,1); return await new Promise(ok=>cv.toBlob(ok,'image/png')); } finally{ $('pngBusy').hidden=true; $('pngBusy').textContent='Rysuję…'; } };
   const fname=()=>((PNG_OPT.name||window.__curRouteName||'Outrider trasa').replace(/[^\wąćęłńóśźżĄĆĘŁŃÓŚŹŻ-]+/g,'_').slice(0,50))+'.png';
