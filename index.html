@@ -298,6 +298,10 @@ details summary{cursor:pointer;font-size:13px;color:var(--mut);margin-top:6px}
 #heatNag .hnB2{background:#ffffff1a;color:#f1f1ef}
 #heatNag .hnX{flex:none;width:30px;height:30px;border:0;border-radius:9px;background:transparent;color:#f1f1ef99;cursor:pointer}
 @media(max-width:620px){#heatNag{flex-wrap:wrap}#heatNag div{flex:1 1 70%}}
+.legLab[class*=tl-]::after{content:'';position:absolute;width:8px;height:8px;background:inherit;transform:rotate(45deg);z-index:-1}
+.legLab.tl-b::after{left:calc(50% - 4px);bottom:-4px}.legLab.tl-t::after{left:calc(50% - 4px);top:-4px}
+.legLab.tl-l::after{left:-4px;top:calc(50% - 4px)}.legLab.tl-r::after{right:-4px;top:calc(50% - 4px)}
+.legLab.tl-bl::after{left:8px;bottom:-4px}.legLab.tl-br::after{right:8px;bottom:-4px}.legLab.tl-tl::after{left:8px;top:-4px}.legLab.tl-tr::after{right:8px;top:-4px}
 span.legLab.fin{background:#0a0a0a;box-shadow:0 0 0 2px #fff,0 2px 8px #0006}
 .vsw{display:flex;flex-direction:column;gap:2px;padding:3px}
 .vsw button{height:30px!important;min-height:0;padding:0!important;border:0!important;border-radius:9px!important;background:transparent;color:inherit;font:400 14px/1 'Anton','Impact',sans-serif!important;letter-spacing:.06em;cursor:pointer;width:100%}
@@ -1186,7 +1190,9 @@ const HeatLayer = L.GridLayer.extend({
     const img=document.createElement('img'); img.alt=''; const {a,c}=this.options;
     // decode the PNG ourselves: Strava's grayscale tiles keep the heat in the colour values, which the browser's
     // own image decoding can drop (premultiplied alpha) – that is why the layer stayed empty
-    heatGet(grayUrl(a,coords.z,coords.x,coords.y),img)
+    const url=grayUrl(a,coords.z,coords.x,coords.y);
+    const get=(n)=>heatGet(url,img).catch(e=>{ if(n<3 && !(e&&(e.status===401||e.status===403)) && !(img.__job&&img.__job.cancelled)) return new Promise(r=>setTimeout(r,600*(n+1))).then(()=>get(n+1)); throw e; });
+    get(0)
       .then(async buf=>{ const png=await heatPng(); return png.decodeHeatmapPNG(new Uint8Array(buf.slice(0))); })
       .then(dec=>{ img.onload=()=>done(null,img); img.src=colorizeDensity(dec,c); })
       .catch(e=>{ heatStat.err++; heatStat.last=e&&e.message; done(e,img); });
@@ -2143,26 +2149,21 @@ function drawLegLabels(){
   legLabLayer.clearLayers(); if(!$('legOn').checked || pts.length<2 || !disp.km.length) return;
   const glob=$('rtype').value;
   const n=pts.length-1, cumMode=LS.get('legMode','start')==='start';
-  // whole-route summary next to the finish flag (always from the start)
-  { const L2=legInfo(n-1,true), kt='Σ '+L2.km, t=L2.t, txt=kt+(t?`<i></i><s></s>${t}`:'')+(L2.up?`<i></i>${L2.up}`:''), w=textW(kt+t+L2.up,6.3)+(t?42:30)+(L2.up?14:0), hgt=22;
-    const f=map.latLngToLayerPoint(pts[n]); let best=null;
-    for(const [dx,dy] of [[0,-34],[w/2+22,0],[-w/2-22,0],[0,34],[w/2+18,-26],[-w/2-18,-26],[w/2+18,26],[-w/2-18,26]]){ const q=L.point(f.x+dx,f.y+dy), bx=BOX(q.x,q.y,w,hgt); if(freeBox(bx)){ best={q,bx}; break; } }
-    if(!best){ const q=L.point(f.x,f.y-34); best={q,bx:BOX(q.x,q.y,w,hgt)}; }
+  // each summary sits next to the point it belongs to (the leg's end point); the finish flag always gets the whole-route total
+  const put=(i,L2,fin)=>{ const kt=(L2.cum||fin?'Σ ':'')+L2.km, t=L2.t, txt=kt+(t?`<i></i><s></s>${t}`:'')+(L2.up?`<i></i>${L2.up}`:''), w=textW(kt+t+L2.up,6.3)+(t?42:30)+(L2.up?14:0), hgt=22;
+    const f=map.latLngToLayerPoint(pts[i]); let best=null;
+    for(const [dx,dy,tl] of [[0,-32,'b'],[w/2+20,0,'l'],[-w/2-20,0,'r'],[0,32,'t'],[w/2+14,-24,'bl'],[-w/2-14,-24,'br'],[w/2+14,24,'tl'],[-w/2-14,24,'tr']]){
+      const q=L.point(f.x+dx,f.y+dy), bx=BOX(q.x,q.y,w,hgt); if(freeBox(bx)){ best={q,bx,tl}; break; } }
+    if(!best){ if(!fin) return; const q=L.point(f.x,f.y-32); best={q,bx:BOX(q.x,q.y,w,hgt),tl:'b'}; }
     occ.push(best.bx);
-    legLabLayer.addLayer(L.marker(map.layerPointToLatLng(best.q),{interactive:false,keyboard:false,zIndexOffset:130,
-      icon:L.divIcon({className:'',iconSize:[0,0],html:`<span class="legLab fin">${txt}</span>`})})); }
+    legLabLayer.addLayer(L.marker(map.layerPointToLatLng(best.q),{interactive:false,keyboard:false,zIndexOffset:fin?130:120,
+      icon:L.divIcon({className:'',iconSize:[0,0],html:`<span class="legLab tl-${best.tl}${fin?' fin':''}">${txt}</span>`})})); };
+  put(n,legInfo(n-1,true),true);
   for(let i=0;i<n;i++){
-    if(cumMode && i===n-1) continue;   // its total already sits at the finish flag
+    if(i===n-1 && cumMode) continue;   // = the total at the finish
     const a=ptKm[i], b=ptKm[i+1]; if(a==null||b==null||b-a<0.05) continue;
-    const pa=map.latLngToLayerPoint(dispAtKm(a)), pb=map.latLngToLayerPoint(dispAtKm(b)); if(pa.distanceTo(pb)<70) continue;
-    const L2=legInfo(i), kt=(L2.cum?'Σ ':'')+L2.km, t=L2.t, txt=kt+(t?`<i></i><s></s>${t}`:'')+(L2.up?`<i></i>${L2.up}`:''), w=textW(kt+t+L2.up,6.3)+(t?42:30)+(L2.up?14:0), hgt=22;
-    let best=null; const sd=sideAtKm((a+b)/2);
-    for(const f of [.5,.4,.6,.3,.7,.22,.78]){ const k=a+(b-a)*f;
-      for(const side of sd?[1]:[1,-1]){ const q=besideKm(k,side,20), bx=BOX(q.x,q.y,w,hgt); if(freeBox(bx)){ best={q,bx}; break; } }
-      if(best) break; }
-    if(!best) continue; occ.push(best.bx);
-    legLabLayer.addLayer(L.marker(map.layerPointToLatLng(best.q),{interactive:false,keyboard:false,zIndexOffset:120,
-      icon:L.divIcon({className:'',iconSize:[0,0],html:`<span class="legLab">${txt}</span>`})}));
+    if(i<n-1){ const pa=map.latLngToLayerPoint(pts[i+1]), pb=map.latLngToLayerPoint(pts[n]); if(pa.distanceTo(pb)<40) continue; }
+    put(i+1,legInfo(i),false);
   }
 }
 function gradSections(minPx){   // grade sections at the current zoom: short pieces merge into the neighbour with the closest grade, then re-averaged
@@ -3598,7 +3599,7 @@ const ICON={
   min:IC('M9 4v5H4|M15 4v5h5|M9 20v-5H4|M15 20v-5h5'),
   trash:IC('M4 7h16|M10 11v6|M14 11v6|M6 7l1 13h10l1-13|M9 7V4h6v3'),
   line:IC('M5 19 19 5','<circle cx="5" cy="19" r="1.8" fill="currentColor" stroke="none"/><circle cx="19" cy="5" r="1.8" fill="currentColor" stroke="none"/>'),
-  road:IC('M8 3 4 21|M16 3l4 18|M12 4v3|M12 10.5v3|M12 17v3'),
+  road:IC('M9 21c0-3.5 7-4.5 7-8.5S11.5 8.5 12 4|M3.5 12 5.5 6l2 6z|M5.5 12v3|M17 9l2-5.5L21 9z|M19 9v3'),
   bike:IC('M6 17.5 9.5 9h5.5l3 8.5|M9.5 9 12 17.5l3-8.5|M8 6h3','<circle cx="6" cy="17.5" r="3.3"/><circle cx="18" cy="17.5" r="3.3"/>'),
   peak:IC('M2.5 20 9 8.5l3.5 5.5 2.5-3.5 6.5 9.5z|M7.2 11.8 9 13l1.6-1.4'),
   flame:IC('M12 3c.8 3.6 5 5.2 5 10a5 5 0 0 1-10 0c0-2.6 1.4-3.9 2.2-6 1.4 1.2 2.1 2.4 2.3 3.9C12.9 8.7 12.6 5.6 12 3z'),
@@ -4108,9 +4109,9 @@ $('tbAdd').onclick=()=>setAddMode(!addMode);
     const glob=$('rtype').value;
     const nL=pts.length-1, cumM=LS.get('legMode','start')==='start';
     if(nL>0){ const T=legInfo(nL-1,true), f=pts[nL]; feat(f.lng,f.lat,`Σ ${T.km}${T.t?` · ⏱${U} ${T.t}`:''}${T.up?` · ${T.up}`:''}`,{bg:'#0a0a0a',border:'#fff',tail:true,w:700,cat:'leg'},90,'bottom'); }
-    for(let i=0;i<nL;i++){ if(cumM&&i===nL-1) continue; const a=ptKm[i], b=ptKm[i+1]; if(a==null||b==null||b-a<0.2) continue; const ll=llAtKm((a+b)/2); if(!ll) continue;
+    for(let i=0;i<nL;i++){ if(cumM&&i===nL-1) continue; const a=ptKm[i], b=ptKm[i+1]; if(a==null||b==null||b-a<0.2) continue; const ll=[pts[i+1].lat,pts[i+1].lng];
       const L2=legInfo(i);
-      feat(ll[1],ll[0],`${L2.cum?'Σ ':''}${L2.km}${L2.t?` · ⏱${U} ${L2.t}`:''}${L2.up?` · ${L2.up}`:''}`,{bg:'rgba(10,10,10,.85)',round:true,w:600,cat:'leg'},62,'center'); }
+      feat(ll[1],ll[0],`${L2.cum?'Σ ':''}${L2.km}${L2.t?` · ⏱${U} ${L2.t}`:''}${L2.up?` · ${L2.up}`:''}`,{bg:'rgba(10,10,10,.85)',tail:true,w:600,cat:'leg'},62,'bottom'); }
     secByLen(0.45).filter(x=>Math.abs(x.g)>=0.03).forEach(x=>{ const mi=Math.floor((x.a+x.b)/2), ll=elev.ll[mi], A=elev.ll[x.a], B=elev.ll[x.b];
       const pct=Math.round(Math.abs(x.g)*100); feat(ll[1],ll[0],`${AR(x.g,B[1]<A[1])}${pct}%`,{bg:GRADE_CLS[x.c][1],fg:[4,6,7].includes(x.c)?'#1a1f2e':'#fff',cat:'grade'},40+Math.min(20,pct),'center'); });
     pushFeat();
