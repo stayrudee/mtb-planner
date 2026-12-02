@@ -277,6 +277,8 @@ details summary{cursor:pointer;font-size:13px;color:var(--mut);margin-top:6px}
 #rmBar{position:absolute;z-index:1000;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:4px;padding:5px;border-radius:16px;
   background:color-mix(in srgb,var(--card) 88%,transparent);border:1px solid var(--line);box-shadow:0 10px 30px #0004;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
 .rtTool{display:none!important}
+/* tile seams: tiles overlap by 1 px, so Leaflet's 'plus-lighter' blending (meant to hide hairline gaps) would brighten the overlap into a white grid */
+.leaflet-container img.leaflet-tile,.leaflet-container canvas.leaflet-tile{mix-blend-mode:normal!important}
 #impDlg .impBig{display:flex;align-items:center;gap:12px;width:100%;padding:14px;text-align:left;border-radius:14px}
 #impDlg .impBig span{display:flex;flex-direction:column;font-weight:700}#impDlg .impBig small{font-weight:400;opacity:.8;font-size:12px}
 #impDlg .impOr{margin:14px 0 8px;font-size:12px;color:var(--mut);text-transform:uppercase;letter-spacing:.06em}
@@ -1062,7 +1064,7 @@ if(!LS.get('heatDef60',false)){ $('stOp').value='0.6'; LS.set('stOp','0.6'); $('
 const view = LS.get('view',{c:[50.06,19.94],z:12}); // default: Kraków
 // seamless tiles: every tile is drawn half a pixel larger, so the scaled frames of a zoom never show hairline gaps or tiles drifting apart
 if(L.GridLayer && L.GridLayer.prototype && L.GridLayer.prototype._initTile){ const _it=L.GridLayer.prototype._initTile;
-  L.GridLayer.prototype._initTile=function(tile){ _it.call(this,tile); const sz=this.getTileSize(); tile.style.width=(sz.x+0.5)+'px'; tile.style.height=(sz.y+0.5)+'px'; }; }
+  L.GridLayer.prototype._initTile=function(tile){ _it.call(this,tile); const sz=this.getTileSize(); tile.style.width=(sz.x+1)+'px'; tile.style.height=(sz.y+1)+'px'; }; }
 const map = L.map('map',{zoomControl:false,zoomAnimationThreshold:6,fadeAnimation:true,markerZoomAnimation:true,zoomSnap:0.25,zoomDelta:0.5,wheelPxPerZoomLevel:110,wheelDebounceTime:25,bounceAtZoomLimits:false}).setView(view.c, view.z);
 { const LogoCtl=L.Control.extend({options:{position:'topleft'},onAdd(){ const d=L.DomUtil.create('div','mapLogo'); d.innerHTML='<h1 id="appTitle" title="Strona startowa">Outrider</h1>'; L.DomEvent.disableClickPropagation(d); return d; }});
   new LogoCtl().addTo(map);
