@@ -3363,7 +3363,12 @@ async function gpxKeyPoints(){
   let pick=cand.map(c=>{ const n=idxNear(T,c.ll); return {...c,i:n.i,d:n.d,m:cum[n.i]}; }).filter(c=>(!c.poi||c.d<80)&&c.m>500&&tot-c.m>500);
   pick.sort((a,b)=>b.pri-a.pri); const keep=[];
   for(const c of pick){ if(keep.length>=14) break; if(keep.some(k=>Math.abs(k.m-c.m)<1200)) continue; keep.push(c); }
-  if(!keep.length) return; keep.sort((a,b)=>a.i-b.i);
+  keep.sort((a,b)=>a.i-b.i);
+  // long stretches without anything special still get a point every ~3 km, so labels and edits stay local
+  { const marks=[0,...keep.map(k=>k.m),tot], add=[];
+    for(let q=1;q<marks.length;q++){ const gap=marks[q]-marks[q-1], n=Math.floor(gap/3000); for(let r=1;r<=n;r++){ const m=marks[q-1]+gap*r/(n+1); let ii=cum.findIndex(x=>x>=m); if(ii<0) ii=T.length-1; add.push({i:ii,m:cum[ii],pri:-1}); } }
+    keep.push(...add.filter(c=>c.m>500&&tot-c.m>500)); keep.sort((a,b)=>a.i-b.i); }
+  if(!keep.length) return;
   if(!same()) return;
   const end=pts[1], out=[pts[0]]; let prev=0;
   keep.forEach(c=>{ out.push({lat:T[c.i][0],lng:T[c.i][1],snap:false,track:T.slice(prev,c.i+1),...(c.name?{name:c.name}:{auto:true})}); prev=c.i; });
