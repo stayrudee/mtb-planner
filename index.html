@@ -325,9 +325,14 @@ span.legLab.fin{background:#0a0a0a;box-shadow:0 0 0 2px #fff,0 2px 8px #0006}
 .bkc .bkr{display:none}
 .bkc .brand{width:78px;height:28px;border-radius:7px;font-size:9.5px}
 .bkc .bkh::after{content:'▾';color:var(--mut);font-size:12px}
-.exrow{display:flex;gap:0}
+.exwrap{display:flex;flex-direction:column;border-radius:0 0 12px 12px;overflow:hidden}
+.exrow{display:flex;gap:0;position:relative}
+.exrow[hidden]{display:none}
+.exwrap>.exrow+.exrow{border-top:1px solid var(--line)}
+.exrow.exImp>*{background:var(--card)!important;color:var(--ink)!important}
+.exrow.exImp>*:hover{background:color-mix(in srgb,var(--acc) 14%,var(--card))!important}
 .exrow>*{flex:1;justify-content:center;white-space:nowrap;border:0!important;border-radius:0!important;box-shadow:none!important;min-height:38px}
-.exrow>*:first-child{border-radius:0 0 0 12px!important}.exrow>*:last-child{border-radius:0 0 12px 0!important}
+.exrow>*{border-radius:0!important}
 .exrow>*+*{border-left:1px solid var(--line)!important}
 .exrow>[hidden]+*{border-left:0!important}
 .tb,.leaflet-control-zoom.leaflet-bar{border:1px solid var(--line)!important;border-radius:12px!important;box-shadow:var(--sh)!important;overflow:hidden}
@@ -3630,7 +3635,8 @@ const TR = L.Control.extend({options:{position:'topright'},onAdd(){
   d.innerHTML=`<div class="trh"><div class="seg" id="tbType">
       <button data-v="bike_road" title="Gravel – drogi i szlaki rowerowe">${ICON.road}<span>Gravel</span></button><button data-v="bike_mountain" title="MTB – leśne drogi i ścieżki">${ICON.bike}<span>MTB</span></button><button data-v="foot_hiking" title="Hard – jak trasy piesze">${ICON.peak}<span>Hard</span></button></div></div>
     <div class="sum" id="tbSum" hidden></div><div class="miniW"><svg class="miniEl" id="tbElev" viewBox="0 0 300 46" preserveAspectRatio="none" hidden></svg><div id="miniTip" hidden></div></div>
-    <div class="exrow"><a class="gpxb mapyb" id="tbMapy" target="_blank" rel="noopener" title="Otwórz trasę w planerze Mapy.com">${ICON.compass}<span>Mapy</span></a><button class="gpxb" id="tbGpx" title="Eksport GPX">${ICON.download}<span>GPX</span></button><button class="gpxb" id="tbImp" title="Importuj GPX lub link z Mapy.com">${ICON.upload}<span>Import</span></button><button class="gpxb garb" id="tbGar" title="Wyślij do Garmin Connect">${ICON.watch}<span>Garmin</span></button><a class="gpxb mapyb" id="tbGmap" target="_blank" rel="noopener" title="Start jako pinezka w Google Maps">${ICON.pin}<span>Start</span></a><button class="gpxb" id="tbShare" title="Udostępnij trasę linkiem">${ICON.link}<span>Link</span></button><button class="gpxb" id="tbSave" title="Zapisz trasę / biblioteka tras">${ICON.save}<span>Trasy</span></button></div>`;
+    <div class="exwrap"><div class="exrow exImp"><button class="gpxb" id="tbImp" title="Importuj plik GPX">${ICON.upload}<span>GPX</span></button><button class="gpxb" id="tbImpL" title="Wczytaj trasę z linku Mapy.com">${ICON.map}<span>Link Mapy</span></button><button class="gpxb" id="tbSave" title="Zapisz trasę / biblioteka tras">${ICON.save}<span>Trasy</span></button></div>
+    <div class="exrow exExp" id="exExp"><a class="gpxb mapyb" id="tbMapy" target="_blank" rel="noopener" title="Otwórz trasę w planerze Mapy.com">${ICON.compass}<span>Mapy</span></a><button class="gpxb" id="tbGpx" title="Eksport GPX">${ICON.download}<span>GPX</span></button><button class="gpxb garb" id="tbGar" title="Wyślij do Garmin Connect">${ICON.watch}<span>Garmin</span></button><a class="gpxb mapyb" id="tbGmap" target="_blank" rel="noopener" title="Start jako pinezka w Google Maps">${ICON.pin}<span>Start</span></a><button class="gpxb" id="tbShare" title="Udostępnij trasę linkiem">${ICON.link}<span>Link</span></button></div></div>`;
   L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d);
   return d; }});
 new TB().addTo(map); new TR().addTo(map);
@@ -3724,7 +3730,7 @@ function makeBikeCard(){
     </div>`;
   L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d);
   return d; }
-{ const bk=makeBikeCard(); $('tbMapy').parentNode.before(bk); }   // sits in the right column, above Mapy.com / GPX
+{ const bk=makeBikeCard(); $('tbImp').closest('.exwrap').before(bk); }   // sits in the right column, above Mapy.com / GPX
 function updBikeCard(){
   if(!$('bkCard')) return;
   const ac=isAc(), model=$('ebModel').value, ext=model==='levosl2' && $('ebExt').checked;
@@ -3780,7 +3786,7 @@ $('tbRev').onclick=()=>$('rev').click();
 document.querySelector('.tb .vsw [data-v="3d"]').onclick=()=>$('tb3d').click();
 $('tbZin').onclick=()=>map.zoomIn(0.5); $('tbZout').onclick=()=>map.zoomOut(0.5);
 if(map.zoomControl) map.zoomControl.remove(); $('tbLoop').onclick=()=>$('loop').click(); $('tbClr').onclick=()=>$('clear').click();
-$('tbGpx').onclick=()=>$('gpx').click(); $('tbGar').onclick=()=>$('garmin').click(); $('tbImp').onclick=()=>impDlg();
+$('tbGpx').onclick=()=>$('gpx').click(); $('tbGar').onclick=()=>$('garmin').click(); $('tbImp').onclick=()=>$('impf').click(); $('tbImpL').onclick=()=>{ impDlg(); setTimeout(()=>$('impUrl').focus(),50); };
 $('tbShare').onclick=()=>shareRoute();
 function updGmap(){ const a=$('tbGmap'); if(!a) return; const p=pts[0]; a.hidden=!p; if(p) a.href=`https://www.google.com/maps/search/?api=1&query=${p.lat.toFixed(6)},${p.lng.toFixed(6)}`; }
 $('tbAdd').onclick=()=>setAddMode(!addMode);
@@ -4417,7 +4423,7 @@ function syncTb(){
   $('tbAdd').classList.toggle('on',addMode);
   $('tbUndo').disabled=!hist.length; $('tbRedo').disabled=!fut.length;
   [...$('tbType').children].forEach(b=>b.classList.toggle('on',b.dataset.v===$('rtype').value));
-  const has=pts.length>1; ['tbRev','tbLoop','tbFit','tbClr'].forEach(id=>$(id).disabled=!has&&!(id==='tbClr'&&pts.length)); $('tbGpx').hidden=!has; $('tbGar').hidden=!has; $('tbShare').hidden=!has; updGmap();
+  const has=pts.length>1; ['tbRev','tbLoop','tbFit','tbClr'].forEach(id=>$(id).disabled=!has&&!(id==='tbClr'&&pts.length)); $('tbGpx').hidden=!has; $('tbGar').hidden=!has; $('exExp').hidden=!has; $('tbShare').hidden=!has; updGmap();
   $('tbMapy').hidden=!has; if(has) $('tbMapy').href=mapyRouteUrl();
   // route summary chip
   drawMiniElev();
