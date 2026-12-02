@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Outrider – Strava heatmap bridge
 // @namespace    https://stayrudee.github.io/mtb-planner/
-// @version      2.2
+// @version      2.3
 // @description  Lets Outrider load Strava Global Heatmap tiles with your own Strava login (like the Strava Heatmap extension does) and open short Mapy.com links.
 // @match        https://stayrudee.github.io/mtb-planner/*
 // @match        https://www.strava.com/maps/global-heatmap*
@@ -54,7 +54,7 @@
   const okMapy = /^https:\/\/(www\.)?mapy\.(com|cz)\/s\/[A-Za-z0-9]{3,20}$/;   // short Mapy.com links → the page tells the full route address
   const hello = async () => {
     const at = await getV('heatCookieAt', 0), miss = await getV('heatCookieMissing', '');
-    window.postMessage({ type: 'outrider-heat-ready', v: 2.2, mapy: true, strava: true, ok: !!xhr, pass: at ? Math.round((Date.now() - at) / 3600e3 * 10) / 10 : null, miss }, '*');
+    window.postMessage({ type: 'outrider-heat-ready', v: 2.3, mapy: true, strava: true, ok: !!xhr, pass: at ? Math.round((Date.now() - at) / 3600e3 * 10) / 10 : null, miss }, '*');
   };
   window.addEventListener('message', async (e) => {
     const d = e.data;
@@ -71,7 +71,7 @@
       return;
     }
     // a Strava route / your own activity as GPX (the same 'Export GPX' as on strava.com, with your login), and app share links
-    const okSt = /^https:\/\/www\.strava\.com\/(routes|activities)\/\d+\/export_gpx$/, okSl = /^https:\/\/strava\.app\.link\/[A-Za-z0-9]{4,30}$/;
+    const okSt = /^https:\/\/www\.strava\.com\/((routes|activities)\/\d+\/export_gpx|activities\/\d+\/streams\?stream_types%5B%5D=latlng(&stream_types%5B%5D=altitude)?)$/, okSl = /^https:\/\/strava\.app\.link\/[A-Za-z0-9]{4,30}$/;
     if (typeof d.url === 'string' && (okSt.test(d.url) || okSl.test(d.url))) {
       xhr({ method: 'GET', url: d.url, responseType: 'arraybuffer', anonymous: false, withCredentials: true, timeout: 20000,
         onload: (r) => { let b = r.status === 200 ? r.response : null; if (b && !(b instanceof ArrayBuffer) && b.buffer) b = b.buffer;

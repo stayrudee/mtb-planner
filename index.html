@@ -277,6 +277,8 @@ details summary{cursor:pointer;font-size:13px;color:var(--mut);margin-top:6px}
 #rmBar{position:absolute;z-index:1000;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:4px;padding:5px;border-radius:16px;
   background:color-mix(in srgb,var(--card) 88%,transparent);border:1px solid var(--line);box-shadow:0 10px 30px #0004;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
 .rtTool{display:none!important}
+.wp.n.aux{transform:scale(.45);opacity:.9}
+#v3d .wp3 .wp.n.aux{transform:scale(.45)}
 /* tile seams: tiles overlap by 1 px, so Leaflet's 'plus-lighter' blending (meant to hide hairline gaps) would brighten the overlap into a white grid */
 .leaflet-container img.leaflet-tile,.leaflet-container canvas.leaflet-tile{mix-blend-mode:normal!important}
 #impDlg .impBig{display:flex;align-items:center;gap:12px;width:100%;padding:14px;text-align:left;border-radius:14px}
@@ -1133,12 +1135,12 @@ let updNagged=false;
 function scriptUpd(){
   let n=$('heatNag'); if(!n){ n=document.createElement('div'); n.id='heatNag'; document.body.appendChild(n); }
   const url=new URL('tools/outrider-strava.user.js',location.href).href+'?v='+Date.now();
-  n.innerHTML=`<span class="hnI">⟳</span><div><b>Nowa wersja skryptu Outrider (2.2)</b><small>Dodaje import z linków Stravy i skróconych linków mapy.com/s/…. Stuknij „Aktualizuj”, potem w Tampermonkey / Userscripts potwierdź „Aktualizuj / Install” i odśwież tę stronę.</small></div>
+  n.innerHTML=`<span class="hnI">⟳</span><div><b>Nowa wersja skryptu Outrider (2.3)</b><small>Dodaje import z linków Stravy i skróconych linków mapy.com/s/…. Stuknij „Aktualizuj”, potem w Tampermonkey / Userscripts potwierdź „Aktualizuj / Install” i odśwież tę stronę.</small></div>
     <a class="hnB" href="${url}" target="_blank" rel="noopener">Aktualizuj</a><button class="hnX" aria-label="Zamknij">✕</button>`;
   n.hidden=false; n.querySelector('.hnX').onclick=()=>n.hidden=true; n.querySelector('.hnB').onclick=()=>setTimeout(()=>n.hidden=true,400);
 }
 addEventListener('message',e=>{ const d=e.data; if(!d||typeof d!=='object') return;
-  if(d.type==='outrider-heat-ready'){ const was=bridge.ready; bridge.ready=!!d.ok; bridge.v=d.v; if(!was&&bridge.ready&&typeof heatCheck==='function') heatCheck(false,true);  if(d.v&&parseFloat(d.v)<2.2&&!updNagged){ updNagged=true; setTimeout(scriptUpd,1200); } }
+  if(d.type==='outrider-heat-ready'){ const was=bridge.ready; bridge.ready=!!d.ok; bridge.v=d.v; if(!was&&bridge.ready&&typeof heatCheck==='function') heatCheck(false,true);  if(d.v&&parseFloat(d.v)<2.3&&!updNagged){ updNagged=true; setTimeout(scriptUpd,1200); } }
   if(d.type==='outrider-heat-res' && bridge.wait.has(d.id)){ const w=bridge.wait.get(d.id); bridge.wait.delete(d.id); clearTimeout(w.t); d.status===200&&d.body ? w.ok(d.body) : w.no(Object.assign(new Error('HTTP '+d.status),{status:d.status})); } });
 postMessage({type:'outrider-heat-ping'},'*'); setTimeout(()=>postMessage({type:'outrider-heat-ping'},'*'),1200);
 function bridgeFetch(url){ return new Promise((ok,no)=>{ const id=++bridge.seq; bridge.wait.set(id,{ok,no,t:setTimeout(()=>{ bridge.wait.delete(id); no(Object.assign(new Error('timeout'),{status:0})); },6000)}); postMessage({type:'outrider-heat-req',id,url},'*'); }); }
@@ -1278,20 +1280,20 @@ function drawSelMag(){
   const k=selIdx, tip='Usuń punkt '+(k===0?'startu':k===pts.length-1?'mety':k);   // trash beside the selected point (glue to heatmap: 🧲 in the toolbar)
   const m=L.marker([pts[k].lat,pts[k].lng],{zIndexOffset:2100,icon:L.divIcon({className:'',iconSize:[30,30],iconAnchor:[-16,40],
     html:`<button class="selMag del" data-tip="${tip}" aria-label="${tip}">${ICON.trash}</button>`})});
-  m.on('click',()=>{ if(!pts[k]) return; commit(); pts.splice(k,1); if(pts[k]) delete pts[k].track; selIdx=-1; optsOpen=-1; recompute(); toast('🗑 Punkt usunięty'); });
+  m.on('click',()=>{ if(!pts[k]) return; commit(); delPt(k); selIdx=-1; optsOpen=-1; recompute(); toast('🗑 Punkt usunięty'); });
   selMagLayer.addLayer(m);
 }
 function drawMarkers(){
   markers.clearLayers(); if(typeof drawSelMag==='function') try{ drawSelMag(); }catch(e){}
   pts.forEach((p,i)=>{
     const isS=i===0, isF=i===pts.length-1 && i>0, loop=isF && map.distance([p.lat,p.lng],[pts[0].lat,pts[0].lng])<30;
-    const cls = (p.charge?'wp c':isS?'wp s flag':isF?'wp e flag':'wp n'+(i>99?' w2':''))+(i===moveIdx?' mv':'')+(i===selIdx?' sel':'')+(loop?' loop':''), sz=44;
-    const ic = p.charge?'⚡':isS?'<svg viewBox="0 0 24 24" width="14" height="14"><path d="M7 4l13 8-13 8z" fill="#fff"/></svg>':isF?'🏁':String(i);
+    const cls = (p.charge?'wp c':isS?'wp s flag':isF?'wp e flag':'wp n'+(i>99?' w2':'')+(p.aux?' aux':''))+(i===moveIdx?' mv':'')+(i===selIdx?' sel':'')+(loop?' loop':''), sz=44;
+    const ic = p.aux&&!isS&&!isF?'':p.charge?'⚡':isS?'<svg viewBox="0 0 24 24" width="14" height="14"><path d="M7 4l13 8-13 8z" fill="#fff"/></svg>':isF?'🏁':String(i);
     const m = L.marker([p.lat,p.lng],{draggable:true,zIndexOffset:p.charge?1500:isS?1700:isF?1650:1600,title:p.name||(isS?'Start':isF?'Meta':'Punkt '+i),icon:L.divIcon({className:'',html:`<div class="wpHit"><div class="${cls}">${ic}</div></div>`,iconSize:[sz,sz],iconAnchor:[sz/2,sz/2]})});
     m.on('dragstart',()=>{ commit(); binIdx=i; binShow(m.getLatLng()); });
     m.on('drag',e=>binHover(e.target.getLatLng()));
-    m.on('dragend',e=>{ binIdx=-1; if(binHide()){ pts.splice(i,1); if(pts[i]) delete pts[i].track; selIdx=-1; optsOpen=-1; recompute(); toast('🗑 Punkt usunięty'); return; }
-      const ll=e.target.getLatLng(); pts[i].lat=ll.lat; pts[i].lng=ll.lng; delete pts[i].track; delete pts[i].heatFail; delete pts[i].mglued; if(pts[i].auto) delete pts[i].name; recompute(); nameLater(pts[i]); });
+    m.on('dragend',e=>{ binIdx=-1; if(binHide()){ delPt(i); selIdx=-1; optsOpen=-1; recompute(); toast('🗑 Punkt usunięty'); return; }
+      const ll=e.target.getLatLng(); const j=moveFixed(i,ll); recompute(); nameLater(pts[j]); });
     m.on('click',()=>selectPoint(i===selIdx?-1:i,{open:false}));
     markers.addLayer(m);
   });
@@ -1308,8 +1310,8 @@ function startMove(i){
 function cancelMove(){ moveIdx=null; document.body.classList.remove('adding'); msg(''); drawMarkers(); }
 function finishMove(ll){
   const i=moveIdx; cancelMove(); if(!pts[i]) return;
-  commit(); pts[i].lat=ll.lat; pts[i].lng=ll.lng; delete pts[i].track; delete pts[i].heatFail; if(pts[i+1]){ delete pts[i+1].track; delete pts[i+1].heatFail; } if(pts[i].auto) delete pts[i].name;
-  recompute(); nameLater(pts[i]);
+  commit(); if(pts[i+1]) delete pts[i+1].heatFail; const j=moveFixed(i,ll);
+  recompute(); nameLater(pts[j]);
 }
 document.addEventListener('keydown',e=>{ if(e.key==='Escape' && moveIdx!==null) cancelMove(); });
 // point at the middle (along the route) of the leg that ends at pts[k]
@@ -1324,7 +1326,8 @@ function legMid(k){
 function insertMid(k){ // new point in the middle of leg k, then let the user place it
   const m=legMid(k); if(!m) return;
   commit();
-  pts.splice(k,0,heatTag({lat:m.lat,lng:m.lng,snap:pts[k].snap!==false})); if(pts[k+1]) delete pts[k+1].track;
+  if(pts[k].track){ spliceFixed(k,m,true); recompute().then(()=>startMove(k)); return; }
+  pts.splice(k,0,heatTag({lat:m.lat,lng:m.lng,snap:pts[k].snap!==false}));
   recompute().then(()=>startMove(k));
 }
 const midLayer=L.layerGroup().addTo(map);
@@ -1380,7 +1383,7 @@ let binEl=null, binAt=null, binHot=false, binIdx=-1;
 // safety net: if the dragged marker got redrawn mid-drag (no dragend), finish here so the bin never stays on screen
 ['pointerup','touchend','mouseup','pointercancel'].forEach(ev=>document.addEventListener(ev,()=>setTimeout(()=>{
   if(!binAt) return; const i=binIdx; binIdx=-1; const del=binHide();
-  if(del && i>=0 && pts[i]){ pts.splice(i,1); if(pts[i]) delete pts[i].track; selIdx=-1; optsOpen=-1; recompute(); toast('🗑 Punkt usunięty'); } },80),true));
+  if(del && i>=0 && pts[i]){ delPt(i); selIdx=-1; optsOpen=-1; recompute(); toast('🗑 Punkt usunięty'); } },80),true));
 function binShow(ll){
   const mc=map.getContainer(), r=mc.getBoundingClientRect(), p=map.latLngToContainerPoint(ll);
   binAt=L.point(Math.max(34,Math.min(r.width-34,p.x)), p.y+(p.y<110?84:-84));   // just above the point (below it near the top edge)
@@ -1463,7 +1466,7 @@ function toast(t){ const el=$('toast'); el.textContent=t; el.classList.add('on')
     if(!rd) return; const r=rd; rd=null;
     if(map.dragging) map.dragging.enable();
     if(r.moved){ map.removeLayer(band); map.removeLayer(dot); lpFired=Date.now();   // swallow the click that follows
-      if(insert){ commit(); const p=heatTag({lat:r.ll.lat,lng:r.ll.lng,snap:pts[r.k].snap!==false}); if(pts[r.k]) delete pts[r.k].track; pts.splice(r.k,0,p); recompute(); nameLater(p); toast('📍 Dodano punkt'); } }
+      if(insert){ commit(); if(pts[r.k]&&pts[r.k].track){ const k=spliceFixed(r.k,L.latLng(r.ll)); recompute(); nameLater(pts[k]); toast('📍 Dodano punkt'); return; } const p=heatTag({lat:r.ll.lat,lng:r.ll.lng,snap:pts[r.k].snap!==false}); pts.splice(r.k,0,p); recompute(); nameLater(p); toast('📍 Dodano punkt'); } }
   }
   mc.addEventListener('pointerup',e=>{ if(rd && e.pointerId===rd.id) end(true); },true);
   mc.addEventListener('pointercancel',e=>{ if(rd && e.pointerId===rd.id) end(false); },true);
@@ -2149,7 +2152,8 @@ function legHours(a,b,rt){   // same model as the route total, for km a..b with 
 // leg label numbers: from the route start to the next point (default) or for this leg only – distance, time, climbing
 function legInfo(i,forceCum){
   const glob=$('rtype').value, cum=forceCum||LS.get('legMode','start')==='start', a=ptKm[i], b=ptKm[i+1], rt=k=>pts[k].rt&&pts[k].rt!=='heat'?pts[k].rt:glob;
-  let hrs=0, from=cum?0:a; if(cum){ for(let k=0;k<=i;k++){ const h=legHours(ptKm[k],ptKm[k+1],rt(k+1)); if(h==null){ hrs=null; break; } hrs+=h; } } else hrs=legHours(a,b,rt(i+1));
+  let s0=i; while(!cum&&s0>0&&pts[s0].aux) s0--;
+  let hrs=0, from=cum?0:ptKm[s0]; if(!cum&&s0<i){ for(let k=s0;k<=i;k++){ const h=legHours(ptKm[k],ptKm[k+1],rt(k+1)); if(h==null){ hrs=null; break; } hrs+=h; } } else if(cum){ for(let k=0;k<=i;k++){ const h=legHours(ptKm[k],ptKm[k+1],rt(k+1)); if(h==null){ hrs=null; break; } hrs+=h; } } else if(s0===i) hrs=legHours(a,b,rt(i+1));
   let up=null; if(elev&&elev.d){ const d=elev.d,h=elev.h; up=0; for(let k=1;k<d.length;k++){ if(d[k]<=from) continue; if(d[k-1]>=b) break; const dh=h[k]-h[k-1]; if(dh>0) up+=dh; } up=Math.round(up); }
   const km=b-from, mins=hrs==null?null:Math.round(hrs*60);
   return {km:`${km<10?km.toFixed(1).replace('.',','):Math.round(km)} km`, t:mins==null?'':`${Math.floor(mins/60)}:${String(mins%60).padStart(2,'0')}`, up:up==null?'':`↗${up} m`, cum};
@@ -2170,6 +2174,7 @@ function drawLegLabels(){
   put(n,legInfo(n-1,true),true);
   for(let i=0;i<n;i++){
     if(i===n-1 && cumMode) continue;   // = the total at the finish
+    if(pts[i+1].aux) continue;
     const a=ptKm[i], b=ptKm[i+1]; if(a==null||b==null||b-a<0.05) continue;
     if(i<n-1){ const pa=map.latLngToLayerPoint(pts[i+1]), pb=map.latLngToLayerPoint(pts[n]); if(pa.distanceTo(pb)<40) continue; }
     put(i+1,legInfo(i),false);
@@ -2626,10 +2631,9 @@ $('wpList').addEventListener('click',e=>{
   if(a==='menu'){ if(optsOpen===i) closeOpts(); else selectPoint(i); return; }
   selIdx=-1; optsOpen=-1;
   commit();
-  if(a==='del') pts.splice(i,1);
+  if(a==='del'){ delPt(i); recompute(); return; }
   if(a==='up' && i>0){ [pts[i-1],pts[i]]=[pts[i],pts[i-1]]; delete pts[i].track; delete pts[i].heatFail; delete pts[i-1].track; }
   if(a==='dn' && i<pts.length-1){ [pts[i+1],pts[i]]=[pts[i],pts[i+1]]; delete pts[i].track; delete pts[i].heatFail; delete pts[i+1].track; }
-  if(a==='del' && pts[i]) delete pts[i].track; delete pts[i].heatFail;
   recompute();
 });
 function pointMenu(i){ selectPoint(i,{open:false}); }
@@ -2656,17 +2660,45 @@ function buildPointMenu(i){
   const bf=d.querySelector('[data-a=before]'); if(bf) bf.onclick=()=>{ selIdx=-1; optsOpen=-1; insertMid(i); };
   const af=d.querySelector('[data-a=after]'); if(af) af.onclick=()=>{ selIdx=-1; optsOpen=-1; insertMid(i+1); };
   d.querySelector('[data-a=dup]').onclick=()=>{ commit(); pts.push({lat:p.lat,lng:p.lng,snap:$('snap').checked,name:p.name}); selIdx=-1; optsOpen=-1; recompute(); };
-  d.querySelector('[data-a=del]').onclick=()=>{ commit(); pts.splice(i,1); if(pts[i]) delete pts[i].track; delete pts[i].heatFail; selIdx=-1; optsOpen=-1; recompute(); };
+  d.querySelector('[data-a=del]').onclick=()=>{ commit(); delPt(i); delete pts[i].heatFail; selIdx=-1; optsOpen=-1; recompute(); };
   return d;
 }
+
+// ---------- fixed (GPX / drawn) legs: edit locally instead of re-routing the whole leg ----------
+const tdist=(a,b)=>map.distance(a,b);
+function idxNear(T,ll){ let b=0,bd=Infinity; for(let i=0;i<T.length;i++){ const d=tdist(T[i],[ll.lat??ll[0],ll.lng??ll[1]]); if(d<bd){ bd=d; b=i; } } return {i:b,d:bd}; }
+function idxWalk(T,j,m,dir){ let acc=0, i=j; while(i+dir>=0&&i+dir<T.length&&acc<m){ acc+=tdist(T[i],T[i+dir]); i+=dir; } return i; }
+const DETOUR=300;   // metres of the original track that get re-routed on each side of an edit
+// a new point on/near a fixed leg k: on the track → just split it; off the track → keep the track and re-route only ~300 m around the new point
+function spliceFixed(k,ll,forceOn){
+  const T=pts[k].track, n=idxNear(T,ll), j=Math.max(1,Math.min(T.length-2,n.i));
+  if(forceOn||n.d<25){ const P={lat:T[j][0],lng:T[j][1],snap:false,track:T.slice(0,j+1)}; pts[k].track=T.slice(j); pts.splice(k,0,P); return k; }
+  const a=idxWalk(T,j,DETOUR,-1), b=idxWalk(T,j,DETOUR,1), add=[];
+  if(a>0) add.push({lat:T[a][0],lng:T[a][1],snap:false,track:T.slice(0,a+1),aux:true});
+  const P=heatTag({lat:ll.lat,lng:ll.lng,snap:true}); add.push(P);
+  if(b<T.length-1){ add.push(heatTag({lat:T[b][0],lng:T[b][1],snap:true,aux:true})); pts[k].track=T.slice(b); } else delete pts[k].track;
+  pts.splice(k,0,...add); return k+add.indexOf(P);
+}
+// moving point i: fixed legs on either side keep their track except the last/first ~300 m
+function moveFixed(i,ll){
+  const p=pts[i]; p.lat=ll.lat; p.lng=ll.lng; delete p.heatFail; delete p.mglued; if(p.auto) delete p.name;
+  const T1=p.track, nx=pts[i+1], T2=nx&&nx.track; delete p.track;
+  if(T2){ const b=idxWalk(T2,0,DETOUR,1); if(b<T2.length-1){ nx.track=T2.slice(b); pts.splice(i+1,0,heatTag({lat:T2[b][0],lng:T2[b][1],snap:true,aux:true})); } else delete nx.track; }
+  else if(nx) delete nx.track;
+  if(T1){ const a=idxWalk(T1,T1.length-1,DETOUR,-1); if(a>0){ pts.splice(i,0,{lat:T1[a][0],lng:T1[a][1],snap:false,track:T1.slice(0,a+1),aux:true}); i++; } }
+  if(!p.snap&&!T1) p.snap=true;
+  return i;
+}
+// deleting point k: two fixed legs simply join, nothing gets re-routed
+function delPt(k){ const a=pts[k], b=pts[k+1]; if(b){ if(a&&a.track&&b.track) b.track=a.track.concat(b.track.slice(1)); else delete b.track; } pts.splice(k,1); }
 function insertPoint(ll){
   if(pts.length<2){ onMapClick({latlng:ll}); return; }
   const ri=routeIndex(), at=dispKmNear(ll) ?? nearestOnRoute(ri,ll.lat,ll.lng).km;
   let idx=pts.length-1;
   for(let i=1;i<pts.length;i++){ if((ptKm[i]??nearestOnRoute(ri,pts[i].lat,pts[i].lng).km) >= at){ idx=i; break; } }
   commit();
+  if(pts[idx].track){ const k=spliceFixed(idx,ll); recompute(); nameLater(pts[k]); return; }   // GPX leg: only the bit around the new point changes
   const p=heatTag({lat:ll.lat,lng:ll.lng,snap:pts[idx].snap!==false});
-  if(pts[idx].track) delete pts[idx].track; // splitting a GPX leg: both halves get routed
   pts.splice(idx,0,p); recompute(); nameLater(p);
 }
 // place names via Mapy.com reverse geocoding (needs "Reverse geocoding" allowed on the API key; silently skipped otherwise)
@@ -3289,12 +3321,40 @@ async function unshortMapy(url){   // mapy.com/s/… → full address; the page 
 // ---------- Strava links: a route (anyone's you can see) or your own activity → GPX, the same file as 'Export GPX' on strava.com ----------
 function bridgeGet(url,ms=20000){ if(!bridge.ready) return Promise.reject(new Error('nobridge'));
   return new Promise((ok,no)=>{ const id=++bridge.seq; bridge.wait.set(id,{ok,no,t:setTimeout(()=>{ bridge.wait.delete(id); no(new Error('timeout')); },ms)}); postMessage({type:'outrider-heat-req',id,url},'*'); }); }
+// after a GPX import: split the one long fixed leg at the important spots – named summits, passes, huts and viewpoints on
+// the track (OpenStreetMap) and the main tops / valley bottoms of the profile – so it reads like a planned route and edits stay local
+async function gpxKeyPoints(){
+  if(pts.length!==2||!pts[1].track) return; const T=pts[1].track, tag=pts[1].gk=Math.random(); if(T.length<20) return;
+  await new Promise(r=>{ const f=()=>{ removeEventListener('routechange',f); r(); }; addEventListener('routechange',f); setTimeout(f,15000); });
+  const same=()=>pts.length===2&&pts[1].gk===tag;
+  if(!same()) return;
+  const cand=[], cum=[0]; for(let i=1;i<T.length;i++) cum.push(cum[i-1]+tdist(T[i-1],T[i])); const tot=cum[cum.length-1];
+  // profile: tops and bottoms that stand out by at least 80 m
+  if(elev&&elev.h&&elev.ll){ const h=elev.h; let mode=0, mx=0, mn=0, ex=0;
+    for(let k=1;k<h.length;k++){
+      if(mode===0){ if(h[k]>h[mx]) mx=k; if(h[k]<h[mn]) mn=k; if(h[mx]-h[k]>=80){ cand.push({ll:elev.ll[mx],pri:1,h:h[mx]}); mode=-1; ex=k; } else if(h[k]-h[mn]>=80){ mode=1; ex=k; } }
+      else if(mode===1){ if(h[k]>h[ex]) ex=k; else if(h[ex]-h[k]>=80){ cand.push({ll:elev.ll[ex],pri:1,h:h[ex]}); mode=-1; ex=k; } }
+      else { if(h[k]<h[ex]) ex=k; else if(h[k]-h[ex]>=80){ cand.push({ll:elev.ll[ex],pri:0,h:h[ex]}); mode=1; ex=k; } } } }
+  // named places right on the track
+  try{ const la=T.map(c=>c[0]), lo=T.map(c=>c[1]), pad=.005, bb=`${Math.min(...la)-pad},${Math.min(...lo)-pad},${Math.max(...la)+pad},${Math.max(...lo)+pad}`;
+    const els=await overpass(`[out:json][timeout:25];(node["natural"~"^(peak|saddle)$"]["name"](${bb});node["mountain_pass"="yes"]["name"](${bb});nwr["tourism"~"^(alpine_hut|wilderness_hut|viewpoint)$"]["name"](${bb});nwr["amenity"="shelter"]["name"](${bb}););out center tags 200;`);
+    (els||[]).forEach(e=>{ const lat=e.lat??e.center?.lat, lon=e.lon??e.center?.lon, t=e.tags||{}; if(lat==null) return; cand.push({ll:[lat,lon],name:t.name,pri:t.tourism&&/hut/.test(t.tourism)?4:t.natural==='peak'?3:2,poi:true}); }); }catch(_){}
+  let pick=cand.map(c=>{ const n=idxNear(T,c.ll); return {...c,i:n.i,d:n.d,m:cum[n.i]}; }).filter(c=>(!c.poi||c.d<80)&&c.m>500&&tot-c.m>500);
+  pick.sort((a,b)=>b.pri-a.pri); const keep=[];
+  for(const c of pick){ if(keep.length>=14) break; if(keep.some(k=>Math.abs(k.m-c.m)<1200)) continue; keep.push(c); }
+  if(!keep.length) return; keep.sort((a,b)=>a.i-b.i);
+  if(!same()) return;
+  const end=pts[1], out=[pts[0]]; let prev=0;
+  keep.forEach(c=>{ out.push({lat:T[c.i][0],lng:T[c.i][1],snap:false,track:T.slice(prev,c.i+1),...(c.name?{name:c.name}:{auto:true})}); prev=c.i; });
+  end.track=T.slice(prev); delete end.gk; out.push(end); pts=out; recompute(); out.forEach(p=>{ if(p.auto) nameLater(p); });
+  toast(`Dodano ${keep.length} ważnych punktów z trasy`);
+}
 function gpxToRoute(text,name){
   const doc=new DOMParser().parseFromString(text,'application/xml');
   const tp=[...doc.querySelectorAll('trkpt,rtept')].map(n=>[+n.getAttribute('lat'),+n.getAttribute('lon')]).filter(c=>isFinite(c[0])&&isFinite(c[1]));
   if(tp.length<2) return false; name=(doc.querySelector('metadata > name, trk > name, rte > name')?.textContent||name||'Trasa').trim();
   commit(); pts=[{lat:tp[0][0],lng:tp[0][1],snap:false,name:'Start'},{lat:tp[tp.length-1][0],lng:tp[tp.length-1][1],snap:false,track:tp,name}];
-  window.__curRouteName=name; recompute(); map.fitBounds(L.latLngBounds(tp),{padding:[30,30]}); return name;
+  window.__curRouteName=name; recompute(); gpxKeyPoints(); map.fitBounds(L.latLngBounds(tp),{padding:[30,30]}); return name;
 }
 async function importStrava(txt){
   let m=String(txt).match(/https?:\/\/(?:www\.)?strava\.(?:com|app\.link)\/[^\s]*/i); if(!m) return false; let u=m[0].replace(/[).,]+$/,'');
@@ -3303,18 +3363,23 @@ async function importStrava(txt){
   const r=u.match(/strava\.com\/(routes|activities|athletes)\/(\d+)/); if(!r){ toast('Ten link Stravy nie prowadzi do trasy ani aktywności.'); return false; }
   if(r[1]==='athletes'){ stravaHelp(`https://www.strava.com/athletes/${r[2]}/routes`,'athlete'); return false; }
   const exp=`https://www.strava.com/${r[1]}/${r[2]}/export_gpx`;
-  try{ toast('Pobieram trasę ze Stravy…'); const t=new TextDecoder().decode(await bridgeGet(exp)); if(!/<gpx/i.test(t)) throw new Error('login');
+  try{ toast('Pobieram trasę ze Stravy…'); let t=''; try{ t=new TextDecoder().decode(await bridgeGet(exp)); }catch(e){ if(r[1]!=='activities'||e.message==='nobridge') throw e; }
+    if(!/<gpx/i.test(t) && r[1]==='activities'){   // someone else's activity: Strava only exports your own, but the activity page itself loads its track
+      let j=null; try{ j=JSON.parse(new TextDecoder().decode(await bridgeGet(`https://www.strava.com/activities/${r[2]}/streams?stream_types%5B%5D=latlng&stream_types%5B%5D=altitude`))); }catch(_){}
+      const ll=j&&(j.latlng||(Array.isArray(j)&&(j.find(x=>x.type==='latlng')||{}).data));
+      if(ll&&ll.length>1) t=`<gpx><trk><name>Strava aktywność ${r[2]}</name><trkseg>${ll.map(c=>`<trkpt lat="${c[0]}" lon="${c[1]}"/>`).join('')}</trkseg></trk></gpx>`; }
+    if(!/<gpx/i.test(t)) throw new Error('login');
     const nm=gpxToRoute(t,(r[1]==='routes'?'Strava trasa ':'Strava ')+r[2]); if(!nm) throw new Error('empty'); toast('Ze Stravy: '+nm); return true; }
-  catch(e){ stravaHelp(exp, e.message==='nobridge'?'none':(parseFloat(bridge.v||0)<2.2?'old':(e.message==='login'||/40[13]/.test(e.message)?'login':(r[1]==='activities'?'notmine':'fail')))); return false; }
+  catch(e){ stravaHelp(exp, e.message==='nobridge'?'none':(parseFloat(bridge.v||0)<2.3?'old':(e.message==='login'||/40[13]/.test(e.message)?'login':(r[1]==='activities'?'notmine':'fail')))); return false; }
 }
 function stravaHelp(url,why,orig){
   const keep=orig||($('impUrl')&&$('impUrl').value)||''; impDlg(); if(keep) $('impUrl').value=keep; const n=$('impDlg').querySelector('.hnote'); n.style.color='var(--ink)';
   n.innerHTML= why==='athlete' ? `To profil zawodnika, a nie jedna trasa. <a href="${url}" target="_blank" rel="noopener">Otwórz jego trasy</a>, wybierz trasę i wklej tutaj jej link (strava.com/routes/…).`
     : why==='applink' ? `To link z aplikacji Strava. Otwórz go, a potem skopiuj adres strava.com/routes/… lub /activities/… i wklej tutaj.`
     : (why==='none'?'Import ze Stravy działa automatycznie z dodatkiem Outrider (Tampermonkey na komputerze, Userscripts na iPadzie). '
-      : why==='old'?'Zaktualizuj skrypt Outrider do wersji 2.2. '
+      : why==='old'?'Zaktualizuj skrypt Outrider do wersji 2.3. '
       : why==='login'?'Strava nie wpuściła – zaloguj się na strava.com w tej przeglądarce. '
-      : why==='notmine'?'Strava pozwala pobrać GPX tylko z własnych aktywności (z cudzej najpierw zrób trasę: „Utwórz trasę” na stronie aktywności). '
+      : why==='notmine'?'Nie widzę śladu tej aktywności – może być prywatna albo tylko dla obserwujących (otwórz ją na strava.com, żeby sprawdzić). '
       : 'Nie udało się pobrać trasy. ')+`Możesz też <a href="${url}" target="_blank" rel="noopener">pobrać GPX ze Stravy</a> i wybrać plik przyciskiem „Plik GPX” powyżej.`;
 }
 async function importMapy(txt){
@@ -3347,7 +3412,7 @@ function impDlg(){
 function impShortHelp(url,why){
   impDlg(); const n=$('impDlg').querySelector('.hnote'); $('impUrl').value=url;
   n.innerHTML=(why==='none'?'Skrócony link mapy.com/s/… da się otworzyć automatycznie tylko z dodatkiem Outrider (Tampermonkey na komputerze, aplikacja <b>Userscripts</b> w Safari na iPadzie). '
-    :why==='old'?'Zaktualizuj skrypt Outrider w Tampermonkey/Userscripts do wersji 2.2 – wtedy skrócone linki otworzą się same. '
+    :why==='old'?'Zaktualizuj skrypt Outrider w Tampermonkey/Userscripts do wersji 2.3 – wtedy skrócone linki otworzą się same. '
     :'Nie udało się odczytać trasy z tego linku. ')+
     `Albo: <a href="${url}" target="_blank" rel="noopener">otwórz link</a>, skopiuj pełny adres z paska przeglądarki i wklej go tutaj.`+
     (why!=='none'?'':` <a href="${US_URL}" target="_blank" rel="noopener">Zainstaluj skrypt</a>`);
@@ -3365,7 +3430,7 @@ $('impf').onchange = async e=>{
   if(tp.length<2){ msg('No track points in that GPX.',true); return; }
   commit();
   pts=[{lat:tp[0][0],lng:tp[0][1],snap:false,name:'Start (GPX)'},{lat:tp[tp.length-1][0],lng:tp[tp.length-1][1],snap:false,track:tp,name:f.name.replace(/\.gpx$/i,'')}];
-  recompute(); map.fitBounds(L.latLngBounds(tp),{padding:[30,30]});
+  recompute(); gpxKeyPoints(); map.fitBounds(L.latLngBounds(tp),{padding:[30,30]});
   toast('Zaimportowano GPX: '+(f.name.replace(/\.gpx$/i,''))); window.__curRouteName=f.name.replace(/\.gpx$/i,'');
   e.target.value='';
 };
@@ -4349,12 +4414,12 @@ $('tbAdd').onclick=()=>setAddMode(!addMode);
     wp3.forEach(m=>m.remove()); wp3=[]; if(!m3||!edit3||!window.maplibregl) return;
     pts.forEach((p,i)=>{
       const isS=i===0, isF=i===pts.length-1&&i>0, el=document.createElement('div'); el.className='wp3';
-      el.innerHTML=`<div class="${p.charge?'wp c':isS?'wp s flag':isF?'wp e flag':'wp n'}${i===sel3?' sel':''}">${p.charge?'⚡':isS?'▶':isF?'🏁':i}</div>`+(i===sel3?`<button class="wp3del" title="Usuń punkt">${ICON.trash}</button>`:'');
+      el.innerHTML=`<div class="${p.charge?'wp c':isS?'wp s flag':isF?'wp e flag':'wp n'+(p.aux?' aux':'')}${i===sel3?' sel':''}">${p.charge?'⚡':isS?'▶':isF?'🏁':p.aux?'':i}</div>`+(i===sel3?`<button class="wp3del" title="Usuń punkt">${ICON.trash}</button>`:'');
       const mk=new maplibregl.Marker({element:el,draggable:true}).setLngLat([p.lng,p.lat]).addTo(m3); let moved=false;
       mk.on('dragstart',()=>{ moved=true; commit(); });
-      mk.on('dragend',()=>{ const ll=mk.getLngLat(); if(!pts[i]) return; pts[i].lat=ll.lat; pts[i].lng=ll.lng; delete pts[i].track; delete pts[i].heatFail; delete pts[i].mglued; if(pts[i+1]) delete pts[i+1].track; if(pts[i].auto) delete pts[i].name; sel3=-1; recompute(); nameLater(pts[i]); setTimeout(()=>moved=false,50); });
+      mk.on('dragend',()=>{ const ll=mk.getLngLat(); if(!pts[i]) return; const j=moveFixed(i,L.latLng(ll.lat,ll.lng)); sel3=-1; recompute(); nameLater(pts[j]); setTimeout(()=>moved=false,50); });
       el.addEventListener('click',e=>{ e.stopPropagation(); if(moved) return;
-        if(e.target.closest('.wp3del')){ commit(); pts.splice(i,1); if(pts[i]) delete pts[i].track; sel3=-1; recompute(); toast('Punkt usunięty'); return; }
+        if(e.target.closest('.wp3del')){ commit(); delPt(i); sel3=-1; recompute(); toast('Punkt usunięty'); return; }
         sel3=sel3===i?-1:i; drawWp3(); });
       wp3.push(mk);
     });
@@ -4381,7 +4446,7 @@ $('tbAdd').onclick=()=>setAddMode(!addMode);
     const end=ins=>e=>{ if(!rd||e.pointerId!==rd.id) return; const r=rd; rd=null;
       try{ m3.dragPan.enable(); m3.touchZoomRotate.enable(); m3.dragRotate.enable(); }catch(_){}
       if(ghost){ ghost.remove(); ghost=null; } if(m3&&m3.getSource('band')) band(null);
-      if(r.moved&&r.ll){ lp3=Date.now(); if(ins&&pts[r.k]){ commit(); const p=heatTag({lat:r.ll.lat,lng:r.ll.lng,snap:pts[r.k].snap!==false}); delete pts[r.k].track; pts.splice(r.k,0,p); sel3=-1; recompute(); nameLater(p); toast('Dodano punkt'); } }
+      if(r.moved&&r.ll){ lp3=Date.now(); if(ins&&pts[r.k]){ commit(); sel3=-1; if(pts[r.k].track){ const k=spliceFixed(r.k,L.latLng(r.ll.lat,r.ll.lng)); recompute(); nameLater(pts[k]); toast('Dodano punkt'); return; } const p=heatTag({lat:r.ll.lat,lng:r.ll.lng,snap:pts[r.k].snap!==false}); pts.splice(r.k,0,p); recompute(); nameLater(p); toast('Dodano punkt'); } }
       else if(!r.moved){ lp3=Date.now(); addAt3(m3.unproject([r.x-r.r.left,r.y-r.r.top]),{x:r.x-r.r.left,y:r.y-r.r.top}); } };   // a plain tap on the route = insert a point there
     addEventListener('pointerup',end(true),true); addEventListener('pointercancel',end(false),true);
   }
