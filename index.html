@@ -3358,7 +3358,7 @@ async function gpxKeyPoints(){
       else { if(h[k]<h[ex]) ex=k; else if(h[k]-h[ex]>=80){ cand.push({ll:elev.ll[ex],pri:0,h:h[ex]}); mode=1; ex=k; } } } }
   // named places right on the track
   try{ const la=T.map(c=>c[0]), lo=T.map(c=>c[1]), pad=.005, bb=`${Math.min(...la)-pad},${Math.min(...lo)-pad},${Math.max(...la)+pad},${Math.max(...lo)+pad}`;
-    const els=await overpass(`[out:json][timeout:25];(node["natural"~"^(peak|saddle)$"]["name"](${bb});node["mountain_pass"="yes"]["name"](${bb});nwr["tourism"~"^(alpine_hut|wilderness_hut|viewpoint)$"]["name"](${bb});nwr["amenity"="shelter"]["name"](${bb}););out center tags 200;`);
+    const els=await Promise.race([new Promise(r=>setTimeout(()=>r([]),9000)),overpass(`[out:json][timeout:25];(node["natural"~"^(peak|saddle)$"]["name"](${bb});node["mountain_pass"="yes"]["name"](${bb});nwr["tourism"~"^(alpine_hut|wilderness_hut|viewpoint)$"]["name"](${bb});nwr["amenity"="shelter"]["name"](${bb}););out center tags 200;`)]);   // never wait long for the public server
     (els||[]).forEach(e=>{ const lat=e.lat??e.center?.lat, lon=e.lon??e.center?.lon, t=e.tags||{}; if(lat==null) return; cand.push({ll:[lat,lon],name:t.name,pri:t.tourism&&/hut/.test(t.tourism)?4:t.natural==='peak'?3:2,poi:true}); }); }catch(_){}
   let pick=cand.map(c=>{ const n=idxNear(T,c.ll); return {...c,i:n.i,d:n.d,m:cum[n.i]}; }).filter(c=>(!c.poi||c.d<80)&&c.m>500&&tot-c.m>500);
   pick.sort((a,b)=>b.pri-a.pri); const keep=[];
