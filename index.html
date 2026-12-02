@@ -3585,7 +3585,7 @@ function pngPrep(){
   const known=[]; try{ for(const sp of spots.values()) if((sp.kind==='hut'||sp.kind==='food')&&sp.name&&!/^Mountain hut$/i.test(sp.name)) known.push({n:sp.name,lat:sp.lat,lon:sp.lng,k:sp.kind}); }catch(_){}
   const keep=list=>{ const seen=new Set(); return list.filter(x=>x.lat!=null&&x.n&&!seen.has(x.n)&&(seen.add(x.n),true)).map(x=>{ let d=1e9; for(const c of S){ const v=map.distance(c,[x.lat,x.lon]); if(v<d) d=v; } return {...x,d}; })
     .filter(x=>x.d<(x.k==='hut'||x.k==='food'?600:900)).sort((a,b)=>(b.k==='hut')-(a.k==='hut')||b.ele-a.ele)
-    .filter((x,i,arr)=>!arr.slice(0,i).some(y=>map.distance([x.lat,x.lon],[y.lat,y.lon])<(x.k===y.k||(x.k==='hut'&&y.k==='shelter')?250:60))).slice(0,30); };   // one label per place, whichever source named it
+    .filter((x,i,arr)=>{ const nk=v=>v.n.toLowerCase().replace(/pttk|schronisko|im\..*$/g,'').replace(/[^a-ząćęłńóśźż]/g,'').slice(0,14); return !arr.slice(0,i).some(y=>{ const dd=map.distance([x.lat,x.lon],[y.lat,y.lon]); return dd<(x.k===y.k||(x.k==='hut'&&y.k==='shelter')?250:60)||(dd<1500&&nk(x)&&nk(x)===nk(y)); }); }).slice(0,30); };   // one label per place, whichever source named it
   PNG_POI=keep(known);
   const tryOp=async()=>{ try{ return await Promise.race([overpass(q),new Promise(r=>setTimeout(()=>r([]),16000))]); }catch(_){ return []; } };
   // Mapy.com POI search around the route: huts, summits, passes, viewpoints (answers in a moment, unlike the public Overpass servers)
