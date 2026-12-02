@@ -3305,7 +3305,8 @@ function dlGpx(g){ const a=document.createElement('a'); a.href=URL.createObjectU
 $('gpx').onclick = ()=>{ const g=buildGpx(); if(!g){ msg('Nothing to export yet.',true); return; } dlGpx(g); };
 
 // ---------- PNG export: the route framed on a clean base map, stats card bottom-right ----------
-const PNG_OPT=Object.assign({fmt:'sq',base:'bw50',stats:'full',line:'grade'},LS.get('pngOpt',{}));
+const PNG_OPT=Object.assign({fmt:'sq',base:'bw50',stats:'full',line:'grade',card:'dark',chev:'1',wpts:'0',kms:'0'},LS.get('pngOpt',{}));
+const PNG_CARD={dark:'Ciemna karta',light:'Jasna karta',strip:'Pasek na dole',poster:'Plakat'};
 const PNG_FMT={sq:[2048,2048,'Kwadrat'],pt:[1638,2048,'Pion 4:5'],ls:[2048,1152,'Poziom 16:9'],st:[1152,2048,'Story 9:16']};
 const PNG_BASE={bw50:'Cz-b 50%',bw:'Cz-b',color:'Kolor',aerial:'Satelita',plain:'Bez mapy'};
 function pngTile(url){ return new Promise(ok=>{ const im=new Image(); im.crossOrigin='anonymous'; im.onload=()=>ok(im); im.onerror=()=>ok(null); im.src=url; }); }
@@ -3316,7 +3317,7 @@ async function renderPng(o,scaleOut=1){
   const X=lng=>(lng+180)/360, Y=lat=>{ const s=Math.sin(lat*Math.PI/180); return .5-Math.log((1+s)/(1-s))/(4*Math.PI); };
   let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity; cs.forEach(c=>{ const x=X(c[1]), y=Y(c[0]); x0=Math.min(x0,x); x1=Math.max(x1,x); y0=Math.min(y0,y); y1=Math.max(y1,y); });
   // leave room for the stats card bottom-right
-  const padL=.09, padT=.09, padR=.09, padB=o.stats==='none'?.09:(Hl>Wl?.30:.33);
+  const padL=.09, padT=.09, padR=.09, padB=o.stats==='none'?.09:o.card==='strip'?(150+(o.stats==='full'?0:-40))/Hl+.05:(Hl>Wl?.30:.33);
   const sc=Math.min(Wl*(1-padL-padR)/((x1-x0)*256||1e-9), Hl*(1-padT-padB)/((y1-y0)*256||1e-9)); let z=Math.log2(sc); z=Math.min(16.5,Math.max(3,z));
   const ws=256*Math.pow(2,z), cx=(x0+x1)/2*ws, cy=(y0+y1)/2*ws, ox=cx-Wl*(padL+(1-padL-padR)/2), oy=cy-Hl*(padT+(1-padT-padB)/2);
   const P=c=>[(X(c[1])*ws-ox)*R,(Y(c[0])*ws-oy)*R];
@@ -3339,35 +3340,68 @@ async function renderPng(o,scaleOut=1){
   path(cs); g.strokeStyle='#fff'; g.lineWidth=lw+5*R; g.stroke(); g.strokeStyle='#0a0a0a40'; g.lineWidth=lw+7*R; g.globalCompositeOperation='destination-over'; g.stroke(); g.globalCompositeOperation='source-over';
   if(o.line==='grade'&&elev&&elev.ll&&elev.ll.length>1){ runsByClass().forEach(r=>{ path(elev.ll.slice(r.a,r.b+1)); g.strokeStyle=GRADE_CLS[r.c][1]; g.lineWidth=lw; g.stroke(); }); }
   else { path(cs); g.strokeStyle='#e8590c'; g.lineWidth=lw; g.stroke(); }
+  // decorations: direction chevrons, route points, km markers
+  const SP=cs.map(P);
+  if(o.chev==='1'){ const step=Math.max(70,Math.min(Wl,Hl)/11)*R; let acc=step/2;
+    for(let i=1;i<SP.length;i++){ const a=SP[i-1], b=SP[i], L=Math.hypot(b[0]-a[0],b[1]-a[1]); let t=0;
+      while(acc<=L-t+1e-6 && L>0){ t+=acc; acc=step; const f=t/L, x=a[0]+(b[0]-a[0])*f, y=a[1]+(b[1]-a[1])*f, an=Math.atan2(b[1]-a[1],b[0]-a[0]), q=lw*1.05;
+        g.save(); g.translate(x,y); g.rotate(an); g.beginPath(); g.moveTo(-q*.55,-q*.8); g.lineTo(q*.45,0); g.lineTo(-q*.55,q*.8); g.lineCap='round'; g.lineJoin='round'; g.lineWidth=5.5*R; g.strokeStyle='#0a0a0acc'; g.stroke(); g.lineWidth=3*R; g.strokeStyle='#fff'; g.stroke(); g.restore(); }
+      acc-=(L-t); } }
+  if(o.kms==='1'&&cs.length>1){ const cum=[0]; for(let i=1;i<cs.length;i++) cum.push(cum[i-1]+map.distance(cs[i-1],cs[i])); const tot=cum[cum.length-1]/1000, st=[1,2,5,10,20,25,50].find(v=>tot/v<=10)||100;
+    g.font=`700 ${11*R}px 'DM Sans',system-ui,sans-serif`; g.textAlign='center'; g.textBaseline='middle';
+    for(let k=st;k<tot-st*.3;k+=st){ const i=cum.findIndex(x=>x>=k*1000); if(i<1) continue; const p=SP[i], t=`${k} km`, w=g.measureText(t).width+12*R;
+      g.fillStyle='#fff'; g.beginPath(); g.roundRect(p[0]-w/2,p[1]-lw*2.4-9*R,w,18*R,9*R); g.fill(); g.strokeStyle='#0a0a0a55'; g.lineWidth=1*R; g.stroke(); g.fillStyle='#1a1f1c'; g.fillText(t,p[0],p[1]-lw*2.4); }
+    g.textAlign='left'; g.textBaseline='alphabetic'; }
+  if(o.wpts==='1') pts.forEach((pt,i)=>{ if(i===0||i===pts.length-1) return; const p=P([pt.lat,pt.lng]), r=lw*1.15;
+    g.beginPath(); g.arc(p[0],p[1],r,0,7); g.fillStyle='#fff'; g.fill(); g.lineWidth=2.5*R; g.strokeStyle='#1a1f1c'; g.stroke();
+    g.fillStyle='#1a1f1c'; g.font=`800 ${r*1.05}px 'DM Sans',system-ui,sans-serif`; g.textAlign='center'; g.textBaseline='middle'; g.fillText(String(i),p[0],p[1]+.5*R); g.textAlign='left'; g.textBaseline='alphabetic'; });
   // start / finish
   const A=P(cs[0]), Z=P(cs[cs.length-1]), loop=map.distance(cs[0],cs[cs.length-1])<60, rr=lw*1.7;
   const dot=(p,fill,ring)=>{ g.beginPath(); g.arc(p[0],p[1],rr,0,7); g.fillStyle=fill; g.fill(); g.lineWidth=3*R; g.strokeStyle=ring; g.stroke(); };
   if(!loop){ dot(Z,'#0a0a0a','#fff'); g.save(); g.beginPath(); g.arc(Z[0],Z[1],rr*.62,0,7); g.clip(); const q=rr*.62/2; for(let i=-2;i<2;i++) for(let j=-2;j<2;j++) if((i+j)&1){ g.fillStyle='#fff'; g.fillRect(Z[0]+i*q,Z[1]+j*q,q,q); } g.restore(); }
   dot(A,'#2f9e44','#fff'); g.beginPath(); g.moveTo(A[0]-rr*.28,A[1]-rr*.42); g.lineTo(A[0]+rr*.45,A[1]); g.lineTo(A[0]-rr*.28,A[1]+rr*.42); g.closePath(); g.fillStyle='#fff'; g.fill();
   // stats card
-  const F=(px,w,fam)=>`${w} ${px*R}px ${fam}`, name=(window.__curRouteName||'').trim();
+  const F=(px,w,fam)=>`${w} ${px*R}px ${fam}`, name=(o.name||window.__curRouteName||'').trim();
   if(o.stats!=='none'){
     const km=$('sDist').textContent.trim(), up=$('sUp').textContent.trim(), tm=$('sTime').textContent.trim();
-    const items=[[km,'km'],[up,'m w górę'],[tm,'czas']].filter(x=>x[0]&&x[0]!=='–');
-    const pad=18*R, cw=Math.min(Wl*.62,470)*R, colW=(cw-2*pad)/Math.max(1,items.length), full=o.stats==='full'&&elev&&elev.h&&elev.h.length>2;
-    const ch=(name?26:0)*R+56*R+(full?76*R:0)+pad*2+14*R, bx=W-cw-24*R, by=H-ch-24*R;
-    g.save(); g.shadowColor='#0005'; g.shadowBlur=24*R; g.shadowOffsetY=6*R; g.fillStyle='rgba(12,13,12,.86)'; g.beginPath(); g.roundRect(bx,by,cw,ch,18*R); g.fill(); g.restore();
-    let yy=by+pad;
-    g.fillStyle='#7c9082'; g.fillRect(bx+pad,yy,34*R,3*R);   // accent tick
-    g.textBaseline='top';
-    if(name){ g.fillStyle='#f1f1ef'; g.font=F(15,700,"'DM Sans',system-ui,sans-serif"); let t=name; while(g.measureText(t).width>cw-2*pad-90*R&&t.length>4) t=t.slice(0,-2); if(t!==name) t+='…'; g.fillText(t,bx+pad,yy+10*R); yy+=26*R; }
-    g.font=F(14,400,"'Anton','Impact',sans-serif"); g.fillStyle='#9aab9e'; g.textAlign='right'; g.fillText('OUTRIDER',bx+cw-pad,by+pad+8*R); g.textAlign='left';
-    yy+=14*R;
-    items.forEach(([v,l],i)=>{ const x=bx+pad+i*colW; g.fillStyle='#fff'; g.font=F(34,400,"'Anton','Impact',sans-serif"); g.fillText(v,x,yy); g.fillStyle='#a9b3ac'; g.font=F(10.5,700,"'DM Sans',system-ui,sans-serif"); g.fillText(l.toUpperCase(),x,yy+42*R); });
-    yy+=56*R+(full?20*R:6*R);
-    if(full){ const h=elev.h, d=elev.d, mn=Math.min(...h), mx=Math.max(...h), pw=cw-2*pad, ph=50*R, px=bx+pad, py=yy, D=d[d.length-1]||1;
-      g.beginPath(); h.forEach((v,i)=>{ const x=px+d[i]/D*pw, y=py+ph-(v-mn)/((mx-mn)||1)*ph; i?g.lineTo(x,y):g.moveTo(x,y); }); g.lineTo(px+pw,py+ph); g.lineTo(px,py+ph); g.closePath();
-      const gr=g.createLinearGradient(0,py,0,py+ph); gr.addColorStop(0,'rgba(124,144,130,.75)'); gr.addColorStop(1,'rgba(124,144,130,.08)'); g.fillStyle=gr; g.fill();
-      g.beginPath(); h.forEach((v,i)=>{ const x=px+d[i]/D*pw, y=py+ph-(v-mn)/((mx-mn)||1)*ph; i?g.lineTo(x,y):g.moveTo(x,y); }); g.strokeStyle='#c9d4cc'; g.lineWidth=1.6*R; g.stroke();
-      g.fillStyle='#a9b3ac'; g.font=F(9.5,600,"'DM Sans',system-ui,sans-serif"); g.textBaseline='bottom'; g.fillText(`max ${Math.round(mx)} m n.p.m.`,px,py-3*R); g.textAlign='right'; g.fillText(`min ${Math.round(mn)} m`,px+pw,py-3*R); g.textAlign='left'; g.textBaseline='top'; }
+    const items=[[km,'km'],[up,'m w górę'],[tm,'czas']].filter(x=>x[0]&&x[0]!=='–'), full=o.stats==='full'&&elev&&elev.h&&elev.h.length>2;
+    const light=o.card==='light', fg=light?'#141815':'#fff', mut=light?'#5b665e':'#a9b3ac', ANT="'Anton','Impact',sans-serif", DM="'DM Sans',system-ui,sans-serif";
+    // elevation profile with max/min marked where they really are
+    const prof=(px,py,pw,ph,line,fill1,fill2,lab)=>{ const h=elev.h, d=elev.d, D=d[d.length-1]||1; let mx=0,mn=0; h.forEach((v,i)=>{ if(v>h[mx]) mx=i; if(v<h[mn]) mn=i; });
+      const lo=h[mn], hi=h[mx], X_=i=>px+d[i]/D*pw, Y_=v=>py+ph-(v-lo)/((hi-lo)||1)*ph;
+      g.beginPath(); h.forEach((v,i)=>i?g.lineTo(X_(i),Y_(v)):g.moveTo(X_(i),Y_(v))); g.lineTo(px+pw,py+ph); g.lineTo(px,py+ph); g.closePath();
+      const gr=g.createLinearGradient(0,py,0,py+ph); gr.addColorStop(0,fill1); gr.addColorStop(1,fill2); g.fillStyle=gr; g.fill();
+      g.beginPath(); h.forEach((v,i)=>i?g.lineTo(X_(i),Y_(v)):g.moveTo(X_(i),Y_(v))); g.strokeStyle=line; g.lineWidth=1.6*R; g.stroke();
+      g.font=`700 ${9.5*R}px ${DM}`; g.fillStyle=lab; g.textBaseline='bottom';
+      const tag=(i,t,up)=>{ const x=X_(i), y=Y_(h[i]); g.beginPath(); g.arc(x,y,2.6*R,0,7); g.fill(); const w=g.measureText(t).width; const tx=Math.max(px,Math.min(px+pw-w,x-w/2)); g.textBaseline=up?'bottom':'top'; g.fillText(t,tx,up?y-5*R:y+5*R); };
+      tag(mx,`max ${Math.round(hi)} m`,true); tag(mn,`min ${Math.round(lo)} m`,false); g.textBaseline='top'; };
+    if(o.card==='poster'){   // big numbers straight on the map, right-aligned
+      let yy=H-30*R; g.textAlign='right'; g.textBaseline='alphabetic';
+      const sh=t=>{ g.save(); g.shadowColor='#fff'; g.shadowBlur=14*R; g.fillText(t[0],t[1],t[2]); g.restore(); g.fillText(t[0],t[1],t[2]); };
+      [...items].reverse().forEach(([v,l])=>{ g.fillStyle='#141815'; g.font=`${64*R}px ${ANT}`; const lx=W-30*R; g.font=`700 ${13*R}px ${DM}`; const lw2=g.measureText(l.toUpperCase()).width; g.fillStyle='#4a564e'; sh([l.toUpperCase(),lx,yy]); g.font=`${64*R}px ${ANT}`; g.fillStyle='#141815'; sh([v,lx-lw2-10*R,yy]); yy-=70*R; });
+      if(name){ g.font=`800 ${16*R}px ${DM}`; g.fillStyle='#141815'; sh([name.toUpperCase(),W-30*R,yy+8*R]); yy-=22*R; }
+      g.fillStyle='#7c9082'; g.fillRect(W-30*R-60*R,yy+4*R,60*R,4*R); g.textAlign='left'; }
+    else if(o.card==='strip'){   // full-width band along the bottom
+      const bh=(full?150:110)*R, by=H-bh; g.fillStyle='rgba(12,13,12,.9)'; g.fillRect(0,by,W,bh); g.fillStyle='#7c9082'; g.fillRect(0,by,W,3*R);
+      const pad=26*R; let x=pad; g.textBaseline='top';
+      if(name){ g.fillStyle='#fff'; g.font=`800 ${14*R}px ${DM}`; g.fillText(name.toUpperCase(),pad,by+18*R); }
+      g.font=`${13*R}px ${ANT}`; g.fillStyle='#9aab9e'; g.textAlign='right'; g.fillText('OUTRIDER',W-pad,by+18*R); g.textAlign='left';
+      const ny=by+(name?44:28)*R; items.forEach(([v,l])=>{ g.fillStyle='#fff'; g.font=`${40*R}px ${ANT}`; g.fillText(v,x,ny); const vw=g.measureText(v).width; g.fillStyle='#a9b3ac'; g.font=`700 ${10.5*R}px ${DM}`; g.fillText(l.toUpperCase(),x,ny+48*R); x+=Math.max(vw,g.measureText(l.toUpperCase()).width)+34*R; });
+      if(full){ const px=Math.max(x+10*R,W*.45), pw=W-pad-px; if(pw>120*R) prof(px,ny+14*R,pw,bh-(ny-by)-36*R,'#c9d4cc','rgba(124,144,130,.75)','rgba(124,144,130,.05)','#c9d4cc'); } }
+    else {   // card bottom-right (dark or light)
+      const pad=18*R, cw=Math.min(Wl*.62,470)*R, colW=(cw-2*pad)/Math.max(1,items.length);
+      const ch=(name?26:0)*R+56*R+(full?84*R:0)+pad*2+14*R, bx=W-cw-24*R, by=H-ch-24*R;
+      g.save(); g.shadowColor='#0005'; g.shadowBlur=24*R; g.shadowOffsetY=6*R; g.fillStyle=light?'rgba(255,255,255,.94)':'rgba(12,13,12,.86)'; g.beginPath(); g.roundRect(bx,by,cw,ch,18*R); g.fill(); g.restore();
+      let yy=by+pad; g.fillStyle='#7c9082'; g.fillRect(bx+pad,yy,34*R,3*R); g.textBaseline='top';
+      if(name){ g.fillStyle=fg; g.font=`700 ${15*R}px ${DM}`; let t=name; while(g.measureText(t).width>cw-2*pad-90*R&&t.length>4) t=t.slice(0,-2); if(t!==name) t+='…'; g.fillText(t,bx+pad,yy+10*R); yy+=26*R; }
+      g.font=`${14*R}px ${ANT}`; g.fillStyle=light?'#7c9082':'#9aab9e'; g.textAlign='right'; g.fillText('OUTRIDER',bx+cw-pad,by+pad+8*R); g.textAlign='left';
+      yy+=14*R;
+      items.forEach(([v,l],i)=>{ const x=bx+pad+i*colW; g.fillStyle=fg; g.font=`${34*R}px ${ANT}`; g.fillText(v,x,yy); g.fillStyle=mut; g.font=`700 ${10.5*R}px ${DM}`; g.fillText(l.toUpperCase(),x,yy+42*R); });
+      yy+=56*R+22*R;
+      if(full) prof(bx+pad,yy,cw-2*pad,50*R,light?'#3d4a41':'#c9d4cc',light?'rgba(124,144,130,.55)':'rgba(124,144,130,.75)',light?'rgba(124,144,130,.05)':'rgba(124,144,130,.08)',mut); }
   }
   // attribution (required by the map data licences)
-  if(o.base!=='plain'){ g.font=F(9,500,"system-ui,sans-serif"); g.fillStyle='rgba(20,20,20,.62)'; g.textBaseline='bottom'; g.fillText('© Mapy.com · Seznam.cz a.s. a další · © OpenStreetMap',12*R,H-10*R); }
+  if(o.base!=='plain'){ g.font=F(9,500,"system-ui,sans-serif"); g.fillStyle='rgba(20,20,20,.62)'; g.textBaseline='bottom'; const ay=o.stats!=='none'&&o.card==='strip'?H-((o.stats==='full'&&elev&&elev.h&&elev.h.length>2)?150:110)*R-6*R:H-10*R; g.fillText('© Mapy.com · Seznam.cz a.s. a další · © OpenStreetMap',12*R,ay); }
   return cv;
 }
 function pngDlg(){
@@ -3376,15 +3410,17 @@ function pngDlg(){
   const seg=(k,map_)=>`<div class="pngSeg" data-k="${k}">${Object.entries(map_).map(([v,t])=>`<button data-v="${v}" class="${PNG_OPT[k]===v?'on':''}">${Array.isArray(t)?t[2]:t}</button>`).join('')}</div>`;
   d.innerHTML=`<div class="hcard pngCard"><button class="hx" data-p="x">✕</button><h3>Eksport PNG</h3>
     <div class="pngWrap"><div class="pngPrev"><canvas id="pngCv"></canvas><span id="pngBusy">Rysuję…</span></div>
-    <div class="pngOpts"><label>Format</label>${seg('fmt',PNG_FMT)}<label>Podkład</label>${seg('base',PNG_BASE)}<label>Trasa</label>${seg('line',{grade:'Nachylenie',solid:'Jeden kolor'})}<label>Parametry</label>${seg('stats',{full:'Z profilem',mini:'Same liczby',none:'Bez'})}
+    <div class="pngOpts"><label>Format</label>${seg('fmt',PNG_FMT)}<label>Podkład</label>${seg('base',PNG_BASE)}<label>Trasa</label>${seg('line',{grade:'Nachylenie',solid:'Jeden kolor'})}<label>Parametry</label>${seg('stats',{full:'Z profilem',mini:'Same liczby',none:'Bez'})}<label>Tabelka</label>${seg('card',PNG_CARD)}<label>Dodatki</label><div class="pngSeg pngTog">${[['chev','Szewrony kierunku'],['wpts','Punkty trasy'],['kms','Znaczniki km']].map(([k,t])=>`<button data-t="${k}" class="${PNG_OPT[k]==='1'?'on':''}">${t}</button>`).join('')}</div>
     <div class="garRow"><button class="hbtn" data-p="save">${ICON.download} Zapisz PNG</button>${navigator.canShare?`<button class="hbtn sec" data-p="share">Udostępnij</button>`:''}</div></div></div></div>`;
   d.hidden=false;
-  let seq=0;
+  let seq=0; PNG_OPT.name=(window.__curRouteName||'').trim();
+  if(!PNG_OPT.name) suggestName().then(r=>{ if(r&&r.name&&!$('pngDlg').hidden){ PNG_OPT.name=r.name; prev(); } }).catch(()=>{});
   const prev=async()=>{ const my=++seq; $('pngBusy').hidden=false; try{ await document.fonts.load("40px Anton"); const cv=await renderPng(PNG_OPT,.3); if(my!==seq) return; const p=$('pngCv'); p.width=cv.width; p.height=cv.height; p.getContext('2d').drawImage(cv,0,0); }catch(e){ toast(e.message); } if(my===seq) $('pngBusy').hidden=true; };
   const full=async()=>{ $('pngBusy').hidden=false; $('pngBusy').textContent='Rysuję w pełnej jakości…'; try{ await document.fonts.load("40px Anton"); const cv=await renderPng(PNG_OPT,1); return await new Promise(ok=>cv.toBlob(ok,'image/png')); } finally{ $('pngBusy').hidden=true; $('pngBusy').textContent='Rysuję…'; } };
-  const fname=()=>((window.__curRouteName||'Outrider trasa').replace(/[^\wąćęłńóśźżĄĆĘŁŃÓŚŹŻ-]+/g,'_').slice(0,50))+'.png';
+  const fname=()=>((PNG_OPT.name||window.__curRouteName||'Outrider trasa').replace(/[^\wąćęłńóśźżĄĆĘŁŃÓŚŹŻ-]+/g,'_').slice(0,50))+'.png';
   d.onclick=async e=>{ if(e.target===d||e.target.closest('[data-p=x]')){ d.hidden=true; return; }
-    const b=e.target.closest('.pngSeg button'); if(b){ const k=b.parentNode.dataset.k; PNG_OPT[k]=b.dataset.v; LS.set('pngOpt',PNG_OPT); b.parentNode.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b)); prev(); return; }
+    const tb=e.target.closest('.pngTog button'); if(tb){ const k=tb.dataset.t; PNG_OPT[k]=PNG_OPT[k]==='1'?'0':'1'; LS.set('pngOpt',{...PNG_OPT,name:undefined}); tb.classList.toggle('on',PNG_OPT[k]==='1'); prev(); return; }
+    const b=e.target.closest('.pngSeg:not(.pngTog) button'); if(b){ const k=b.parentNode.dataset.k; PNG_OPT[k]=b.dataset.v; LS.set('pngOpt',{...PNG_OPT,name:undefined}); b.parentNode.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b)); prev(); return; }
     const a=e.target.closest('[data-p]'); if(!a) return;
     try{ const blob=await full(); if(!blob) throw new Error('Nie udało się narysować obrazka');
       if(a.dataset.p==='share'){ const f=new File([blob],fname(),{type:'image/png'}); if(navigator.canShare({files:[f]})){ try{ await navigator.share({files:[f],title:window.__curRouteName||'Outrider'}); }catch(_){} return; } }
