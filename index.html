@@ -1559,17 +1559,22 @@ async function recompute(){
       msg('Wyznaczam trasę…');
       const coords = await routeChunk(pts.slice(i,j+1), rtOf(pts[i+1]));
       if(my!==reqId) return;
+      // a span hanging off an imported (GPX/Strava) track: if the router can only join it by a long way round
+      // (the imported path is not in the map's data), join with straight lines instead of a wild detour
+      const fixedEdge=k=>pts[k]&&(pts[k].track||pts[k].aux||(pts[k+1]&&pts[k+1].track));
+      if(fixedEdge(i)||fixedEdge(j)){ let rl=0, sl=0; for(let q=1;q<coords.length;q++) rl+=map.distance(coords[q-1],coords[q]); for(let q=i+1;q<=j;q++) sl+=map.distance([pts[q-1].lat,pts[q-1].lng],[pts[q].lat,pts[q].lng]);
+        if(rl>sl*2.5+400){ for(let q=i+1;q<=j;q++){ pts[q].snap=false; pts[q].offTrail=true; } toast('Do importowanego śladu nie ma drogi w mapie → łączę prostą linią'); return recompute(); } }
       // off-trail only when there is no ordinary way: the router could not get within 80 m of the point (a click a bit beside a path is just snapped to it) that leg becomes a straight line (🧲 can glue it to the heatmap)
       // Mapy.com joins a point it cannot reach with a long straight connector (no road there): a straight piece ≥150 m that ends at the
       // point counts as off-trail too. A point 80 m+ away from the whole route is off-trail as well.
       // pencil points: glue each onto the nearest piece of real path the router found (not the straight connector to the sketch)
       let glued=false;
-      for(let k=i?i+1:0;k<=j;k++){ const p=pts[k]; if(!p.pen) continue; delete p.pen; let best=Infinity, at=null;
+      for(let k=i?i+1:0;k<=j;k++){ const p=pts[k]; if(!p.pen||fixedEdge(k)) continue; delete p.pen; let best=Infinity, at=null;
         for(const c of coords){ const d=map.distance([p.lat,p.lng],c); if(d>3 && d<best){ best=d; at=c; } }
         const self=coords.some(c=>map.distance([p.lat,p.lng],c)<=3);
         if(at && best<160 && (self || best>3)){ p.lat=at[0]; p.lng=at[1]; glued=true; } }
       if(glued) return recompute();
-      const off=[]; for(let k=i;k<=j;k++){ const p=pts[k]; if(p.heatFail) continue; let best=Infinity, bq=-1;
+      const off=[]; for(let k=i;k<=j;k++){ const p=pts[k]; if(p.heatFail||fixedEdge(k)) continue; let best=Infinity, bq=-1;
         for(let q=0;q<coords.length;q++){ const d=map.distance([p.lat,p.lng],coords[q]); if(d<best){ best=d; bq=q; } }
         const seg=q2=>q2>=0&&q2+1<coords.length?map.distance(coords[q2],coords[q2+1]):0;
         const connector = best<8 && Math.max(seg(bq-1),seg(bq))>=150;
