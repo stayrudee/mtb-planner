@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Outrider – Strava heatmap bridge
 // @namespace    https://stayrudee.github.io/mtb-planner/
-// @version      2.1
+// @version      2.2
 // @description  Lets Outrider load Strava Global Heatmap tiles with your own Strava login (like the Strava Heatmap extension does) and open short Mapy.com links.
 // @match        https://stayrudee.github.io/mtb-planner/*
 // @match        https://www.strava.com/maps/global-heatmap*
@@ -12,6 +12,8 @@
 // @connect      content-a.strava.com
 // @connect      mapy.com
 // @connect      mapy.cz
+// @connect      www.strava.com
+// @connect      strava.app.link
 // @downloadURL  https://stayrudee.github.io/mtb-planner/tools/outrider-strava.user.js
 // @updateURL    https://stayrudee.github.io/mtb-planner/tools/outrider-strava.user.js
 // @run-at       document-end
@@ -52,7 +54,7 @@
   const okMapy = /^https:\/\/(www\.)?mapy\.(com|cz)\/s\/[A-Za-z0-9]{3,20}$/;   // short Mapy.com links → the page tells the full route address
   const hello = async () => {
     const at = await getV('heatCookieAt', 0), miss = await getV('heatCookieMissing', '');
-    window.postMessage({ type: 'outrider-heat-ready', v: 2.1, mapy: true, ok: !!xhr, pass: at ? Math.round((Date.now() - at) / 3600e3 * 10) / 10 : null, miss }, '*');
+    window.postMessage({ type: 'outrider-heat-ready', v: 2.2, mapy: true, strava: true, ok: !!xhr, pass: at ? Math.round((Date.now() - at) / 3600e3 * 10) / 10 : null, miss }, '*');
   };
   window.addEventListener('message', async (e) => {
     const d = e.data;
@@ -65,6 +67,17 @@
         onload: (r) => { let b = r.status === 200 ? r.response : null; if (b && !(b instanceof ArrayBuffer) && b.buffer) b = b.buffer;
           const fin = r.finalUrl && !okMapy.test(r.finalUrl) ? new TextEncoder().encode('<!--final ' + r.finalUrl + ' -->').buffer : null;
           reply(b || fin ? 200 : r.status, b || fin); },
+        onerror: () => reply(0, null), ontimeout: () => reply(0, null) });
+      return;
+    }
+    // a Strava route / your own activity as GPX (the same 'Export GPX' as on strava.com, with your login), and app share links
+    const okSt = /^https:\/\/www\.strava\.com\/(routes|activities)\/\d+\/export_gpx$/, okSl = /^https:\/\/strava\.app\.link\/[A-Za-z0-9]{4,30}$/;
+    if (typeof d.url === 'string' && (okSt.test(d.url) || okSl.test(d.url))) {
+      xhr({ method: 'GET', url: d.url, responseType: 'arraybuffer', anonymous: false, withCredentials: true, timeout: 20000,
+        onload: (r) => { let b = r.status === 200 ? r.response : null; if (b && !(b instanceof ArrayBuffer) && b.buffer) b = b.buffer;
+          const fin = okSl.test(d.url) && r.finalUrl ? '<!--final ' + r.finalUrl + ' -->' : '';
+          if (b && fin) { const t = new TextEncoder().encode(fin), m = new Uint8Array(t.length + b.byteLength); m.set(t); m.set(new Uint8Array(b), t.length); b = m.buffer; }
+          reply(b ? 200 : r.status, b); },
         onerror: () => reply(0, null), ontimeout: () => reply(0, null) });
       return;
     }

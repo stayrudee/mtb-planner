@@ -1133,12 +1133,12 @@ let updNagged=false;
 function scriptUpd(){
   let n=$('heatNag'); if(!n){ n=document.createElement('div'); n.id='heatNag'; document.body.appendChild(n); }
   const url=new URL('tools/outrider-strava.user.js',location.href).href+'?v='+Date.now();
-  n.innerHTML=`<span class="hnI">⟳</span><div><b>Nowa wersja skryptu Outrider (2.1)</b><small>Dodaje otwieranie skróconych linków mapy.com/s/…. Stuknij „Aktualizuj”, potem w Tampermonkey / Userscripts potwierdź „Aktualizuj / Install” i odśwież tę stronę.</small></div>
+  n.innerHTML=`<span class="hnI">⟳</span><div><b>Nowa wersja skryptu Outrider (2.2)</b><small>Dodaje import z linków Stravy i skróconych linków mapy.com/s/…. Stuknij „Aktualizuj”, potem w Tampermonkey / Userscripts potwierdź „Aktualizuj / Install” i odśwież tę stronę.</small></div>
     <a class="hnB" href="${url}" target="_blank" rel="noopener">Aktualizuj</a><button class="hnX" aria-label="Zamknij">✕</button>`;
   n.hidden=false; n.querySelector('.hnX').onclick=()=>n.hidden=true; n.querySelector('.hnB').onclick=()=>setTimeout(()=>n.hidden=true,400);
 }
 addEventListener('message',e=>{ const d=e.data; if(!d||typeof d!=='object') return;
-  if(d.type==='outrider-heat-ready'){ const was=bridge.ready; bridge.ready=!!d.ok; bridge.v=d.v; if(!was&&bridge.ready&&typeof heatCheck==='function') heatCheck(false,true);  if(d.v&&parseFloat(d.v)<2.1&&!updNagged){ updNagged=true; setTimeout(scriptUpd,1200); } }
+  if(d.type==='outrider-heat-ready'){ const was=bridge.ready; bridge.ready=!!d.ok; bridge.v=d.v; if(!was&&bridge.ready&&typeof heatCheck==='function') heatCheck(false,true);  if(d.v&&parseFloat(d.v)<2.2&&!updNagged){ updNagged=true; setTimeout(scriptUpd,1200); } }
   if(d.type==='outrider-heat-res' && bridge.wait.has(d.id)){ const w=bridge.wait.get(d.id); bridge.wait.delete(d.id); clearTimeout(w.t); d.status===200&&d.body ? w.ok(d.body) : w.no(Object.assign(new Error('HTTP '+d.status),{status:d.status})); } });
 postMessage({type:'outrider-heat-ping'},'*'); setTimeout(()=>postMessage({type:'outrider-heat-ping'},'*'),1200);
 function bridgeFetch(url){ return new Promise((ok,no)=>{ const id=++bridge.seq; bridge.wait.set(id,{ok,no,t:setTimeout(()=>{ bridge.wait.delete(id); no(Object.assign(new Error('timeout'),{status:0})); },6000)}); postMessage({type:'outrider-heat-req',id,url},'*'); }); }
@@ -3286,7 +3286,39 @@ async function unshortMapy(url){   // mapy.com/s/… → full address; the page 
   const t=new TextDecoder().decode(buf), m=t.match(/property="og:url"\s+content="([^"]+)"/)||t.match(/content="([^"]+)"\s+property="og:url"/)||t.match(/<!--final (\S+) -->/)||t.match(/https:\/\/mapy\.(?:com|cz)\/[^"'\s]*[?&]rc=[^"'\s]+/);
   if(!m) throw new Error('nourl'); return (m[1]||m[0]).replace(/&amp;/g,'&');
 }
+// ---------- Strava links: a route (anyone's you can see) or your own activity → GPX, the same file as 'Export GPX' on strava.com ----------
+function bridgeGet(url,ms=20000){ if(!bridge.ready) return Promise.reject(new Error('nobridge'));
+  return new Promise((ok,no)=>{ const id=++bridge.seq; bridge.wait.set(id,{ok,no,t:setTimeout(()=>{ bridge.wait.delete(id); no(new Error('timeout')); },ms)}); postMessage({type:'outrider-heat-req',id,url},'*'); }); }
+function gpxToRoute(text,name){
+  const doc=new DOMParser().parseFromString(text,'application/xml');
+  const tp=[...doc.querySelectorAll('trkpt,rtept')].map(n=>[+n.getAttribute('lat'),+n.getAttribute('lon')]).filter(c=>isFinite(c[0])&&isFinite(c[1]));
+  if(tp.length<2) return false; name=(doc.querySelector('metadata > name, trk > name, rte > name')?.textContent||name||'Trasa').trim();
+  commit(); pts=[{lat:tp[0][0],lng:tp[0][1],snap:false,name:'Start'},{lat:tp[tp.length-1][0],lng:tp[tp.length-1][1],snap:false,track:tp,name}];
+  window.__curRouteName=name; recompute(); map.fitBounds(L.latLngBounds(tp),{padding:[30,30]}); return name;
+}
+async function importStrava(txt){
+  let m=String(txt).match(/https?:\/\/(?:www\.)?strava\.(?:com|app\.link)\/[^\s]*/i); if(!m) return false; let u=m[0].replace(/[).,]+$/,'');
+  if(/strava\.app\.link/.test(u)){ try{ const t=new TextDecoder().decode(await bridgeGet(u)); const r=t.match(/strava\.com\/(routes|activities)\/(\d+)/); if(!r) throw 0; u=`https://www.strava.com/${r[1]}/${r[2]}`; }
+    catch(e){ stravaHelp(u,'applink'); return false; } }
+  const r=u.match(/strava\.com\/(routes|activities|athletes)\/(\d+)/); if(!r){ toast('Ten link Stravy nie prowadzi do trasy ani aktywności.'); return false; }
+  if(r[1]==='athletes'){ stravaHelp(`https://www.strava.com/athletes/${r[2]}/routes`,'athlete'); return false; }
+  const exp=`https://www.strava.com/${r[1]}/${r[2]}/export_gpx`;
+  try{ toast('Pobieram trasę ze Stravy…'); const t=new TextDecoder().decode(await bridgeGet(exp)); if(!/<gpx/i.test(t)) throw new Error('login');
+    const nm=gpxToRoute(t,(r[1]==='routes'?'Strava trasa ':'Strava ')+r[2]); if(!nm) throw new Error('empty'); toast('Ze Stravy: '+nm); return true; }
+  catch(e){ stravaHelp(exp, e.message==='nobridge'?'none':(parseFloat(bridge.v||0)<2.2?'old':(e.message==='login'||/40[13]/.test(e.message)?'login':(r[1]==='activities'?'notmine':'fail')))); return false; }
+}
+function stravaHelp(url,why,orig){
+  const keep=orig||($('impUrl')&&$('impUrl').value)||''; impDlg(); if(keep) $('impUrl').value=keep; const n=$('impDlg').querySelector('.hnote'); n.style.color='var(--ink)';
+  n.innerHTML= why==='athlete' ? `To profil zawodnika, a nie jedna trasa. <a href="${url}" target="_blank" rel="noopener">Otwórz jego trasy</a>, wybierz trasę i wklej tutaj jej link (strava.com/routes/…).`
+    : why==='applink' ? `To link z aplikacji Strava. Otwórz go, a potem skopiuj adres strava.com/routes/… lub /activities/… i wklej tutaj.`
+    : (why==='none'?'Import ze Stravy działa automatycznie z dodatkiem Outrider (Tampermonkey na komputerze, Userscripts na iPadzie). '
+      : why==='old'?'Zaktualizuj skrypt Outrider do wersji 2.2. '
+      : why==='login'?'Strava nie wpuściła – zaloguj się na strava.com w tej przeglądarce. '
+      : why==='notmine'?'Strava pozwala pobrać GPX tylko z własnych aktywności (z cudzej najpierw zrób trasę: „Utwórz trasę” na stronie aktywności). '
+      : 'Nie udało się pobrać trasy. ')+`Możesz też <a href="${url}" target="_blank" rel="noopener">pobrać GPX ze Stravy</a> i wybrać plik przyciskiem „Plik GPX” powyżej.`;
+}
 async function importMapy(txt){
+  if(/strava\.(com|app\.link)/i.test(txt)) return importStrava(txt);
   let r=parseMapyLink(txt);
   if(r.short){ try{ toast('Otwieram skrócony link…'); r=parseMapyLink(await unshortMapy(r.short)); }
     catch(e){ const v=bridge.v||0; impShortHelp(r.short, e.message==='nobridge'?'none':(e.message==='nourl'?'nourl':(parseFloat(v)<2.1?'old':'fail'))); return false; } }
@@ -3300,10 +3332,10 @@ function impDlg(){
   let d=$('impDlg'); if(!d){ d=document.createElement('div'); d.id='impDlg'; document.body.appendChild(d); }
   d.innerHTML=`<div class="hcard"><button class="hx" data-i="x">✕</button><h3>Importuj trasę</h3>
     <button class="hbtn impBig" data-i="file">${ICON.upload}<span>Plik GPX<small>z Mapy.com, Stravy, Komoota, Garmina…</small></span></button>
-    <div class="impOr">albo link z Mapy.com</div>
-    <div class="impRow"><input id="impUrl" type="url" placeholder="https://mapy.com/…" autocomplete="off"><button class="hbtn" data-i="go">Wczytaj</button></div>
+    <div class="impOr">albo link z Mapy.com lub Stravy</div>
+    <div class="impRow"><input id="impUrl" type="url" placeholder="mapy.com/… lub strava.com/routes/…" autocomplete="off"><button class="hbtn" data-i="go">Wczytaj</button></div>
     ${navigator.clipboard&&navigator.clipboard.readText?'<button class="hbtn sec" data-i="paste">Wklej ze schowka</button>':''}
-    <p class="hnote">Link z planowania trasy na mapy.com (pełny adres z paska). Skrócone linki mapy.com/s/… otwórz najpierw w przeglądarce.</p></div>`;
+    <p class="hnote">Mapy.com: link z planowania trasy (też skrócony mapy.com/s/…). Strava: link do trasy (strava.com/routes/…) albo Twojej aktywności. Skrócone linki i Strava działają przez skrypt Outrider.</p></div>`;
   d.hidden=false;
   d.onclick=async e=>{ const b=e.target.closest('[data-i]');
     if(e.target===d||(b&&b.dataset.i==='x')){ d.hidden=true; return; } if(!b) return;
@@ -3315,14 +3347,14 @@ function impDlg(){
 function impShortHelp(url,why){
   impDlg(); const n=$('impDlg').querySelector('.hnote'); $('impUrl').value=url;
   n.innerHTML=(why==='none'?'Skrócony link mapy.com/s/… da się otworzyć automatycznie tylko z dodatkiem Outrider (Tampermonkey na komputerze, aplikacja <b>Userscripts</b> w Safari na iPadzie). '
-    :why==='old'?'Zaktualizuj skrypt Outrider w Tampermonkey/Userscripts do wersji 2.1 – wtedy skrócone linki otworzą się same. '
+    :why==='old'?'Zaktualizuj skrypt Outrider w Tampermonkey/Userscripts do wersji 2.2 – wtedy skrócone linki otworzą się same. '
     :'Nie udało się odczytać trasy z tego linku. ')+
     `Albo: <a href="${url}" target="_blank" rel="noopener">otwórz link</a>, skopiuj pełny adres z paska przeglądarki i wklej go tutaj.`+
     (why!=='none'?'':` <a href="${US_URL}" target="_blank" rel="noopener">Zainstaluj skrypt</a>`);
   n.style.color='var(--ink)';
 }
 // paste a Mapy.com link anywhere on the page (outside text fields) → import it
-addEventListener('paste',e=>{ const t=e.target; if(t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'||t.isContentEditable)) return; const s=(e.clipboardData||{}).getData?e.clipboardData.getData('text'):''; if(/mapy\.(com|cz)/i.test(s)){ e.preventDefault(); importMapy(s); } });
+addEventListener('paste',e=>{ const t=e.target; if(t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'||t.isContentEditable)) return; const s=(e.clipboardData||{}).getData?e.clipboardData.getData('text'):''; if(/mapy\.(com|cz)|strava\.(com\/(routes|activities|athletes)|app\.link)/i.test(s)){ e.preventDefault(); importMapy(s); } });
 // drop a GPX file on the map
 addEventListener('dragover',e=>{ if([...(e.dataTransfer?.items||[])].some(i=>i.kind==='file')) e.preventDefault(); });
 addEventListener('drop',e=>{ const f=[...(e.dataTransfer?.files||[])].find(f=>/\.gpx$/i.test(f.name)); if(!f) return; e.preventDefault(); const dt=new DataTransfer(); dt.items.add(f); $('impf').files=dt.files; $('impf').dispatchEvent(new Event('change')); });
@@ -3663,7 +3695,7 @@ const TR = L.Control.extend({options:{position:'topright'},onAdd(){
   d.innerHTML=`<div class="trh"><div class="seg" id="tbType">
       <button data-v="bike_road" title="Gravel – drogi i szlaki rowerowe">${ICON.road}<span>Gravel</span></button><button data-v="bike_mountain" title="MTB – leśne drogi i ścieżki">${ICON.bike}<span>MTB</span></button><button data-v="foot_hiking" title="Hard – jak trasy piesze">${ICON.peak}<span>Hard</span></button></div></div>
     <div class="sum" id="tbSum" hidden></div><div class="miniW"><svg class="miniEl" id="tbElev" viewBox="0 0 300 46" preserveAspectRatio="none" hidden></svg><div id="miniTip" hidden></div></div>
-    <div class="exwrap"><div class="exrow exImp"><button class="gpxb" id="tbImp" title="Importuj plik GPX">${ICON.upload}<span>GPX</span></button><button class="gpxb" id="tbImpL" title="Wczytaj trasę z linku Mapy.com">${ICON.map}<span>Link Mapy</span></button><button class="gpxb" id="tbSave" title="Zapisz trasę / biblioteka tras">${ICON.save}<span>Trasy</span></button></div>
+    <div class="exwrap"><div class="exrow exImp"><button class="gpxb" id="tbImp" title="Importuj plik GPX">${ICON.upload}<span>GPX</span></button><button class="gpxb" id="tbImpL" title="Wczytaj trasę z linku Mapy.com lub Stravy">${ICON.link}<span>Link</span></button><button class="gpxb" id="tbSave" title="Zapisz trasę / biblioteka tras">${ICON.save}<span>Trasy</span></button></div>
     <div class="exrow exExp" id="exExp"><a class="gpxb mapyb" id="tbMapy" target="_blank" rel="noopener" title="Otwórz trasę w planerze Mapy.com">${ICON.compass}<span>Mapy</span></a><button class="gpxb" id="tbGpx" title="Eksport GPX">${ICON.download}<span>GPX</span></button><button class="gpxb garb" id="tbGar" title="Wyślij do Garmin Connect">${ICON.watch}<span>Garmin</span></button><a class="gpxb mapyb" id="tbGmap" target="_blank" rel="noopener" title="Start jako pinezka w Google Maps">${ICON.pin}<span>Start</span></a><button class="gpxb" id="tbShare" title="Udostępnij trasę linkiem">${ICON.link}<span>Link</span></button></div></div>`;
   L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d);
   return d; }});
