@@ -187,6 +187,9 @@ details summary{cursor:pointer;font-size:13px;color:var(--mut);margin-top:6px}
 #v3d .wp3 .wp.sel{outline:3px solid #7c9082;outline-offset:2px}
 #v3d .wp3del{position:absolute;left:40px;top:-14px;width:34px;height:34px;min-height:0;padding:0;border:0;border-radius:11px;background:#c92a2a;color:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px #0008}
 #v3d .wp3del .ic{width:18px;height:18px}
+.v3cam{max-height:calc(100% - 90px - env(safe-area-inset-top));overflow-y:auto;scrollbar-width:none}
+.v3cam::-webkit-scrollbar{display:none}
+#v3d .v3bar button{border-radius:var(--rad,12px);white-space:nowrap;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
 .v3sl{padding:6px 10px 8px;display:flex;flex-direction:column;gap:6px;font:600 12px 'DM Sans',system-ui,sans-serif}
 .v3sl span{display:flex;justify-content:space-between}
 .v3sl input{width:100%;accent-color:#7c9082}
@@ -277,6 +280,17 @@ details summary{cursor:pointer;font-size:13px;color:var(--mut);margin-top:6px}
 #rmBar{position:absolute;z-index:1000;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:4px;padding:5px;border-radius:16px;
   background:color-mix(in srgb,var(--card) 88%,transparent);border:1px solid var(--line);box-shadow:0 10px 30px #0004;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
 .rtTool{display:none!important}
+#map .leaflet-top.leaflet-right{z-index:1300}
+#map.trLow .leaflet-top.leaflet-right{top:56px}
+#map.trLow .tr{width:min(360px,calc(100vw - 100px))}
+@media(max-width:760px){ #rmBar{bottom:calc(30px + env(safe-area-inset-bottom))!important} }
+#heatNag{position:absolute!important;top:auto!important;bottom:var(--nagB,90px)}
+#mapSearch.msMini{width:42px!important;min-width:0!important}
+#mapSearch.msMini .msIn{padding:0;justify-content:center;cursor:pointer}
+#mapSearch.msMini:not(:focus-within) #msQ,#mapSearch.msMini:not(:focus-within) #msX{width:0;padding:0;border:0;flex:0 0 0;opacity:0}
+#mapSearch.msMini:focus-within{width:min(340px,calc(100vw - 170px))!important;z-index:1400}
+#mapSearch.msMini:focus-within .msIn{padding:0 10px;justify-content:flex-start}
+@media(max-width:760px){ #rmBar{bottom:calc(22px + env(safe-area-inset-bottom))} #map .leaflet-bottom.leaflet-right{margin-bottom:8px} }
 .wp.n.aux{transform:scale(.45);opacity:.9}
 #v3d .wp3 .wp.n.aux{transform:scale(.45)}
 /* tile seams: tiles overlap by 1 px, so Leaflet's 'plus-lighter' blending (meant to hide hairline gaps) would brighten the overlap into a white grid */
@@ -630,7 +644,7 @@ body:not(.acoustic) .acOnly{display:none!important}
 :root{--acc:#7c9082;--acc-hi:#9aab9e;--sand:#ced4bf;--acc-fg:#0a0a0a;--disp:'Anton','Impact','Arial Narrow Bold',sans-serif;--rad:14px}
 @media(prefers-color-scheme:dark){:root{--card:#111312;--line:#262a27;--bg:#0a0a0a;--mut:#9ba29c}}
 /* map overlays: same glassy card everywhere */
-.tb,.tr,#mapSearch .msIn,.mapLogo h1,.leaflet-control-zoom.leaflet-bar,#msList,.v3bar button,.dragBin,.selMag{border-radius:var(--rad)!important;border:1px solid var(--line)!important;
+.tb,.tr,#mapSearch .msIn,.mapLogo h1,.leaflet-control-zoom.leaflet-bar,#msList,.dragBin,.selMag{border-radius:var(--rad)!important;border:1px solid var(--line)!important;
   background:color-mix(in srgb,var(--card) 88%,transparent)!important;-webkit-backdrop-filter:blur(14px) saturate(1.2);backdrop-filter:blur(14px) saturate(1.2);box-shadow:0 8px 28px #0003,0 1px 2px #0002!important}
 .tb button,.leaflet-control-zoom.leaflet-bar a{background:transparent!important;border-color:var(--line)!important;transition:background .15s,color .15s,transform .12s}
 .tb button:hover:not(.on):not(:disabled),.leaflet-control-zoom.leaflet-bar a:hover{background:color-mix(in srgb,var(--acc) 18%,transparent)!important}
@@ -1133,7 +1147,7 @@ const bridge={ready:false, seq:0, wait:new Map(), v:null};
 let updNagged=false;
 // the Outrider userscript is older than this page needs → one tap: opening the .user.js makes Tampermonkey / Userscripts show 'Update'
 function scriptUpd(){
-  let n=$('heatNag'); if(!n){ n=document.createElement('div'); n.id='heatNag'; document.body.appendChild(n); }
+  const n=nagBox();
   const url=new URL('tools/outrider-strava.user.js',location.href).href+'?v='+Date.now();
   n.innerHTML=`<span class="hnI">⟳</span><div><b>Nowa wersja skryptu Outrider (2.3)</b><small>Dodaje import z linków Stravy i skróconych linków mapy.com/s/…. Stuknij „Aktualizuj”, potem w Tampermonkey / Userscripts potwierdź „Aktualizuj / Install” i odśwież tę stronę.</small></div>
     <a class="hnB" href="${url}" target="_blank" rel="noopener">Aktualizuj</a><button class="hnX" aria-label="Zamknij">✕</button>`;
@@ -1234,9 +1248,11 @@ function setStrava(){
 }
 // the map tiles load but the Strava heatmap does not → a clear prompt on the map to log in / set up
 let nagAt=0;
+function nagBox(){ let n=$('heatNag'); if(!n){ n=document.createElement('div'); n.id='heatNag'; map.getContainer().appendChild(n); L.DomEvent.disableClickPropagation(n); L.DomEvent.disableScrollPropagation(n); }
+  const rb=$('rmBar'); n.style.setProperty('--nagB',((rb&&rb.offsetHeight)||0)+(rb?34:14)+'px'); return n; }
 function heatNag(src,status){
   if(!$('stOn').checked || Date.now()-nagAt<90000) return; nagAt=Date.now();
-  let n=$('heatNag'); if(!n){ n=document.createElement('div'); n.id='heatNag'; document.body.appendChild(n); }
+  const n=nagBox();
   const ext=src==='ext', noBridge=ext&&!bridge.ready;
   const txt=!ext?'Proxy heatmapy nie odpowiada albo ciasteczka Stravy w nim wygasły.'
     : noBridge?(IS_CHROME?'Heatmapa Stravy potrzebuje dodatku Outrider w Chrome i zalogowania na strava.com.':'Na tym urządzeniu heatmapa Stravy działa tylko przez Twoje proxy (iPad nie ma rozszerzeń).')
@@ -3806,6 +3822,15 @@ $('tbUndo').onclick=undo; $('tbRedo').onclick=redo;
 { const box=document.createElement('div'); box.id='mapSearch';
   box.innerHTML=`<div class="msIn">${IC('M10.5 18a7.5 7.5 0 1 1 0-15 7.5 7.5 0 0 1 0 15z|M16 16l5 5')}<input id="msQ" type="search" placeholder="Szukaj miejsca…" autocomplete="off" enterkeyhint="search" aria-label="Szukaj miejsca"><button id="msX" hidden aria-label="Wyczyść">✕</button></div><div id="msList" role="listbox" hidden></div>`;
   map.getContainer().appendChild(box); L.DomEvent.disableClickPropagation(box); L.DomEvent.disableScrollPropagation(box);
+  // fit between the logo and the route card; no room → just a magnifier that opens on tap
+  const fit=()=>{ const mc=map.getContainer(); if(innerWidth<=760){ box.classList.remove('msMini'); box.style.width=''; mc.classList.remove('trLow'); return; }
+    const tr=document.querySelector('.tr'), mr=mc.getBoundingClientRect(), lg=document.querySelector('.mapLogo'), lr=lg?lg.getBoundingClientRect().right-mr.left:140;
+    // narrow map (iPad portrait with the panel open): the route card moves below the top row instead of covering the logo
+    const low=tr&&mr.width-(tr.offsetWidth||360)-20<lr+8; mc.classList.toggle('trLow',!!low);
+    const right=!low&&tr&&tr.offsetParent?tr.getBoundingClientRect().left-mr.left:mr.width-10, av=right-box.offsetLeft-12;
+    box.classList.toggle('msMini',av<180); box.style.width=av<180?'':Math.min(340,av)+'px'; };
+  new ResizeObserver(fit).observe(map.getContainer()); setTimeout(fit,300); addEventListener('resize',fit);
+  box.addEventListener('click',()=>{ if(box.classList.contains('msMini')) $('msQ').focus(); });
   const q=$('msQ'), list=$('msList'); let items=[], act=-1, t=null, seq=0, pin=null;
   const TYPE={'regional.municipality':'Miejscowość','regional.municipality_part':'Część miejscowości','regional.street':'Ulica','regional.address':'Adres','regional.region':'Region','regional.country':'Kraj',poi:'Miejsce',coordinate:'Współrzędne'};
   const show=()=>{ list.hidden=!items.length; list.innerHTML=items.map((it,i)=>`<div class="msItem${i===act?' act':''}" data-i="${i}" role="option"><b>${esc(it.name)}</b><small>${esc([TYPE[it.type]||it.label,it.location].filter(Boolean).join(' · '))}</small></div>`).join(''); };
@@ -4299,7 +4324,7 @@ $('tbAdd').onclick=()=>setAddMode(!addMode);
   }
   async function open3d(keep){   // keep = camera to keep: switching the map style cross-fades in place instead of flying away
     let gl; try{ gl=await loadLib(); }catch(e){ toast('⚠️ '+e.message); return; }
-    ov.hidden=false; document.body.classList.add('in3d'); edit3=false; $('v3Rm').classList.remove('open'); setTimeout(syncEdit,0); $('v3Menu').hidden=true; $('v3Lbl').classList.remove('on');
+    ov.hidden=false; document.body.classList.add('in3d'); setTimeout(placePad,0); edit3=false; $('v3Rm').classList.remove('open'); setTimeout(syncEdit,0); $('v3Menu').hidden=true; $('v3Lbl').classList.remove('on');
     CS=(routeRaw||[]).slice(); C=[0]; for(let i=1;i<CS.length;i++) C.push(C[i-1]+map.distance(CS[i-1],CS[i])); L0=C[C.length-1]||0; pos=0;
     const has=CS.length>1; $('v3Hud').hidden=!has; $('v3Rm').style.bottom=has?'':'calc(14px + env(safe-area-inset-bottom))'; $('v3Kt').textContent=(L0/1000).toFixed(1).replace('.',',');
     const cur=curRouteId&&libAll().find(r=>r.id===curRouteId); $('v3Name').textContent=cur?cur.name:(has?`${(L0/1000).toFixed(1).replace('.',',')} km · ↗${$('sUp').textContent} m`:'');
@@ -4409,6 +4434,10 @@ $('tbAdd').onclick=()=>setAddMode(!addMode);
     if(!m3.getLayer('heat')) addHeat(window.maplibregl); else m3.setLayoutProperty('heat','visibility',on?'visible':'none'); },50); };
   $('stOp').addEventListener('input',()=>{ if(m3&&m3.getLayer('heat')) m3.setPaintProperty('heat','raster-opacity',+$('stOp').value); });
   ['stAct','stCol','stSrc'].forEach(id=>$(id).addEventListener('change',()=>{ if(m3&&window.maplibregl) addHeat(window.maplibregl); }));
+  // the round pan pad goes right under the nav column; no room above the chart → it hides (dragging the map pans anyway)
+  function placePad(){ const cam=ov.querySelector('.v3cam'), pad=ov.querySelector('.v3pad'), hud=ov.querySelector('.v3hud'); if(!cam||!pad) return;
+    const top=cam.offsetTop+cam.offsetHeight+12, lim=(hud&&!hud.hidden?hud.offsetTop:ov.clientHeight)-10; pad.style.top=top+'px'; pad.style.display=top+110>lim?'none':''; }
+  addEventListener('resize',()=>{ if(!ov.hidden) placePad(); });
   let edit3=false, wp3=[], sel3=-1;
   function drawWp3(){
     wp3.forEach(m=>m.remove()); wp3=[]; if(!m3||!edit3||!window.maplibregl) return;
@@ -4784,7 +4813,8 @@ function hideSplash(then){
   $('splash').classList.add('out');
   setTimeout(()=>{ $('splash').hidden=true; forest.stop(); map.invalidateSize(); if(then) then(); },450);
 }
-$('spGo').onclick=()=>hideSplash(()=>{ if(!pts.length) msg('Przytrzymaj palec na mapie, żeby dodać start. Stuknięcie pokazuje informacje o miejscu.'); });
+// Send it = a fresh, empty route (the last one stays one tap away: 'Last route' or Cofnij)
+$('spGo').onclick=()=>hideSplash(()=>{ if(pts.length){ commit(); pts=[]; window.__curRouteName=''; recompute(); toast('Nowa trasa – Cofnij przywróci poprzednią'); } msg(DESK?'Kliknij mapę, żeby dodać start.':'Przytrzymaj palec na mapie, żeby dodać start. Stuknięcie pokazuje informacje o miejscu.'); });
 $('spLast').onclick=()=>hideSplash(()=>$('tbFit').click());
 $('spSaved').onclick=()=>hideSplash(()=>openLib(false));
 $('spOff').onchange=()=>LS.set('noSplash',$('spOff').checked);
