@@ -280,6 +280,25 @@ details summary{cursor:pointer;font-size:13px;color:var(--mut);margin-top:6px}
 #rmBar{position:absolute;z-index:1000;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:4px;padding:5px;border-radius:16px;
   background:color-mix(in srgb,var(--card) 88%,transparent);border:1px solid var(--line);box-shadow:0 10px 30px #0004;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
 .rtTool{display:none!important}
+#pngDlg{position:fixed;inset:0;z-index:5000;background:#0008;display:flex;align-items:center;justify-content:center;animation:fadeIn .2s}
+#pngDlg[hidden]{display:none}
+#pngDlg .hcard{position:relative;background:var(--card);color:var(--ink);border-radius:18px;box-shadow:0 20px 60px #0006;padding:20px 22px;width:min(860px,94vw);max-height:92vh;overflow:auto}
+#pngDlg h3{margin:0 0 14px;font-size:18px}
+#pngDlg .hx{position:absolute;right:12px;top:12px;border:0;background:none;font-size:18px;color:var(--mut);cursor:pointer}
+#pngDlg .pngWrap{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:18px;align-items:start}
+@media(max-width:700px){#pngDlg .pngWrap{grid-template-columns:1fr}}
+#pngDlg .pngPrev{position:relative;background:#e9e8e3;border-radius:12px;display:flex;align-items:center;justify-content:center;min-height:220px;overflow:hidden}
+#pngDlg .pngPrev canvas{max-width:100%;max-height:60vh;display:block;border-radius:8px;box-shadow:0 4px 16px #0003}
+#pngDlg #pngBusy{position:absolute;inset:auto auto 10px 10px;padding:4px 10px;border-radius:999px;background:#0a0a0acc;color:#fff;font-size:12px}
+#pngDlg #pngBusy[hidden]{display:none}
+#pngDlg .pngOpts label{display:block;margin:10px 0 6px;font-size:11px;font-weight:700;color:var(--mut);text-transform:uppercase;letter-spacing:.06em}
+#pngDlg .pngSeg{display:flex;flex-wrap:wrap;gap:6px}
+#pngDlg .pngSeg button{min-height:34px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--ink);font:600 13px 'DM Sans',system-ui,sans-serif;cursor:pointer}
+#pngDlg .pngSeg button.on{background:var(--acc);color:var(--acc-fg);border-color:var(--acc)}
+#pngDlg .garRow{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+#pngDlg .hbtn{display:inline-flex;align-items:center;gap:8px;background:var(--acc);color:var(--acc-fg)!important;border:0;cursor:pointer;font:700 14px 'DM Sans',system-ui;padding:10px 16px;border-radius:11px}
+#pngDlg .hbtn.sec{background:transparent;color:var(--ink)!important;border:1px solid var(--line)}
+#pngDlg .hbtn .ic{width:18px;height:18px}
 #map .leaflet-top.leaflet-right{z-index:1300}
 #map.trLow .leaflet-top.leaflet-right{top:56px}
 #map.trLow .tr{width:min(360px,calc(100vw - 100px))}
@@ -299,6 +318,8 @@ details summary{cursor:pointer;font-size:13px;color:var(--mut);margin-top:6px}
 #impDlg .impRow{display:flex;gap:8px;margin-bottom:8px}#impDlg .impRow input{flex:1;min-width:0;padding:10px 12px;border-radius:11px;border:1px solid var(--line);background:var(--bg,transparent);color:var(--ink);font-size:14px}
 #impDlg .hbtn,#garDlg .hbtn{background:var(--acc);color:var(--acc-fg)!important;border:0;cursor:pointer;font:inherit;font-weight:700}
 #impDlg .hbtn.sec,#garDlg .hbtn.sec{background:transparent;color:var(--ink);border:1px solid var(--line)}
+#tbGmap span,#tbShare span{display:none}
+#tbGmap,#tbShare{flex:0 0 40px!important}
 #garDlg .garRow{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 4px}
 #garDlg .hbtn.sec{background:transparent;color:var(--ink);border:1px solid var(--line)}
 #heatNag{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 64px);transform:translateX(-50%);z-index:3000;display:flex;align-items:center;gap:10px;max-width:min(560px,calc(100vw - 24px));padding:10px 10px 10px 14px;border-radius:16px;background:rgba(14,16,15,.9);color:#f1f1ef;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 8px 30px #0007;border:1px solid #ffffff1f;font:500 13px/1.3 'DM Sans',system-ui,sans-serif;animation:hnIn .3s ease}
@@ -3282,6 +3303,95 @@ function buildGpx(){
 }
 function dlGpx(g){ const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([g.gpx],{type:'application/gpx+xml'})); a.download=g.file; document.body.appendChild(a); a.click(); a.remove(); }
 $('gpx').onclick = ()=>{ const g=buildGpx(); if(!g){ msg('Nothing to export yet.',true); return; } dlGpx(g); };
+
+// ---------- PNG export: the route framed on a clean base map, stats card bottom-right ----------
+const PNG_OPT=Object.assign({fmt:'sq',base:'bw50',stats:'full',line:'grade'},LS.get('pngOpt',{}));
+const PNG_FMT={sq:[2048,2048,'Kwadrat'],pt:[1638,2048,'Pion 4:5'],ls:[2048,1152,'Poziom 16:9'],st:[1152,2048,'Story 9:16']};
+const PNG_BASE={bw50:'Cz-b 50%',bw:'Cz-b',color:'Kolor',aerial:'Satelita',plain:'Bez mapy'};
+function pngTile(url){ return new Promise(ok=>{ const im=new Image(); im.crossOrigin='anonymous'; im.onload=()=>ok(im); im.onerror=()=>ok(null); im.src=url; }); }
+async function renderPng(o,scaleOut=1){
+  const cs=allCoords(); if(cs.length<2) throw new Error('Brak trasy');
+  const [OW,OH]=PNG_FMT[o.fmt]; const W=Math.round(OW*scaleOut), H=Math.round(OH*scaleOut), R=2*scaleOut;   // logical px → output px
+  const Wl=W/R, Hl=H/R;
+  const X=lng=>(lng+180)/360, Y=lat=>{ const s=Math.sin(lat*Math.PI/180); return .5-Math.log((1+s)/(1-s))/(4*Math.PI); };
+  let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity; cs.forEach(c=>{ const x=X(c[1]), y=Y(c[0]); x0=Math.min(x0,x); x1=Math.max(x1,x); y0=Math.min(y0,y); y1=Math.max(y1,y); });
+  // leave room for the stats card bottom-right
+  const padL=.09, padT=.09, padR=.09, padB=o.stats==='none'?.09:(Hl>Wl?.30:.33);
+  const sc=Math.min(Wl*(1-padL-padR)/((x1-x0)*256||1e-9), Hl*(1-padT-padB)/((y1-y0)*256||1e-9)); let z=Math.log2(sc); z=Math.min(16.5,Math.max(3,z));
+  const ws=256*Math.pow(2,z), cx=(x0+x1)/2*ws, cy=(y0+y1)/2*ws, ox=cx-Wl*(padL+(1-padL-padR)/2), oy=cy-Hl*(padT+(1-padT-padB)/2);
+  const P=c=>[(X(c[1])*ws-ox)*R,(Y(c[0])*ws-oy)*R];
+  const cv=document.createElement('canvas'); cv.width=W; cv.height=H; const g=cv.getContext('2d');
+  g.fillStyle='#f3f2ee'; g.fillRect(0,0,W,H);
+  // base map
+  if(o.base!=='plain'){
+    const tz=Math.min(18,Math.ceil(z)), tf=Math.pow(2,z-tz), ts=256*tf*R, set=o.base==='aerial'?'aerial':'outdoor';
+    const tx0=Math.floor(ox/(256*tf)), ty0=Math.floor(oy/(256*tf)), tx1=Math.floor((ox+Wl)/(256*tf)), ty1=Math.floor((oy+Hl)/(256*tf)), jobs=[];
+    for(let ty=ty0;ty<=ty1;ty++) for(let tx=tx0;tx<=tx1;tx++){ const n=Math.pow(2,tz); if(ty<0||ty>=n) continue; const xx=((tx%n)+n)%n;
+      jobs.push(pngTile(`https://api.mapy.com/v1/maptiles/${set}/256@2x/${tz}/${xx}/${ty}?apikey=${encodeURIComponent(key)}`).then(im=>{ if(im) g.drawImage(im,(tx*256*tf-ox)*R,(ty*256*tf-oy)*R,ts+1,ts+1); })); }
+    await Promise.all(jobs);
+    if(o.base==='bw'||o.base==='bw50'){ const im=g.getImageData(0,0,W,H), d=im.data, k=o.base==='bw50'?.5:0;
+      for(let i=0;i<d.length;i+=4){ let v=.299*d[i]+.587*d[i+1]+.114*d[i+2]; v=v+(255-v)*k; d[i]=d[i+1]=d[i+2]=v; } g.putImageData(im,0,0); }
+  }
+  // route: white casing, then grade colours (or one colour)
+  const lw=Math.max(5,Math.min(9,Wl/170))*R;
+  g.lineJoin='round'; g.lineCap='round';
+  const path=arr=>{ g.beginPath(); arr.forEach((c,i)=>{ const p=P(c); i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]); }); };
+  path(cs); g.strokeStyle='#fff'; g.lineWidth=lw+5*R; g.stroke(); g.strokeStyle='#0a0a0a40'; g.lineWidth=lw+7*R; g.globalCompositeOperation='destination-over'; g.stroke(); g.globalCompositeOperation='source-over';
+  if(o.line==='grade'&&elev&&elev.ll&&elev.ll.length>1){ runsByClass().forEach(r=>{ path(elev.ll.slice(r.a,r.b+1)); g.strokeStyle=GRADE_CLS[r.c][1]; g.lineWidth=lw; g.stroke(); }); }
+  else { path(cs); g.strokeStyle='#e8590c'; g.lineWidth=lw; g.stroke(); }
+  // start / finish
+  const A=P(cs[0]), Z=P(cs[cs.length-1]), loop=map.distance(cs[0],cs[cs.length-1])<60, rr=lw*1.7;
+  const dot=(p,fill,ring)=>{ g.beginPath(); g.arc(p[0],p[1],rr,0,7); g.fillStyle=fill; g.fill(); g.lineWidth=3*R; g.strokeStyle=ring; g.stroke(); };
+  if(!loop){ dot(Z,'#0a0a0a','#fff'); g.save(); g.beginPath(); g.arc(Z[0],Z[1],rr*.62,0,7); g.clip(); const q=rr*.62/2; for(let i=-2;i<2;i++) for(let j=-2;j<2;j++) if((i+j)&1){ g.fillStyle='#fff'; g.fillRect(Z[0]+i*q,Z[1]+j*q,q,q); } g.restore(); }
+  dot(A,'#2f9e44','#fff'); g.beginPath(); g.moveTo(A[0]-rr*.28,A[1]-rr*.42); g.lineTo(A[0]+rr*.45,A[1]); g.lineTo(A[0]-rr*.28,A[1]+rr*.42); g.closePath(); g.fillStyle='#fff'; g.fill();
+  // stats card
+  const F=(px,w,fam)=>`${w} ${px*R}px ${fam}`, name=(window.__curRouteName||'').trim();
+  if(o.stats!=='none'){
+    const km=$('sDist').textContent.trim(), up=$('sUp').textContent.trim(), tm=$('sTime').textContent.trim();
+    const items=[[km,'km'],[up,'m w górę'],[tm,'czas']].filter(x=>x[0]&&x[0]!=='–');
+    const pad=18*R, cw=Math.min(Wl*.62,470)*R, colW=(cw-2*pad)/Math.max(1,items.length), full=o.stats==='full'&&elev&&elev.h&&elev.h.length>2;
+    const ch=(name?26:0)*R+56*R+(full?76*R:0)+pad*2+14*R, bx=W-cw-24*R, by=H-ch-24*R;
+    g.save(); g.shadowColor='#0005'; g.shadowBlur=24*R; g.shadowOffsetY=6*R; g.fillStyle='rgba(12,13,12,.86)'; g.beginPath(); g.roundRect(bx,by,cw,ch,18*R); g.fill(); g.restore();
+    let yy=by+pad;
+    g.fillStyle='#7c9082'; g.fillRect(bx+pad,yy,34*R,3*R);   // accent tick
+    g.textBaseline='top';
+    if(name){ g.fillStyle='#f1f1ef'; g.font=F(15,700,"'DM Sans',system-ui,sans-serif"); let t=name; while(g.measureText(t).width>cw-2*pad-90*R&&t.length>4) t=t.slice(0,-2); if(t!==name) t+='…'; g.fillText(t,bx+pad,yy+10*R); yy+=26*R; }
+    g.font=F(14,400,"'Anton','Impact',sans-serif"); g.fillStyle='#9aab9e'; g.textAlign='right'; g.fillText('OUTRIDER',bx+cw-pad,by+pad+8*R); g.textAlign='left';
+    yy+=14*R;
+    items.forEach(([v,l],i)=>{ const x=bx+pad+i*colW; g.fillStyle='#fff'; g.font=F(34,400,"'Anton','Impact',sans-serif"); g.fillText(v,x,yy); g.fillStyle='#a9b3ac'; g.font=F(10.5,700,"'DM Sans',system-ui,sans-serif"); g.fillText(l.toUpperCase(),x,yy+42*R); });
+    yy+=56*R+(full?20*R:6*R);
+    if(full){ const h=elev.h, d=elev.d, mn=Math.min(...h), mx=Math.max(...h), pw=cw-2*pad, ph=50*R, px=bx+pad, py=yy, D=d[d.length-1]||1;
+      g.beginPath(); h.forEach((v,i)=>{ const x=px+d[i]/D*pw, y=py+ph-(v-mn)/((mx-mn)||1)*ph; i?g.lineTo(x,y):g.moveTo(x,y); }); g.lineTo(px+pw,py+ph); g.lineTo(px,py+ph); g.closePath();
+      const gr=g.createLinearGradient(0,py,0,py+ph); gr.addColorStop(0,'rgba(124,144,130,.75)'); gr.addColorStop(1,'rgba(124,144,130,.08)'); g.fillStyle=gr; g.fill();
+      g.beginPath(); h.forEach((v,i)=>{ const x=px+d[i]/D*pw, y=py+ph-(v-mn)/((mx-mn)||1)*ph; i?g.lineTo(x,y):g.moveTo(x,y); }); g.strokeStyle='#c9d4cc'; g.lineWidth=1.6*R; g.stroke();
+      g.fillStyle='#a9b3ac'; g.font=F(9.5,600,"'DM Sans',system-ui,sans-serif"); g.textBaseline='bottom'; g.fillText(`max ${Math.round(mx)} m n.p.m.`,px,py-3*R); g.textAlign='right'; g.fillText(`min ${Math.round(mn)} m`,px+pw,py-3*R); g.textAlign='left'; g.textBaseline='top'; }
+  }
+  // attribution (required by the map data licences)
+  if(o.base!=='plain'){ g.font=F(9,500,"system-ui,sans-serif"); g.fillStyle='rgba(20,20,20,.62)'; g.textBaseline='bottom'; g.fillText('© Mapy.com · Seznam.cz a.s. a další · © OpenStreetMap',12*R,H-10*R); }
+  return cv;
+}
+function pngDlg(){
+  if(allCoords().length<2){ toast('Najpierw wyznacz trasę'); return; }
+  let d=$('pngDlg'); if(!d){ d=document.createElement('div'); d.id='pngDlg'; document.body.appendChild(d); }
+  const seg=(k,map_)=>`<div class="pngSeg" data-k="${k}">${Object.entries(map_).map(([v,t])=>`<button data-v="${v}" class="${PNG_OPT[k]===v?'on':''}">${Array.isArray(t)?t[2]:t}</button>`).join('')}</div>`;
+  d.innerHTML=`<div class="hcard pngCard"><button class="hx" data-p="x">✕</button><h3>Eksport PNG</h3>
+    <div class="pngWrap"><div class="pngPrev"><canvas id="pngCv"></canvas><span id="pngBusy">Rysuję…</span></div>
+    <div class="pngOpts"><label>Format</label>${seg('fmt',PNG_FMT)}<label>Podkład</label>${seg('base',PNG_BASE)}<label>Trasa</label>${seg('line',{grade:'Nachylenie',solid:'Jeden kolor'})}<label>Parametry</label>${seg('stats',{full:'Z profilem',mini:'Same liczby',none:'Bez'})}
+    <div class="garRow"><button class="hbtn" data-p="save">${ICON.download} Zapisz PNG</button>${navigator.canShare?`<button class="hbtn sec" data-p="share">Udostępnij</button>`:''}</div></div></div></div>`;
+  d.hidden=false;
+  let seq=0;
+  const prev=async()=>{ const my=++seq; $('pngBusy').hidden=false; try{ await document.fonts.load("40px Anton"); const cv=await renderPng(PNG_OPT,.3); if(my!==seq) return; const p=$('pngCv'); p.width=cv.width; p.height=cv.height; p.getContext('2d').drawImage(cv,0,0); }catch(e){ toast(e.message); } if(my===seq) $('pngBusy').hidden=true; };
+  const full=async()=>{ $('pngBusy').hidden=false; $('pngBusy').textContent='Rysuję w pełnej jakości…'; try{ await document.fonts.load("40px Anton"); const cv=await renderPng(PNG_OPT,1); return await new Promise(ok=>cv.toBlob(ok,'image/png')); } finally{ $('pngBusy').hidden=true; $('pngBusy').textContent='Rysuję…'; } };
+  const fname=()=>((window.__curRouteName||'Outrider trasa').replace(/[^\wąćęłńóśźżĄĆĘŁŃÓŚŹŻ-]+/g,'_').slice(0,50))+'.png';
+  d.onclick=async e=>{ if(e.target===d||e.target.closest('[data-p=x]')){ d.hidden=true; return; }
+    const b=e.target.closest('.pngSeg button'); if(b){ const k=b.parentNode.dataset.k; PNG_OPT[k]=b.dataset.v; LS.set('pngOpt',PNG_OPT); b.parentNode.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b)); prev(); return; }
+    const a=e.target.closest('[data-p]'); if(!a) return;
+    try{ const blob=await full(); if(!blob) throw new Error('Nie udało się narysować obrazka');
+      if(a.dataset.p==='share'){ const f=new File([blob],fname(),{type:'image/png'}); if(navigator.canShare({files:[f]})){ try{ await navigator.share({files:[f],title:window.__curRouteName||'Outrider'}); }catch(_){} return; } }
+      const u=URL.createObjectURL(blob), l=document.createElement('a'); l.href=u; l.download=fname(); document.body.appendChild(l); l.click(); l.remove(); setTimeout(()=>URL.revokeObjectURL(u),4000); toast('Zapisano PNG');
+    }catch(err){ toast(err.message||'Błąd eksportu (mapa mogła zablokować kafle)'); } };
+  prev();
+}
 // ---------- send to Garmin ----------
 // Garmin's Courses API is only for approved business partners (server + OAuth), so a static page can't upload by itself.
 // iPad/iPhone: the share sheet hands the GPX straight to the Garmin Connect app (it imports it as a course).
@@ -3735,6 +3845,7 @@ const IC=(d,extra='')=>`<svg class="ic" viewBox="0 0 24 24" width="20" height="2
 const ICON={
   watch:IC('M9 3h6l1 4H8zM8 17l1 4h6l1-4|M7 7h10v10H7z|M12 10v2.5l1.5 1.5'),
   upload:IC('M12 15V4M7 9l5-5 5 5|M5 20h14'),
+  image:IC('M4 5h16v14H4z|M4 16l5-5 4 4 3-3 4 4|M15.5 9.5a1.5 1.5 0 1 0 0-.01'),
   undo:IC('M9 14 4 9l5-5|M4 9h10.5a5.5 5.5 0 0 1 0 11H11'),
   redo:IC('M15 14l5-5-5-5|M20 9H9.5a5.5 5.5 0 0 0 0 11H13'),
   rev:IC('M7 4 3 8l4 4|M3 8h14|M17 12l4 4-4 4|M21 16H7'),
@@ -3786,7 +3897,7 @@ const TR = L.Control.extend({options:{position:'topright'},onAdd(){
       <button data-v="bike_road" title="Gravel – drogi i szlaki rowerowe">${ICON.road}<span>Gravel</span></button><button data-v="bike_mountain" title="MTB – leśne drogi i ścieżki">${ICON.bike}<span>MTB</span></button><button data-v="foot_hiking" title="Hard – jak trasy piesze">${ICON.peak}<span>Hard</span></button></div></div>
     <div class="sum" id="tbSum" hidden></div><div class="miniW"><svg class="miniEl" id="tbElev" viewBox="0 0 300 46" preserveAspectRatio="none" hidden></svg><div id="miniTip" hidden></div></div>
     <div class="exwrap"><div class="exrow exImp"><button class="gpxb" id="tbImp" title="Importuj plik GPX">${ICON.upload}<span>GPX</span></button><button class="gpxb" id="tbImpL" title="Wczytaj trasę z linku Mapy.com lub Stravy">${ICON.link}<span>Link</span></button><button class="gpxb" id="tbSave" title="Zapisz trasę / biblioteka tras">${ICON.save}<span>Trasy</span></button></div>
-    <div class="exrow exExp" id="exExp"><a class="gpxb mapyb" id="tbMapy" target="_blank" rel="noopener" title="Otwórz trasę w planerze Mapy.com">${ICON.compass}<span>Mapy</span></a><button class="gpxb" id="tbGpx" title="Eksport GPX">${ICON.download}<span>GPX</span></button><button class="gpxb garb" id="tbGar" title="Wyślij do Garmin Connect">${ICON.watch}<span>Garmin</span></button><a class="gpxb mapyb" id="tbGmap" target="_blank" rel="noopener" title="Start jako pinezka w Google Maps">${ICON.pin}<span>Start</span></a><button class="gpxb" id="tbShare" title="Udostępnij trasę linkiem">${ICON.link}<span>Link</span></button></div></div>`;
+    <div class="exrow exExp" id="exExp"><a class="gpxb mapyb" id="tbMapy" target="_blank" rel="noopener" title="Otwórz trasę w planerze Mapy.com">${ICON.compass}<span>Mapy</span></a><button class="gpxb" id="tbGpx" title="Eksport GPX">${ICON.download}<span>GPX</span></button><button class="gpxb garb" id="tbGar" title="Wyślij do Garmin Connect">${ICON.watch}<span>Garmin</span></button><button class="gpxb" id="tbPng" title="Eksport obrazka PNG">${ICON.image}<span>PNG</span></button><a class="gpxb mapyb" id="tbGmap" target="_blank" rel="noopener" title="Start jako pinezka w Google Maps">${ICON.pin}<span>Start</span></a><button class="gpxb" id="tbShare" title="Udostępnij trasę linkiem">${ICON.link}<span>Link</span></button></div></div>`;
   L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d);
   return d; }});
 new TB().addTo(map); new TR().addTo(map);
@@ -3945,7 +4056,7 @@ $('tbRev').onclick=()=>$('rev').click();
 document.querySelector('.tb .vsw [data-v="3d"]').onclick=()=>$('tb3d').click();
 $('tbZin').onclick=()=>map.zoomIn(0.5); $('tbZout').onclick=()=>map.zoomOut(0.5);
 if(map.zoomControl) map.zoomControl.remove(); $('tbLoop').onclick=()=>$('loop').click(); $('tbClr').onclick=()=>$('clear').click();
-$('tbGpx').onclick=()=>$('gpx').click(); $('tbGar').onclick=()=>$('garmin').click(); $('tbImp').onclick=()=>$('impf').click(); $('tbImpL').onclick=()=>{ impDlg(); setTimeout(()=>$('impUrl').focus(),50); };
+$('tbGpx').onclick=()=>$('gpx').click(); $('tbGar').onclick=()=>$('garmin').click(); $('tbPng').onclick=()=>pngDlg(); $('tbImp').onclick=()=>$('impf').click(); $('tbImpL').onclick=()=>{ impDlg(); setTimeout(()=>$('impUrl').focus(),50); };
 $('tbShare').onclick=()=>shareRoute();
 function updGmap(){ const a=$('tbGmap'); if(!a) return; const p=pts[0]; a.hidden=!p; if(p) a.href=`https://www.google.com/maps/search/?api=1&query=${p.lat.toFixed(6)},${p.lng.toFixed(6)}`; }
 $('tbAdd').onclick=()=>setAddMode(!addMode);
