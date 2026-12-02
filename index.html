@@ -2905,7 +2905,7 @@ $('libSort').value=LS.get('libSort','new');
 $('libChips').addEventListener('click',e=>{ const b=e.target.closest('[data-f]'); if(!b) return; const f=b.dataset.f; libF=libF.includes(f)?libF.filter(x=>x!==f):[...libF,f]; LS.set('libF',libF); renderLib(); });
 function loadRoute(id){
   const r=libWithPre().find(x=>x.id===id); if(!r) return; commit(); pts=JSON.parse(JSON.stringify(r.pts)); if(r.rtype) $('rtype').value=r.rtype;
-  curRouteId=r.preset?null:r.id; LS.set('curRouteId',curRouteId); $('libDlg').hidden=true; toast(`📂 ${r.name}`);
+  curRouteId=r.preset?null:r.id; LS.set('curRouteId',curRouteId); $('libDlg').hidden=true; window.__curRouteName=r.name||''; toast(`📂 ${r.name}`);
   recompute().then(()=>{ if(routeLine.getLatLngs().length) map.fitBounds(routeLine.getBounds(),{padding:[30,30]}); });
 }
 $('libList').addEventListener('click',e=>{
