@@ -3306,19 +3306,25 @@ function dlGpx(g){ const a=document.createElement('a'); a.href=URL.createObjectU
 $('gpx').onclick = ()=>{ const g=buildGpx(); if(!g){ msg('Nothing to export yet.',true); return; } dlGpx(g); };
 
 // ---------- PNG export: the route framed on a clean base map, stats card bottom-right ----------
-const PNG_OPT=Object.assign({fmt:'sq',base:'bw50',stats:'full',line:'grade',card:'dark',chev:'1',wpts:'0',kms:'0'},LS.get('pngOpt',{}));
+const PNG_OPT=Object.assign({fmt:'sq',base:'bw50',stats:'full',line:'grade',card:'dark',title:'top',chev:'1',wpts:'0',kms:'0',names:'1',pois:'1',peaks:'1',grades:'1'},LS.get('pngOpt',{}));
+let PNG_POI=null;   // peaks / passes / viewpoints near the route for the PNG (fetched once per dialog)
 const PNG_CARD={dark:'Ciemna karta',light:'Jasna karta',strip:'Pasek na dole',poster:'Plakat'};
-const PNG_FMT={sq:[2048,2048,'Kwadrat'],pt:[1638,2048,'Pion 4:5'],ls:[2048,1152,'Poziom 16:9'],st:[1152,2048,'Story 9:16']};
+// sizes the platforms actually use (Instagram / Facebook / Stories), so nothing gets re-cropped or blurred on upload
+const PNG_FMT={sq:[1080,1080,'Kwadrat 1:1 · IG/FB'],ig:[1080,1350,'Instagram 4:5'],story:[1080,1920,'Story / Reels 9:16'],fb:[1200,630,'Facebook link 1.91:1'],wide:[1920,1080,'Poziom 16:9 · FB/YT']};
+const PNG_RES={'1':'1× (rozmiar platformy)','2':'2× (ostrzejszy)'};
+if(!PNG_FMT[PNG_OPT.fmt]) PNG_OPT.fmt={pt:'ig',st:'story',ls:'wide'}[PNG_OPT.fmt]||'sq'; if(!PNG_RES[PNG_OPT.res]) PNG_OPT.res='1';
 const PNG_BASE={bw50:'Cz-b 50%',bw:'Cz-b',color:'Kolor',aerial:'Satelita',plain:'Bez mapy'};
 function pngTile(url){ return new Promise(ok=>{ const im=new Image(); im.crossOrigin='anonymous'; im.onload=()=>ok(im); im.onerror=()=>ok(null); im.src=url; }); }
 async function renderPng(o,scaleOut=1){
   const cs=allCoords(); if(cs.length<2) throw new Error('Brak trasy');
-  const [OW,OH]=PNG_FMT[o.fmt]; const W=Math.round(OW*scaleOut), H=Math.round(OH*scaleOut), R=2*scaleOut;   // logical px → output px
+  const [OW,OH]=PNG_FMT[o.fmt], k2=(+o.res||1)*scaleOut; const W=Math.round(OW*k2), H=Math.round(OH*k2), R=Math.max(OW,OH)/1024*k2;   // design is laid out on a 1024-px long side, then scaled to the platform size
   const Wl=W/R, Hl=H/R;
   const X=lng=>(lng+180)/360, Y=lat=>{ const s=Math.sin(lat*Math.PI/180); return .5-Math.log((1+s)/(1-s))/(4*Math.PI); };
   let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity; cs.forEach(c=>{ const x=X(c[1]), y=Y(c[0]); x0=Math.min(x0,x); x1=Math.max(x1,x); y0=Math.min(y0,y); y1=Math.max(y1,y); });
   // leave room for the stats card bottom-right
-  const padL=.09, padT=.09, padR=.09, padB=o.stats==='none'?.09:o.card==='strip'?(150+(o.stats==='full'?0:-40))/Hl+.05:(Hl>Wl?.30:.33);
+  const land=Wl>Hl*1.2, CW=land?Math.min(Wl*.36,400):Math.min(Wl*.62,470), side=land&&o.stats!=='none'&&(o.card==='dark'||o.card==='light'||o.card==='poster');
+  const ttl=o.title==='top'&&(o.name||'').trim(), padL=.07, padT=ttl?(land?.2:(o.name.length>26&&Wl<1100?.25:.19)):.08,
+    padR=side?(CW+60)/Wl:.07, padB=o.stats==='none'||side?.08:o.card==='strip'?(150+(o.stats==='full'?0:-40))/Hl+.05:(Hl>Wl*1.5?.26:Hl>Wl?.3:.33);
   const sc=Math.min(Wl*(1-padL-padR)/((x1-x0)*256||1e-9), Hl*(1-padT-padB)/((y1-y0)*256||1e-9)); let z=Math.log2(sc); z=Math.min(16.5,Math.max(3,z));
   const ws=256*Math.pow(2,z), cx=(x0+x1)/2*ws, cy=(y0+y1)/2*ws, ox=cx-Wl*(padL+(1-padL-padR)/2), oy=cy-Hl*(padT+(1-padT-padB)/2);
   const P=c=>[(X(c[1])*ws-ox)*R,(Y(c[0])*ws-oy)*R];
@@ -3362,7 +3368,7 @@ async function renderPng(o,scaleOut=1){
       while(acc<=L-t+1e-6 && L>0){ t+=acc; acc=step; const f=t/L, x=a[0]+(b[0]-a[0])*f, y=a[1]+(b[1]-a[1])*f, an=Math.atan2(b[1]-a[1],b[0]-a[0]), q=lw*1.05;
         g.save(); g.translate(x,y); g.rotate(an); g.beginPath(); g.moveTo(-q*.55,-q*.8); g.lineTo(q*.45,0); g.lineTo(-q*.55,q*.8); g.lineCap='round'; g.lineJoin='round'; g.lineWidth=5.5*R; g.strokeStyle='#0a0a0acc'; g.stroke(); g.lineWidth=3*R; g.strokeStyle='#fff'; g.stroke(); g.restore(); }
       acc-=(L-t); } }
-  if(o.kms==='1'&&base.length>1){ const cum=[0]; for(let i=1;i<base.length;i++) cum.push(cum[i-1]+map.distance(base[i-1],base[i])); const tot=cum[cum.length-1]/1000, st=[1,2,5,10,20,25,50].find(v=>tot/v<=10)||100;
+  if(false&&o.kms==='1'&&base.length>1){ const cum=[0]; for(let i=1;i<base.length;i++) cum.push(cum[i-1]+map.distance(base[i-1],base[i])); const tot=cum[cum.length-1]/1000, st=[1,2,5,10,20,25,50].find(v=>tot/v<=10)||100;
     g.font=`700 ${11*R}px 'DM Sans',system-ui,sans-serif`; g.textAlign='center'; g.textBaseline='middle';
     for(let k=st;k<tot-st*.3;k+=st){ const i=cum.findIndex(x=>x>=k*1000); if(i<1) continue; const p=SP[i], t=`${k} km`, w=g.measureText(t).width+12*R;
       g.fillStyle='#fff'; g.beginPath(); g.roundRect(p[0]-w/2,p[1]-lw*2.4-9*R,w,18*R,9*R); g.fill(); g.strokeStyle='#0a0a0a55'; g.lineWidth=1*R; g.stroke(); g.fillStyle='#1a1f1c'; g.fillText(t,p[0],p[1]-lw*2.4); }
@@ -3375,8 +3381,60 @@ async function renderPng(o,scaleOut=1){
   const dot=(p,fill,ring)=>{ g.beginPath(); g.arc(p[0],p[1],rr,0,7); g.fillStyle=fill; g.fill(); g.lineWidth=3*R; g.strokeStyle=ring; g.stroke(); };
   if(!loop){ dot(Z,'#0a0a0a','#fff'); g.save(); g.beginPath(); g.arc(Z[0],Z[1],rr*.62,0,7); g.clip(); const q=rr*.62/2; for(let i=-2;i<2;i++) for(let j=-2;j<2;j++) if((i+j)&1){ g.fillStyle='#fff'; g.fillRect(Z[0]+i*q,Z[1]+j*q,q,q); } g.restore(); }
   dot(A,'#2f9e44','#fff'); g.beginPath(); g.moveTo(A[0]-rr*.28,A[1]-rr*.42); g.lineTo(A[0]+rr*.45,A[1]); g.lineTo(A[0]-rr*.28,A[1]+rr*.42); g.closePath(); g.fillStyle='#fff'; g.fill();
+  // ---------- labels with collision avoidance: nothing overlaps the route, the card, the title or each other ----------
+  const occ=[], DM_="'DM Sans',system-ui,sans-serif";
+  const cardX0=o.stats==='none'?W:o.card==='strip'?0:W-(CW+48)*R, cardY0=o.stats==='none'?H:side?H*.35:H-padB*H+10*R;
+  if(o.stats!=='none') occ.push([cardX0,cardY0,W,H]);
+  if(ttl) occ.push([0,0,W*.95,padT*H-6*R]);
+  occ.push([A[0]-rr-6*R,A[1]-rr-6*R,A[0]+rr+6*R,A[1]+rr+6*R],[Z[0]-rr-6*R,Z[1]-rr-6*R,Z[0]+rr+6*R,Z[1]+rr+6*R]);
+  const cellR=22*R, rg=new Map(); for(let i=0;i<OP.length;i++){ const k=Math.floor(OP[i][0]/cellR)+','+Math.floor(OP[i][1]/cellR); (rg.get(k)||rg.set(k,[]).get(k)).push(OP[i]); }
+  if(OP.length>1) for(let i=1;i<OP.length;i++){ const a=OP[i-1], b=OP[i], L_=Math.hypot(b[0]-a[0],b[1]-a[1]); for(let t=cellR/2;t<L_;t+=cellR/2){ const x=a[0]+(b[0]-a[0])*t/L_, y=a[1]+(b[1]-a[1])*t/L_, k=Math.floor(x/cellR)+','+Math.floor(y/cellR); (rg.get(k)||rg.set(k,[]).get(k)).push([x,y]); } }
+  const hitsRoute=(r,m)=>{ for(let cx_=Math.floor((r[0]-m)/cellR);cx_<=Math.floor((r[2]+m)/cellR);cx_++) for(let cy_=Math.floor((r[1]-m)/cellR);cy_<=Math.floor((r[3]+m)/cellR);cy_++){ const L_=rg.get(cx_+','+cy_); if(L_) for(const q of L_) if(q[0]>r[0]-m&&q[0]<r[2]+m&&q[1]>r[1]-m&&q[1]<r[3]+m) return true; } return false; };
+  const free=r=>r[0]>8*R&&r[1]>8*R&&r[2]<W-8*R&&r[3]<H-8*R&&!occ.some(q=>r[0]<q[2]&&r[2]>q[0]&&r[1]<q[3]&&r[3]>q[1])&&!hitsRoute(r,lw*.9);
+  // style: {bg,fg,ring,icon,size,bold}; anchor dot drawn when the label had to move away from it
+  const label=(ax,ay,text,st={})=>{ const fs=(st.size||11.5)*R; g.font=`${st.bold?800:700} ${fs}px ${DM_}`; const w=g.measureText(text).width+(st.icon?fs*1.3:0)+14*R, h=fs+10*R;
+    const D=[[0,-1],[1,0],[-1,0],[0,1],[1,-1],[-1,-1],[1,1],[-1,1]], dists=[16,30,48,70].map(v=>v*R);
+    for(const dd of dists) for(const [ux,uy] of D){ const cx_=ax+ux*(dd+w/2*Math.abs(ux)), cy_=ay+uy*(dd*.7+h/2*Math.abs(uy)), r=[cx_-w/2,cy_-h/2,cx_+w/2,cy_+h/2];
+      if(!free(r)) continue; occ.push(r);
+      const ex=Math.max(r[0],Math.min(r[2],ax)), ey=Math.max(r[1],Math.min(r[3],ay));
+      g.strokeStyle=st.ring||'#1a1f1c'; g.lineWidth=1.4*R; g.beginPath(); g.moveTo(ax,ay); g.lineTo(ex,ey); g.stroke();
+      g.beginPath(); g.arc(ax,ay,3.2*R,0,7); g.fillStyle=st.ring||'#1a1f1c'; g.fill(); g.lineWidth=1.5*R; g.strokeStyle='#fff'; g.stroke();
+      g.save(); g.shadowColor='#0004'; g.shadowBlur=6*R; g.shadowOffsetY=1.5*R; g.fillStyle=st.bg||'#fff'; g.beginPath(); g.roundRect(r[0],r[1],w,h,h/2); g.fill(); g.restore();
+      if(st.ring&&!st.bg){} g.fillStyle=st.fg||'#141815'; g.textBaseline='middle'; let tx=r[0]+7*R;
+      if(st.icon){ g.font=`${fs}px system-ui,sans-serif`; g.fillText(st.icon,tx,cy_+.5*R); tx+=fs*1.3; g.font=`${st.bold?800:700} ${fs}px ${DM_}`; }
+      g.fillText(text,tx,cy_+.5*R); g.textBaseline='alphabetic'; return true; }
+    return false; };
+  const nearOnRoute=(lat,lng)=>{ let b=1e9,bi=0; for(let i=0;i<base.length;i+=2){ const d=map.distance(base[i],[lat,lng]); if(d<b){ b=d; bi=i; } } return {d:b,i:bi}; };
+  // 1) huts, food and charging stops on the way
+  if(o.pois==='1'){ const seen=new Set();
+    try{ (batt&&batt.stops||[]).forEach(st=>{ const ll=st.spot?[st.spot.lat,st.spot.lng]:null; if(!ll) return; const p=P(ll), nm=(st.name||'Ładowanie').slice(0,30); seen.add(nm); label(p[0],p[1],nm,{icon:'⚡',bg:'#fab005',fg:'#141815',ring:'#b07a00'}); }); }catch(_){}
+    try{ (corr&&corr.list||[]).filter(c=>c.s&&c.s.name&&c.dist<500&&(c.s.kind==='hut'||c.s.kind==='food')).sort((a,b)=>(a.s.kind==='hut'?0:1)-(b.s.kind==='hut'?0:1)).slice(0,10).forEach(c=>{ if(seen.has(c.s.name)) return; seen.add(c.s.name); const p=P([c.s.lat,c.s.lng]);
+      label(p[0],p[1],c.s.name.slice(0,30),c.s.kind==='hut'?{icon:'⌂',bg:'#7c9082',fg:'#0a0a0a',ring:'#3d4a41'}:{icon:'🍴',bg:'#fff',ring:'#1a1f1c'}); }); }catch(_){} }
+  // 2) named route points
+  if(o.names==='1') pts.forEach((pt,i)=>{ const nm=(pt.name||'').replace(/\s*\(GPX\)$/,'').trim(); if(!nm||/^Start$/i.test(nm)) return; if(i===pts.length-1&&map.distance([pt.lat,pt.lng],[pts[0].lat,pts[0].lng])<60) return; const p=i===0?A:i===pts.length-1?Z:P([pt.lat,pt.lng]);
+    label(p[0],p[1],(o.wpts==='1'&&i>0&&i<pts.length-1?i+' · ':'')+nm.slice(0,32),{bold:i===0||i===pts.length-1}); });
+  // 3) summits, passes and viewpoints right by the route
+  if(o.peaks==='1'&&PNG_POI) PNG_POI.forEach(x=>{ const p=P([x.lat,x.lon]); label(p[0],p[1],`${x.n}${x.ele?' '+Math.round(x.ele)+' m':''}`,{icon:x.k==='peak'?'▲':x.k==='pass'?')(':'◉',bg:'rgba(255,255,255,.95)',ring:'#5b665e',size:10.5}); });
+  // 4) grade along the route: averaged sections, steepest first
+  if(o.grades==='1'&&elev&&elev.h&&elev.d&&elev.ll){ const h=elev.h, d=elev.d, tot=d[d.length-1]||1, G=(a,b)=>{ const m=(d[b]-d[a])*1000; return m>0?(h[b]-h[a])/m:0; };
+    let Rn=runsByClass().map(r=>({a:r.a,b:r.b})); Rn.forEach(r=>r.g=G(r.a,r.b));
+    for(let guard=0;Rn.length>1&&guard<3000;guard++){ let k=-1,mn=tot/14; Rn.forEach((r,i)=>{ const l=d[r.b]-d[r.a]; if(l<mn){ mn=l; k=i; } }); if(k<0) break;
+      const j=k===0?1:k===Rn.length-1?k-1:(Math.abs(Rn[k-1].g-Rn[k].g)<=Math.abs(Rn[k+1].g-Rn[k].g)?k-1:k+1), lo=Math.min(k,j); const m={a:Rn[lo].a,b:Rn[lo+1].b}; m.g=G(m.a,m.b); Rn.splice(lo,2,m); }
+    Rn.filter(r=>Math.abs(r.g)>=.04).sort((a,b)=>Math.abs(b.g)-Math.abs(a.g)).slice(0,10).forEach(r=>{ const mi=Math.floor((r.a+r.b)/2), p=OP[mi]||P(elev.ll[mi]), c=gradeCls(r.g), pc=Math.round(Math.abs(r.g)*100);
+      label(p[0],p[1],`${r.g>0?'↗':'↘'} ${pc}%`,{bg:GRADE_CLS[c][1],fg:[4,6,7].includes(c)?'#1a1f2e':'#fff',ring:GRADE_CLS[c][1],size:11}); }); }
+  // 5) km markers
+  if(o.kms==='1'&&base.length>1){ const cum=[0]; for(let i=1;i<base.length;i++) cum.push(cum[i-1]+map.distance(base[i-1],base[i])); const tot=cum[cum.length-1]/1000, st=[1,2,5,10,20,25,50].find(v=>tot/v<=10)||100;
+    for(let k=st;k<tot-st*.3;k+=st){ const i=cum.findIndex(x=>x>=k*1000); if(i<1) continue; label(OP[i][0],OP[i][1],`${k} km`,{size:10,bg:'#141815',fg:'#fff'}); } }
+  // ---------- title ----------
+  if(ttl){ const T=o.name.trim(), sub=[o.sub,$('sDist').textContent.trim()+' km',($('sUp').textContent.trim()||'')+' m ↗'].filter(x=>x&&!/^–/.test(x)).join('  ·  ');
+    let fs=Math.min(56,Wl/14)*R; g.font=`${fs}px 'Anton','Impact',sans-serif`; const maxW=W-60*R; let lines=[T.toUpperCase()];
+    if(g.measureText(lines[0]).width>maxW){ const wds=lines[0].split(' '); let a=''; lines=[]; wds.forEach(w_=>{ const t=a?a+' '+w_:w_; if(g.measureText(t).width>maxW&&a){ lines.push(a); a=w_; } else a=t; }); lines.push(a); if(lines.length>2){ lines=[lines[0],lines.slice(1).join(' ')]; } while(lines.some(l=>g.measureText(l).width>maxW)&&fs>20*R){ fs-=2*R; g.font=`${fs}px 'Anton','Impact',sans-serif`; } }
+    let ty=30*R; g.fillStyle='#7c9082'; g.fillRect(30*R,ty,56*R,5*R); ty+=16*R; g.textBaseline='top';
+    lines.forEach(l=>{ g.save(); g.shadowColor='rgba(255,255,255,.9)'; g.shadowBlur=16*R; g.fillStyle='#141815'; g.fillText(l,30*R,ty); g.restore(); g.fillStyle='#141815'; g.fillText(l,30*R,ty); ty+=fs*1.05; });
+    if(sub){ g.font=`700 ${Math.max(12,fs/R*.3)*R}px ${DM_}`; g.fillStyle='#4a564e'; g.fillText(sub.toUpperCase(),31*R,ty+4*R); }
+    g.textBaseline='alphabetic'; }
   // stats card
-  const F=(px,w,fam)=>`${w} ${px*R}px ${fam}`, name=(o.name||window.__curRouteName||'').trim();
+  const F=(px,w,fam)=>`${w} ${px*R}px ${fam}`, name=o.title==='top'?'':(o.name||window.__curRouteName||'').trim();
   if(o.stats!=='none'){
     const km=$('sDist').textContent.trim(), up=$('sUp').textContent.trim(), tm=$('sTime').textContent.trim();
     const items=[[km,'km'],[up,'m w górę'],[tm,'czas']].filter(x=>x[0]&&x[0]!=='–'), full=o.stats==='full'&&elev&&elev.h&&elev.h.length>2;
@@ -3404,7 +3462,7 @@ async function renderPng(o,scaleOut=1){
       const ny=by+(name?44:28)*R; items.forEach(([v,l])=>{ g.fillStyle='#fff'; g.font=`${40*R}px ${ANT}`; g.fillText(v,x,ny); const vw=g.measureText(v).width; g.fillStyle='#a9b3ac'; g.font=`700 ${10.5*R}px ${DM}`; g.fillText(l.toUpperCase(),x,ny+48*R); x+=Math.max(vw,g.measureText(l.toUpperCase()).width)+34*R; });
       if(full){ const px=Math.max(x+10*R,W*.45), pw=W-pad-px; if(pw>120*R) prof(px,ny+14*R,pw,bh-(ny-by)-36*R,'#c9d4cc','rgba(124,144,130,.75)','rgba(124,144,130,.05)','#c9d4cc'); } }
     else {   // card bottom-right (dark or light)
-      const pad=18*R, cw=Math.min(Wl*.62,470)*R, colW=(cw-2*pad)/Math.max(1,items.length);
+      const pad=18*R, cw=CW*R, colW=(cw-2*pad)/Math.max(1,items.length);
       const ch=(name?26:0)*R+56*R+(full?84*R:0)+pad*2+14*R, bx=W-cw-24*R, by=H-ch-24*R;
       g.save(); g.shadowColor='#0005'; g.shadowBlur=24*R; g.shadowOffsetY=6*R; g.fillStyle=light?'rgba(255,255,255,.94)':'rgba(12,13,12,.86)'; g.beginPath(); g.roundRect(bx,by,cw,ch,18*R); g.fill(); g.restore();
       let yy=by+pad; g.fillStyle='#7c9082'; g.fillRect(bx+pad,yy,34*R,3*R); g.textBaseline='top';
@@ -3425,21 +3483,24 @@ function pngDlg(){
   const seg=(k,map_)=>`<div class="pngSeg" data-k="${k}">${Object.entries(map_).map(([v,t])=>`<button data-v="${v}" class="${PNG_OPT[k]===v?'on':''}">${Array.isArray(t)?t[2]:t}</button>`).join('')}</div>`;
   d.innerHTML=`<div class="hcard pngCard"><button class="hx" data-p="x">✕</button><h3>Eksport PNG</h3>
     <div class="pngWrap"><div class="pngPrev"><canvas id="pngCv"></canvas><span id="pngBusy">Rysuję…</span></div>
-    <div class="pngOpts"><label>Podpis</label><input id="pngCap" class="pngCap" type="text" maxlength="70" placeholder="Trasa: start → meta" autocomplete="off"><label>Format</label>${seg('fmt',PNG_FMT)}<label>Podkład</label>${seg('base',PNG_BASE)}<label>Trasa</label>${seg('line',{grade:'Nachylenie',solid:'Jeden kolor'})}<label>Parametry</label>${seg('stats',{full:'Z profilem',mini:'Same liczby',none:'Bez'})}<label>Tabelka</label>${seg('card',PNG_CARD)}<label>Dodatki</label><div class="pngSeg pngTog">${[['chev','Szewrony kierunku'],['wpts','Punkty trasy'],['kms','Znaczniki km']].map(([k,t])=>`<button data-t="${k}" class="${PNG_OPT[k]==='1'?'on':''}">${t}</button>`).join('')}</div>
+    <div class="pngOpts"><label>Podpis</label><input id="pngCap" class="pngCap" type="text" maxlength="70" placeholder="Trasa: start → meta" autocomplete="off"><label>Format</label>${seg('fmt',PNG_FMT)}<label>Rozdzielczość</label>${seg('res',PNG_RES)}<label>Podkład</label>${seg('base',PNG_BASE)}<label>Trasa</label>${seg('line',{grade:'Nachylenie',solid:'Jeden kolor'})}<label>Parametry</label>${seg('stats',{full:'Z profilem',mini:'Same liczby',none:'Bez'})}<label>Tabelka</label>${seg('card',PNG_CARD)}<label>Tytuł</label>${seg('title',{top:'Duży na górze',card:'W tabelce'})}<label>Na mapie</label><div class="pngSeg pngTog">${[['chev','Szewrony kierunku'],['wpts','Numery punktów'],['names','Nazwy punktów'],['pois','Schroniska i ładowanie'],['peaks','Szczyty obok'],['grades','Nachylenia'],['kms','Znaczniki km']].map(([k,t])=>`<button data-t="${k}" class="${PNG_OPT[k]==='1'?'on':''}">${t}</button>`).join('')}</div>
     <div class="garRow"><button class="hbtn" data-p="save">${ICON.download} Zapisz PNG</button>${navigator.canShare?`<button class="hbtn sec" data-p="share">Udostępnij</button>`:''}</div></div></div></div>`;
-  d.hidden=false;
+  d.hidden=false; PNG_POI=null; PNG_OPT.sub='';
   let seq=0, auto=(window.__curRouteName||'').trim(); PNG_OPT.name=auto;
   const capIn=$('pngCap'); capIn.placeholder=auto||'Trasa: start → meta';
-  suggestName().then(r=>{ if(!r) return; const A=r.start, B=r.end, M=r.mid&&!/n\.p\.m/.test(r.mid)?r.mid:null;
+  if(!PNG_POI){ const L_=(elev&&elev.ll)||allCoords(), la=L_.map(c=>c[0]), lo=L_.map(c=>c[1]), pad=.012, bb=`${Math.min(...la)-pad},${Math.min(...lo)-pad},${Math.max(...la)+pad},${Math.max(...lo)+pad}`;
+    Promise.race([new Promise(r=>setTimeout(()=>r(null),9000)),overpass(`[out:json][timeout:20];(node["natural"="peak"]["name"](${bb});node["mountain_pass"="yes"]["name"](${bb});node["natural"="saddle"]["name"](${bb});node["tourism"="viewpoint"]["name"](${bb}););out 150;`)]).then(els=>{ if(!els) return; const S=L_.filter((_,i)=>i%3===0);
+      PNG_POI=els.map(e=>{ const t=e.tags||{}; return {n:t.name,ele:parseFloat(t.ele)||0,lat:e.lat,lon:e.lon,k:t.natural==='peak'?'peak':t.tourism==='viewpoint'?'view':'pass'}; }).filter(x=>S.some(c=>map.distance(c,[x.lat,x.lon])<900)).sort((a,b)=>b.ele-a.ele).slice(0,14); if(!$("pngDlg").hidden) prev(); }).catch(()=>{}); }
+  suggestName().then(r=>{ if(!r) return; PNG_OPT.sub=r.range||''; const A=r.start, B=r.end, M=r.mid&&!/n\.p\.m/.test(r.mid)?r.mid:null;
     const cap=r.loop?(A?`Pętla: ${A}${M&&M!==A?' · '+M:''}`:''):(A&&B?`Trasa: ${A}${M&&M!==A&&M!==B?' → '+M:''} → ${B}`:'');
     auto=(window.__curRouteName||'').trim()||cap||r.name||''; capIn.placeholder=auto||capIn.placeholder; if(!capIn.value.trim()&&!$('pngDlg').hidden){ PNG_OPT.name=auto; prev(); } }).catch(()=>{});
   let capT=null; capIn.oninput=()=>{ clearTimeout(capT); capT=setTimeout(()=>{ PNG_OPT.name=capIn.value.trim()||auto; prev(); },350); };
-  const prev=async()=>{ const my=++seq; $('pngBusy').hidden=false; try{ await document.fonts.load("40px Anton"); const cv=await renderPng(PNG_OPT,.3); if(my!==seq) return; const p=$('pngCv'); p.width=cv.width; p.height=cv.height; p.getContext('2d').drawImage(cv,0,0); }catch(e){ toast(e.message); } if(my===seq) $('pngBusy').hidden=true; };
+  const prev=async()=>{ const my=++seq; $('pngBusy').hidden=false; try{ await document.fonts.load("40px Anton"); const cv=await renderPng(PNG_OPT,640/Math.max(...PNG_FMT[PNG_OPT.fmt].slice(0,2))/(+PNG_OPT.res||1)); if(my!==seq) return; const p=$('pngCv'); p.width=cv.width; p.height=cv.height; p.getContext('2d').drawImage(cv,0,0); }catch(e){ toast(e.message); } if(my===seq) $('pngBusy').hidden=true; };
   const full=async()=>{ $('pngBusy').hidden=false; $('pngBusy').textContent='Rysuję w pełnej jakości…'; try{ await document.fonts.load("40px Anton"); const cv=await renderPng(PNG_OPT,1); return await new Promise(ok=>cv.toBlob(ok,'image/png')); } finally{ $('pngBusy').hidden=true; $('pngBusy').textContent='Rysuję…'; } };
   const fname=()=>((PNG_OPT.name||window.__curRouteName||'Outrider trasa').replace(/[^\wąćęłńóśźżĄĆĘŁŃÓŚŹŻ-]+/g,'_').slice(0,50))+'.png';
   d.onclick=async e=>{ if(e.target===d||e.target.closest('[data-p=x]')){ d.hidden=true; return; }
-    const tb=e.target.closest('.pngTog button'); if(tb){ const k=tb.dataset.t; PNG_OPT[k]=PNG_OPT[k]==='1'?'0':'1'; LS.set('pngOpt',{...PNG_OPT,name:undefined}); tb.classList.toggle('on',PNG_OPT[k]==='1'); prev(); return; }
-    const b=e.target.closest('.pngSeg:not(.pngTog) button'); if(b){ const k=b.parentNode.dataset.k; PNG_OPT[k]=b.dataset.v; LS.set('pngOpt',{...PNG_OPT,name:undefined}); b.parentNode.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b)); prev(); return; }
+    const tb=e.target.closest('.pngTog button'); if(tb){ const k=tb.dataset.t; PNG_OPT[k]=PNG_OPT[k]==='1'?'0':'1'; LS.set('pngOpt',{...PNG_OPT,name:undefined,sub:undefined}); tb.classList.toggle('on',PNG_OPT[k]==='1'); prev(); return; }
+    const b=e.target.closest('.pngSeg:not(.pngTog) button'); if(b){ const k=b.parentNode.dataset.k; PNG_OPT[k]=b.dataset.v; LS.set('pngOpt',{...PNG_OPT,name:undefined,sub:undefined}); b.parentNode.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b)); prev(); return; }
     const a=e.target.closest('[data-p]'); if(!a) return;
     try{ const blob=await full(); if(!blob) throw new Error('Nie udało się narysować obrazka');
       if(a.dataset.p==='share'){ const f=new File([blob],fname(),{type:'image/png'}); if(navigator.canShare({files:[f]})){ try{ await navigator.share({files:[f],title:window.__curRouteName||'Outrider'}); }catch(_){} return; } }
