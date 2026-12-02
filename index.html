@@ -277,6 +277,14 @@ details summary{cursor:pointer;font-size:13px;color:var(--mut);margin-top:6px}
 #rmBar{position:absolute;z-index:1000;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:4px;padding:5px;border-radius:16px;
   background:color-mix(in srgb,var(--card) 88%,transparent);border:1px solid var(--line);box-shadow:0 10px 30px #0004;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
 .rtTool{display:none!important}
+#impDlg .impBig{display:flex;align-items:center;gap:12px;width:100%;padding:14px;text-align:left;border-radius:14px}
+#impDlg .impBig span{display:flex;flex-direction:column;font-weight:700}#impDlg .impBig small{font-weight:400;opacity:.8;font-size:12px}
+#impDlg .impOr{margin:14px 0 8px;font-size:12px;color:var(--mut);text-transform:uppercase;letter-spacing:.06em}
+#impDlg .impRow{display:flex;gap:8px;margin-bottom:8px}#impDlg .impRow input{flex:1;min-width:0;padding:10px 12px;border-radius:11px;border:1px solid var(--line);background:var(--bg,transparent);color:var(--ink);font-size:14px}
+#impDlg .hbtn,#garDlg .hbtn{background:var(--acc);color:var(--acc-fg)!important;border:0;cursor:pointer;font:inherit;font-weight:700}
+#impDlg .hbtn.sec,#garDlg .hbtn.sec{background:transparent;color:var(--ink);border:1px solid var(--line)}
+#garDlg .garRow{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 4px}
+#garDlg .hbtn.sec{background:transparent;color:var(--ink);border:1px solid var(--line)}
 #heatNag{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 64px);transform:translateX(-50%);z-index:3000;display:flex;align-items:center;gap:10px;max-width:min(560px,calc(100vw - 24px));padding:10px 10px 10px 14px;border-radius:16px;background:rgba(14,16,15,.9);color:#f1f1ef;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 8px 30px #0007;border:1px solid #ffffff1f;font:500 13px/1.3 'DM Sans',system-ui,sans-serif;animation:hnIn .3s ease}
 #heatNag[hidden]{display:none}
 @keyframes hnIn{from{opacity:0;transform:translate(-50%,-8px)}}
@@ -535,11 +543,11 @@ body:not(.acoustic) .acOnly{display:none!important}
 .wpOpts button{margin:0;min-height:36px;font-size:13px}
 .exrow .gpxb{font-size:12.5px;padding:0 4px}
 @media(max-width:760px){ .exrow .gpxb span{display:none} .exrow .gpxb{font-size:16px} }
-#heatDlg{position:fixed;inset:0;z-index:5000;background:#0006;display:flex;align-items:center;justify-content:center;animation:fadeIn .2s}
-#heatDlg[hidden]{display:none}
-#heatDlg .hcard{position:relative;background:var(--card);color:var(--ink);border-radius:16px;box-shadow:0 20px 60px #0006;padding:20px 22px;width:min(420px,92vw)}
-#heatDlg h3{margin:0 0 14px;font-size:18px}
-#heatDlg .hx{position:absolute;right:10px;top:10px;border:0;background:none;font-size:18px;color:var(--mut)}
+#heatDlg,#garDlg,#impDlg{position:fixed;inset:0;z-index:5000;background:#0006;display:flex;align-items:center;justify-content:center;animation:fadeIn .2s}
+#heatDlg[hidden],#garDlg[hidden],#impDlg[hidden]{display:none}
+#heatDlg .hcard,#garDlg .hcard,#impDlg .hcard{position:relative;background:var(--card);color:var(--ink);border-radius:16px;box-shadow:0 20px 60px #0006;padding:20px 22px;width:min(420px,92vw)}
+#heatDlg h3,#garDlg h3,#impDlg h3{margin:0 0 14px;font-size:18px}
+#heatDlg .hx,#garDlg .hx,#impDlg .hx{position:absolute;right:10px;top:10px;border:0;background:none;font-size:18px;color:var(--mut)}
 .hstep{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
 .hstep b{flex:none;width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--line);font-size:14px}
 .hstep.done b{background:#2f9e44;color:#fff}
@@ -905,8 +913,9 @@ button.pri:hover{background:var(--acc-hi)!important}
   </div>
   <div class="row">
     <button class="pri" id="gpx">Eksport GPX</button>
-    <button id="imp">Import GPX</button>
-    <input type="file" id="impf" accept=".gpx" hidden>
+    <button class="pri" id="garmin">Wyślij do Garmin</button>
+    <button id="imp">Import GPX / link Mapy</button>
+    <input type="file" id="impf" accept=".gpx,application/gpx+xml,application/octet-stream" hidden>
   </div>
   <p class="note"><b>Stuknij</b> mapę: info o miejscu (na komputerze klik dodaje punkt). <b>Przytrzymaj</b>: dodaj punkt (na trasie – wstaw w to miejsce). <b>Przeciągnij trasę</b>, żeby dodać punkt pomiędzy. <b>2× stuknięcie</b> przybliża, <b>3×</b> oddala. Przeciągnij punkt na kosz, żeby go usunąć. Apple Pencil rysuje trasę.</p>
 
@@ -3187,9 +3196,9 @@ function setWm(){
 
 // ---------- GPX ----------
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));}
-$('gpx').onclick = ()=>{
-  const cs = allCoords(); if(cs.length<2){ msg('Nothing to export yet.',true); return; }
-  const name = 'Outrider '+new Date().toISOString().slice(0,10);
+function buildGpx(){
+  const cs = allCoords(); if(cs.length<2) return null;
+  const name = (window.__curRouteName||'Outrider '+new Date().toISOString().slice(0,10)).slice(0,60);
   const withEle = elev && elev.ll; // elevation per track point helps Garmin's ClimbPro
   const eleAt = i => { if(!withEle) return ''; const km=cum[i]/1000; let k=elev.d.findIndex(x=>x>=km); if(k<0) k=elev.d.length-1; return `<ele>${elev.h[k].toFixed(1)}</ele>`; };
   const cum=[0]; for(let i=1;i<cs.length;i++) cum.push(cum[i-1]+map.distance(cs[i-1],cs[i]));
@@ -3202,11 +3211,86 @@ $('gpx').onclick = ()=>{
   steep.forEach(x=>{ const c=atKm(x.from); wpts.push([c, x.kind==='push'?`Uwaga wypych! ${Math.round(x.len)} m`:`Uwaga dzida! ${Math.round(x.max*100)}%`, steepText(x), 'Danger Area']); });
   const wx = wpts.map(([c,n,d,sym])=>`<wpt lat="${c[0].toFixed(6)}" lon="${c[1].toFixed(6)}"><name>${esc(n)}</name><desc>${esc(d)}</desc><sym>${sym}</sym></wpt>`).join('\n');
   const gpx = `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Outrider" xmlns="http://www.topografix.com/GPX/1/1">\n<metadata><name>${esc(name)}</name></metadata>\n${wx}\n<trk><name>${esc(name)}</name><trkseg>\n${body}\n</trkseg></trk>\n</gpx>`;
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([gpx],{type:'application/gpx+xml'}));
-  a.download = name.replace(/\s+/g,'_')+'.gpx'; document.body.appendChild(a); a.click(); a.remove();
+  return {gpx,name,file:name.replace(/[^\wąćęłńóśźżĄĆĘŁŃÓŚŹŻ-]+/g,'_')+'.gpx'};
+}
+function dlGpx(g){ const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([g.gpx],{type:'application/gpx+xml'})); a.download=g.file; document.body.appendChild(a); a.click(); a.remove(); }
+$('gpx').onclick = ()=>{ const g=buildGpx(); if(!g){ msg('Nothing to export yet.',true); return; } dlGpx(g); };
+// ---------- send to Garmin ----------
+// Garmin's Courses API is only for approved business partners (server + OAuth), so a static page can't upload by itself.
+// iPad/iPhone: the share sheet hands the GPX straight to the Garmin Connect app (it imports it as a course).
+// Computer: the GPX is saved and Garmin Connect → Courses → Import opens in a new tab (log in there).
+const GC_URL='https://connect.garmin.com/modern/courses';
+$('garmin').onclick = async ()=>{
+  const g=buildGpx(); if(!g){ toast('Najpierw wyznacz trasę'); return; }
+  const mobile=/iPad|iPhone|Android/.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&/Macintosh/.test(navigator.userAgent));
+  if(mobile && navigator.canShare){
+    for(const type of ['application/gpx+xml','application/octet-stream']){
+      const f=new File([g.gpx],g.file,{type}); if(!navigator.canShare({files:[f]})) continue;
+      try{ await navigator.share({files:[f],title:g.name}); garminDlg('shared',g); return; }
+      catch(e){ if(e.name==='AbortError') return; } }
+  }
+  const w=window.open(GC_URL,'_blank','noopener'); dlGpx(g); garminDlg(w===null?'blocked':'desk',g);
 };
-$('imp').onclick = ()=>$('impf').click();
+function garminDlg(mode,g){
+  let d=$('garDlg'); if(!d){ d=document.createElement('div'); d.id='garDlg'; d.className='heatDlgLike'; document.body.appendChild(d); }
+  const st=(n,t)=>`<div class="hstep"><b>${n}</b><span>${t.replace(/<b>/g,'<strong>').replace(/<\/b>/g,'</strong>')}</span></div>`;
+  d.innerHTML=`<div class="hcard"><button class="hx" data-g="x">✕</button><h3>Wyślij do Garmin</h3>
+    ${mode==='shared'?st(1,'W arkuszu udostępniania wybierz <b>Connect</b>')+st(2,'Wybierz typ kursu (np. <b>Kolarstwo górskie</b>) i <b>Zapisz</b>')+st(3,'W kursie stuknij <b>Wyślij do urządzenia</b>')
+      :st(1,`Plik <b>${esc(g.file)}</b> jest w Pobranych`)+st(2,'W Garmin Connect zaloguj się → <b>Kursy</b> → <b>Importuj</b> → wybierz plik')+st(3,'Typ kursu <b>Kolarstwo górskie</b> → <b>Zapisz nowy kurs</b> → <b>Wyślij do urządzenia</b>')}
+    <div class="garRow">${mode!=='shared'?`<a class="hbtn" href="${GC_URL}" target="_blank" rel="noopener">Otwórz Garmin Connect</a>`:''}<button class="hbtn sec" data-g="dl">Pobierz GPX jeszcze raz</button></div>
+    <p class="hnote">Garmin nie pozwala zwykłym stronom wgrywać kursów bez pośrednika, dlatego ostatni krok – import – robisz w Garmin Connect. Na iPadzie najwygodniej: przycisk Garmin → Connect.</p></div>`;
+  d.hidden=false; d.onclick=e=>{ if(e.target===d||e.target.closest('[data-g=x]')) d.hidden=true; else if(e.target.closest('[data-g=dl]')) dlGpx(g); };
+}
+$('imp').onclick = ()=>impDlg();
+// ---------- import: GPX file or a Mapy.com link ----------
+function mapyRc(str){   // Mapy.com planner 'rc' parameter → [[lat,lng],…] (delta-coded on a 2^28 grid, x then y)
+  const A='0ABCD2EFGH4IJKLMN6OPQRST8UVWXYZ-1abcd3efgh5ijklmn7opqrst9uvwxyz.', v=[...str].map(c=>A.indexOf(c)).filter(x=>x>=0);
+  let i=0; const rd=n=>{ let r=0; for(let k=0;k<n;k++){ if(i>=v.length) throw new Error('rc'); r=(r<<6)+v[i++]; } return r; };
+  const c=[0,0], out=[]; let ax=0;
+  while(i<v.length){ const h=v[i++];
+    if((h&48)===48) c[ax]=(((h-48)&15)<<24)+rd(4);
+    else if((h&32)===32) c[ax]+=(((h&15)<<12)+rd(2))-32768;
+    else c[ax]+=(((h&31)<<6)+rd(1))-1024;
+    if(ax===1) out.push([c[1]*180/268435456-90, c[0]*360/268435456-180]); ax^=1; }
+  return out;
+}
+function parseMapyLink(txt){
+  const m=String(txt).match(/https?:\/\/[^\s]*mapy\.(?:com|cz)[^\s]*/i); if(!m) return {err:'To nie wygląda na link z Mapy.com.'};
+  let u; try{ u=new URL(m[0]); }catch(_){ return {err:'Nieprawidłowy link.'}; }
+  if(/^\/s\//.test(u.pathname)) return {err:'To skrócony link (mapy.com/s/…). Otwórz go w przeglądarce i skopiuj pełny adres z paska, albo w Mapy.com wyeksportuj trasę jako GPX.'};
+  const ll=s=>{ const [a,b]=s.split(',').map(Number); return isFinite(a)&&isFinite(b)?[b,a]:null; }, q=u.searchParams;
+  if(q.get('start')&&q.get('end')){ const P=[ll(q.get('start')),...(q.get('waypoints')||'').split(';').filter(Boolean).map(ll),ll(q.get('end'))].filter(Boolean); return P.length>1?{pts:P,rt:q.get('routeType')}:{err:'W linku brak punktów trasy.'}; }
+  if(q.get('rc')){ try{ const P=mapyRc(q.get('rc')).filter(p=>Math.abs(p[0])<85); if(P.length>1) return {pts:P}; }catch(_){} return {err:'Nie umiem odczytać punktów z tego linku.'}; }
+  return {err:'W tym linku nie ma trasy – w Mapy.com otwórz planowanie trasy i skopiuj adres.'};
+}
+function importMapy(txt){
+  const r=parseMapyLink(txt); if(r.err){ toast(r.err); return false; }
+  commit(); const snap=$('rtype').value!=='heat';
+  pts=r.pts.map((p,i)=>({lat:p[0],lng:p[1],snap,mglued:true}));
+  if(r.rt&&LEVEL[r.rt]&&$('rtype').value!=='heat'){ $('rtype').value=r.rt; $('rtype').dispatchEvent(new Event('change')); }
+  recompute(); map.fitBounds(L.latLngBounds(r.pts),{padding:[40,40]}); toast(`Trasa z Mapy.com: ${r.pts.length} punktów`); return true;
+}
+function impDlg(){
+  let d=$('impDlg'); if(!d){ d=document.createElement('div'); d.id='impDlg'; document.body.appendChild(d); }
+  d.innerHTML=`<div class="hcard"><button class="hx" data-i="x">✕</button><h3>Importuj trasę</h3>
+    <button class="hbtn impBig" data-i="file">${ICON.upload}<span>Plik GPX<small>z Mapy.com, Stravy, Komoota, Garmina…</small></span></button>
+    <div class="impOr">albo link z Mapy.com</div>
+    <div class="impRow"><input id="impUrl" type="url" placeholder="https://mapy.com/…" autocomplete="off"><button class="hbtn" data-i="go">Wczytaj</button></div>
+    ${navigator.clipboard&&navigator.clipboard.readText?'<button class="hbtn sec" data-i="paste">Wklej ze schowka</button>':''}
+    <p class="hnote">Link z planowania trasy na mapy.com (pełny adres z paska). Skrócone linki mapy.com/s/… otwórz najpierw w przeglądarce.</p></div>`;
+  d.hidden=false;
+  d.onclick=async e=>{ const b=e.target.closest('[data-i]');
+    if(e.target===d||(b&&b.dataset.i==='x')){ d.hidden=true; return; } if(!b) return;
+    if(b.dataset.i==='file'){ d.hidden=true; $('impf').click(); }
+    if(b.dataset.i==='go'){ if(importMapy($('impUrl').value)) d.hidden=true; }
+    if(b.dataset.i==='paste'){ try{ const t=await navigator.clipboard.readText(); $('impUrl').value=t; if(importMapy(t)) d.hidden=true; }catch(_){ toast('Brak dostępu do schowka – wklej ręcznie'); } } };
+  $('impUrl').onkeydown=e=>{ if(e.key==='Enter'&&importMapy($('impUrl').value)) d.hidden=true; };
+}
+// paste a Mapy.com link anywhere on the page (outside text fields) → import it
+addEventListener('paste',e=>{ const t=e.target; if(t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'||t.isContentEditable)) return; const s=(e.clipboardData||{}).getData?e.clipboardData.getData('text'):''; if(/mapy\.(com|cz)/i.test(s)){ e.preventDefault(); importMapy(s); } });
+// drop a GPX file on the map
+addEventListener('dragover',e=>{ if([...(e.dataTransfer?.items||[])].some(i=>i.kind==='file')) e.preventDefault(); });
+addEventListener('drop',e=>{ const f=[...(e.dataTransfer?.files||[])].find(f=>/\.gpx$/i.test(f.name)); if(!f) return; e.preventDefault(); const dt=new DataTransfer(); dt.items.add(f); $('impf').files=dt.files; $('impf').dispatchEvent(new Event('change')); });
 $('impf').onchange = async e=>{
   const f=e.target.files[0]; if(!f) return;
   const doc = new DOMParser().parseFromString(await f.text(),'application/xml');
@@ -3215,7 +3299,7 @@ $('impf').onchange = async e=>{
   commit();
   pts=[{lat:tp[0][0],lng:tp[0][1],snap:false,name:'Start (GPX)'},{lat:tp[tp.length-1][0],lng:tp[tp.length-1][1],snap:false,track:tp,name:f.name.replace(/\.gpx$/i,'')}];
   recompute(); map.fitBounds(L.latLngBounds(tp),{padding:[30,30]});
-  msg('Imported '+tp.length+' points. Adding points continues from the end.');
+  toast('Zaimportowano GPX: '+(f.name.replace(/\.gpx$/i,''))); window.__curRouteName=f.name.replace(/\.gpx$/i,'');
   e.target.value='';
 };
 
@@ -3492,6 +3576,8 @@ function syncLyr(){
 // monochrome line icons for the left toolbar (24×24, 1.8 px stroke, currentColor)
 const IC=(d,extra='')=>`<svg class="ic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d.split('|').map(x=>`<path d="${x}"/>`).join('')}${extra}</svg>`;
 const ICON={
+  watch:IC('M9 3h6l1 4H8zM8 17l1 4h6l1-4|M7 7h10v10H7z|M12 10v2.5l1.5 1.5'),
+  upload:IC('M12 15V4M7 9l5-5 5 5|M5 20h14'),
   undo:IC('M9 14 4 9l5-5|M4 9h10.5a5.5 5.5 0 0 1 0 11H11'),
   redo:IC('M15 14l5-5-5-5|M20 9H9.5a5.5 5.5 0 0 0 0 11H13'),
   rev:IC('M7 4 3 8l4 4|M3 8h14|M17 12l4 4-4 4|M21 16H7'),
@@ -3542,7 +3628,7 @@ const TR = L.Control.extend({options:{position:'topright'},onAdd(){
   d.innerHTML=`<div class="trh"><div class="seg" id="tbType">
       <button data-v="bike_road" title="Gravel – drogi i szlaki rowerowe">${ICON.road}<span>Gravel</span></button><button data-v="bike_mountain" title="MTB – leśne drogi i ścieżki">${ICON.bike}<span>MTB</span></button><button data-v="foot_hiking" title="Hard – jak trasy piesze">${ICON.peak}<span>Hard</span></button></div></div>
     <div class="sum" id="tbSum" hidden></div><div class="miniW"><svg class="miniEl" id="tbElev" viewBox="0 0 300 46" preserveAspectRatio="none" hidden></svg><div id="miniTip" hidden></div></div>
-    <div class="exrow"><a class="gpxb mapyb" id="tbMapy" target="_blank" rel="noopener" title="Otwórz trasę w planerze Mapy.com">${ICON.compass}<span>Mapy</span></a><button class="gpxb" id="tbGpx" title="Eksport GPX">${ICON.download}<span>GPX</span></button><a class="gpxb mapyb" id="tbGmap" target="_blank" rel="noopener" title="Start jako pinezka w Google Maps">${ICON.pin}<span>Start</span></a><button class="gpxb" id="tbShare" title="Udostępnij trasę linkiem">${ICON.link}<span>Link</span></button><button class="gpxb" id="tbSave" title="Zapisz trasę / biblioteka tras">${ICON.save}<span>Trasy</span></button></div>`;
+    <div class="exrow"><a class="gpxb mapyb" id="tbMapy" target="_blank" rel="noopener" title="Otwórz trasę w planerze Mapy.com">${ICON.compass}<span>Mapy</span></a><button class="gpxb" id="tbGpx" title="Eksport GPX">${ICON.download}<span>GPX</span></button><button class="gpxb" id="tbImp" title="Importuj GPX lub link z Mapy.com">${ICON.upload}<span>Import</span></button><button class="gpxb garb" id="tbGar" title="Wyślij do Garmin Connect">${ICON.watch}<span>Garmin</span></button><a class="gpxb mapyb" id="tbGmap" target="_blank" rel="noopener" title="Start jako pinezka w Google Maps">${ICON.pin}<span>Start</span></a><button class="gpxb" id="tbShare" title="Udostępnij trasę linkiem">${ICON.link}<span>Link</span></button><button class="gpxb" id="tbSave" title="Zapisz trasę / biblioteka tras">${ICON.save}<span>Trasy</span></button></div>`;
   L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d);
   return d; }});
 new TB().addTo(map); new TR().addTo(map);
@@ -3692,7 +3778,7 @@ $('tbRev').onclick=()=>$('rev').click();
 document.querySelector('.tb .vsw [data-v="3d"]').onclick=()=>$('tb3d').click();
 $('tbZin').onclick=()=>map.zoomIn(0.5); $('tbZout').onclick=()=>map.zoomOut(0.5);
 if(map.zoomControl) map.zoomControl.remove(); $('tbLoop').onclick=()=>$('loop').click(); $('tbClr').onclick=()=>$('clear').click();
-$('tbGpx').onclick=()=>$('gpx').click();
+$('tbGpx').onclick=()=>$('gpx').click(); $('tbGar').onclick=()=>$('garmin').click(); $('tbImp').onclick=()=>impDlg();
 $('tbShare').onclick=()=>shareRoute();
 function updGmap(){ const a=$('tbGmap'); if(!a) return; const p=pts[0]; a.hidden=!p; if(p) a.href=`https://www.google.com/maps/search/?api=1&query=${p.lat.toFixed(6)},${p.lng.toFixed(6)}`; }
 $('tbAdd').onclick=()=>setAddMode(!addMode);
@@ -4329,7 +4415,7 @@ function syncTb(){
   $('tbAdd').classList.toggle('on',addMode);
   $('tbUndo').disabled=!hist.length; $('tbRedo').disabled=!fut.length;
   [...$('tbType').children].forEach(b=>b.classList.toggle('on',b.dataset.v===$('rtype').value));
-  const has=pts.length>1; ['tbRev','tbLoop','tbFit','tbClr'].forEach(id=>$(id).disabled=!has&&!(id==='tbClr'&&pts.length)); $('tbGpx').hidden=!has; $('tbShare').hidden=!has; updGmap();
+  const has=pts.length>1; ['tbRev','tbLoop','tbFit','tbClr'].forEach(id=>$(id).disabled=!has&&!(id==='tbClr'&&pts.length)); $('tbGpx').hidden=!has; $('tbGar').hidden=!has; $('tbShare').hidden=!has; updGmap();
   $('tbMapy').hidden=!has; if(has) $('tbMapy').href=mapyRouteUrl();
   // route summary chip
   drawMiniElev();
