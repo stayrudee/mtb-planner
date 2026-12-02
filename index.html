@@ -3463,7 +3463,7 @@ async function renderPng(o,scaleOut=1){
   const near=(lat,lng,lim)=>{ let b=null,bd=1e9; POIS.forEach(x=>{ if(used.has(x.n)) return; const d=map.distance([lat,lng],[x.lat,x.lon]), L_=lim*(x.k==='hut'||x.k==='chg'?1.3:1); if(d<L_&&d<bd){ bd=d; b=x; } }); return b; };
   const town=(pt,first)=>{ const f=first?o.startN:o.endN; if(f) return f; const n=cleanPlace(pt&&pt.name); return /^(start|meta|punkt|trasa)/i.test(n)?'':n; };
   // 1) start and finish – always, with what is there (a hut, a pass…) or else just the place
-  { const loopR=map.distance(cs[0],cs[cs.length-1])<60, s0=pts[0], s1=pts[pts.length-1];
+  { const loopR=map.distance(cs[0],cs[cs.length-1])<300, s0=pts[0], s1=pts[pts.length-1];
     const a=s0&&near(s0.lat,s0.lng,300); if(a) used.add(a.n); const an=a?a.n:town(s0,true); label(A[0],A[1],(loopR?'Start / meta':'Start')+(an?' · '+an:''),{bold:true,bg:'#2f9e44',fg:'#fff',ring:'#2f9e44',noDot:true});
     if(!loopR){ const b=s1&&near(s1.lat,s1.lng,300); if(b) used.add(b.n); const bn=b?b.n:town(s1,false); label(Z[0],Z[1],'Meta'+(bn?' · '+bn:''),{bold:true,bg:'#141815',fg:'#fff',ring:'#141815',noDot:true}); } }
   // 2) route points: only when something interesting is right at the point (no addresses)
@@ -3561,7 +3561,8 @@ function pngPrep(){
   // huts / food the app already knows (no network) + OSM
   const known=[]; try{ for(const sp of spots.values()) if((sp.kind==='hut'||sp.kind==='food')&&sp.name&&!/^Mountain hut$/i.test(sp.name)) known.push({n:sp.name,lat:sp.lat,lon:sp.lng,k:sp.kind}); }catch(_){}
   const keep=list=>{ const seen=new Set(); return list.filter(x=>x.lat!=null&&x.n&&!seen.has(x.n)&&(seen.add(x.n),true)).map(x=>{ let d=1e9; for(const c of S){ const v=map.distance(c,[x.lat,x.lon]); if(v<d) d=v; } return {...x,d}; })
-    .filter(x=>x.d<(x.k==='hut'||x.k==='food'?600:900)).sort((a,b)=>(b.k==='hut')-(a.k==='hut')||b.ele-a.ele).slice(0,30); };
+    .filter(x=>x.d<(x.k==='hut'||x.k==='food'?600:900)).sort((a,b)=>(b.k==='hut')-(a.k==='hut')||b.ele-a.ele)
+    .filter((x,i,arr)=>!arr.slice(0,i).some(y=>map.distance([x.lat,x.lon],[y.lat,y.lon])<(x.k===y.k||(x.k==='hut'&&y.k==='shelter')?250:60))).slice(0,30); };   // one label per place, whichever source named it
   PNG_POI=keep(known);
   const tryOp=async()=>{ try{ return await Promise.race([overpass(q),new Promise(r=>setTimeout(()=>r([]),16000))]); }catch(_){ return []; } };
   // Mapy.com POI search around the route: huts, summits, passes, viewpoints (answers in a moment, unlike the public Overpass servers)
