@@ -3392,7 +3392,7 @@ async function renderPng(o,scaleOut=1){
   const hitsRoute=(r,m)=>{ for(let cx_=Math.floor((r[0]-m)/cellR);cx_<=Math.floor((r[2]+m)/cellR);cx_++) for(let cy_=Math.floor((r[1]-m)/cellR);cy_<=Math.floor((r[3]+m)/cellR);cy_++){ const L_=rg.get(cx_+','+cy_); if(L_) for(const q of L_) if(q[0]>r[0]-m&&q[0]<r[2]+m&&q[1]>r[1]-m&&q[1]<r[3]+m) return true; } return false; };
   const free=r=>r[0]>8*R&&r[1]>8*R&&r[2]<W-8*R&&r[3]<H-8*R&&!occ.some(q=>r[0]<q[2]&&r[2]>q[0]&&r[1]<q[3]&&r[3]>q[1])&&!hitsRoute(r,lw*.9);
   // style: {bg,fg,ring,icon,size,bold}; anchor dot drawn when the label had to move away from it
-  const label=(ax,ay,text,st={})=>{ const fs=(st.size||11.5)*R; g.font=`${st.bold?800:700} ${fs}px ${DM_}`; const w=g.measureText(text).width+(st.icon?fs*1.3:0)+14*R, h=fs+10*R;
+  const label=(ax,ay,text,st={})=>{ const fs=(st.size||14)*R; g.font=`${st.bold?800:700} ${fs}px ${DM_}`; const w=g.measureText(text).width+(st.icon?fs*1.3:0)+14*R, h=fs+10*R;
     const D=[[0,-1],[1,0],[-1,0],[0,1],[1,-1],[-1,-1],[1,1],[-1,1]], dists=[16,30,48,70].map(v=>v*R);
     for(const dd of dists) for(const [ux,uy] of D){ const cx_=ax+ux*(dd+w/2*Math.abs(ux)), cy_=ay+uy*(dd*.7+h/2*Math.abs(uy)), r=[cx_-w/2,cy_-h/2,cx_+w/2,cy_+h/2];
       if(!free(r)) continue; occ.push(r);
@@ -3421,21 +3421,21 @@ async function renderPng(o,scaleOut=1){
   if(o.names==='1') pts.forEach((pt,i)=>{ if(i===0||i===pts.length-1) return; const x=near(pt.lat,pt.lng,250); if(!x) return; used.add(x.n); const p=P([pt.lat,pt.lng]);
     label(p[0],p[1],(o.wpts==='1'?i+' · ':'')+txt(x),sty(x)); });
   // 3) huts, food and charging on the way
-  if(o.pois==='1') POIS.filter(x=>(x.k==='hut'||x.k==='chg'||x.k==='food'||x.k==='shelter')&&!used.has(x.n)).slice(0,10).forEach(x=>{ used.add(x.n); const p=P([x.lat,x.lon]); label(p[0],p[1],txt(x),sty(x)); });
+  if(o.pois==='1') POIS.filter(x=>(x.k==='hut'||x.k==='chg'||x.k==='food')&&!used.has(x.n)&&(x.d==null||x.d<400)).slice(0,6).forEach(x=>{ used.add(x.n); const p=P([x.lat,x.lon]); label(p[0],p[1],txt(x),sty(x)); });
   // 3) summits, passes and viewpoints right by the route
-  if(o.peaks==='1') POIS.filter(x=>(x.k==='peak'||x.k==='pass'||x.k==='view')&&!used.has(x.n)).slice(0,14).forEach(x=>{ used.add(x.n); const p=P([x.lat,x.lon]); label(p[0],p[1],txt(x),{...sty(x),size:10.5}); });
+  if(o.peaks==='1') POIS.filter(x=>(x.k==='peak'||x.k==='pass'||x.k==='view')&&!used.has(x.n)&&x.d<500).slice(0,7).forEach(x=>{ used.add(x.n); const p=P([x.lat,x.lon]); label(p[0],p[1],txt(x),{...sty(x),size:12.5}); });
   // 4) grade along the route: averaged sections, steepest first
   if(o.grades==='1'&&elev&&elev.h&&elev.d&&elev.ll){ const h=elev.h, d=elev.d, tot=d[d.length-1]||1, G=(a,b)=>{ const m=(d[b]-d[a])*1000; return m>0?(h[b]-h[a])/m:0; };
     let Rn=runsByClass().map(r=>({a:r.a,b:r.b})); Rn.forEach(r=>r.g=G(r.a,r.b));
     for(let guard=0;Rn.length>1&&guard<3000;guard++){ let k=-1,mn=tot/14; Rn.forEach((r,i)=>{ const l=d[r.b]-d[r.a]; if(l<mn){ mn=l; k=i; } }); if(k<0) break;
       const j=k===0?1:k===Rn.length-1?k-1:(Math.abs(Rn[k-1].g-Rn[k].g)<=Math.abs(Rn[k+1].g-Rn[k].g)?k-1:k+1), lo=Math.min(k,j); const m={a:Rn[lo].a,b:Rn[lo+1].b}; m.g=G(m.a,m.b); Rn.splice(lo,2,m); }
-    Rn.filter(r=>Math.abs(r.g)>=.04).sort((a,b)=>Math.abs(b.g)-Math.abs(a.g)).slice(0,10).forEach(r=>{ const mi=Math.floor((r.a+r.b)/2), p=OP[mi]||P(elev.ll[mi]), c=gradeCls(r.g), pc=Math.round(Math.abs(r.g)*100);
-      label(p[0],p[1],`${r.g>0?'↗':'↘'} ${pc}%`,{bg:GRADE_CLS[c][1],fg:[4,6,7].includes(c)?'#1a1f2e':'#fff',ring:GRADE_CLS[c][1],size:11}); }); }
+    Rn.filter(r=>Math.abs(r.g)>=.04).sort((a,b)=>Math.abs(b.g)-Math.abs(a.g)).slice(0,7).forEach(r=>{ const mi=Math.floor((r.a+r.b)/2), p=OP[mi]||P(elev.ll[mi]), c=gradeCls(r.g), pc=Math.round(Math.abs(r.g)*100);
+      label(p[0],p[1],`${r.g>0?'↗':'↘'} ${pc}%`,{bg:GRADE_CLS[c][1],fg:[4,6,7].includes(c)?'#1a1f2e':'#fff',ring:GRADE_CLS[c][1],size:12.5}); }); }
   // 5) km markers
   if(o.kms==='1'&&base.length>1){ const cum=[0]; for(let i=1;i<base.length;i++) cum.push(cum[i-1]+map.distance(base[i-1],base[i])); const tot=cum[cum.length-1]/1000, st=[1,2,5,10,20,25,50].find(v=>tot/v<=10)||100;
-    for(let k=st;k<tot-st*.3;k+=st){ const i=cum.findIndex(x=>x>=k*1000); if(i<1) continue; label(OP[i][0],OP[i][1],`${k} km`,{size:10,bg:'#141815',fg:'#fff'}); } }
+    for(let k=st;k<tot-st*.3;k+=st){ const i=cum.findIndex(x=>x>=k*1000); if(i<1) continue; label(OP[i][0],OP[i][1],`${k} km`,{size:12,bg:'#141815',fg:'#fff'}); } }
   // small legend: what colour means climbing and what descending
-  if(o.legend==='1'&&o.line==='grade'){ const fs=10.5*R, bw=70*R, bh=8*R, rowH=19*R;
+  if(o.legend==='1'&&o.line==='grade'){ const fs=12.5*R, bw=84*R, bh=9*R, rowH=22*R;
     const rows=[['Podjazd',GRADE_CLS.slice(6).map(c=>c[1]),'3 → 18%+'],['Płasko',[GRADE_CLS[5][1]],'± 3%'],['Zjazd',GRADE_CLS.slice(0,5).reverse().map(c=>c[1]),'3 → 18%+']];
     g.font=`700 ${fs}px ${DM_}`; const lw1=Math.max(...rows.map(r=>g.measureText(r[0]).width)); g.font=`600 ${fs*.9}px ${DM_}`; const lw2=Math.max(...rows.map(r=>g.measureText(r[2]).width));
     const w=12*R+lw1+10*R+bw+8*R+lw2+12*R, h=rowH*3+12*R;
@@ -3448,7 +3448,9 @@ async function renderPng(o,scaleOut=1){
         g.font=`600 ${fs*.9}px ${DM_}`; g.fillStyle='#5b665e'; g.fillText(rng,bx+bw+8*R,cy_); });
       g.textBaseline='alphabetic'; break; } }
   // ---------- title ----------
-  if(ttl){ const T=o.name.trim(), sub=[o.sub,$('sDist').textContent.trim()+' km',($('sUp').textContent.trim()||'')+' m ↗'].filter(x=>x&&!/^–/.test(x)).join('  ·  ');
+  if(ttl){ let T=o.name.trim(), kind=''; const mm=T.match(/^(Trasa|Pętla):\s*(.*)$/); if(mm){ kind=mm[1]; T=mm[2]; }
+    const parts=T.split(/\s*→\s*/); if(parts.length>2&&parts[0]===parts[parts.length-1]){ kind='Pętla'; T=parts.slice(0,-1).join(' · '); } else T=T.replace(/\s*→\s*/g,' – ');
+    const sub=[kind==='Pętla'?'pętla':'',o.sub,$('sDist').textContent.trim()+' km',($('sUp').textContent.trim()||'')+' m ↗'].filter(x=>x&&!/^–/.test(x)).join('  ·  ');
     let fs=Math.min(56,Wl/14)*R; g.font=`${fs}px 'Anton','Impact',sans-serif`; const maxW=W-60*R; let lines=[T.toUpperCase()];
     if(g.measureText(lines[0]).width>maxW){ const wds=lines[0].split(' '); let a=''; lines=[]; wds.forEach(w_=>{ const t=a?a+' '+w_:w_; if(g.measureText(t).width>maxW&&a){ lines.push(a); a=w_; } else a=t; }); lines.push(a); if(lines.length>2){ lines=[lines[0],lines.slice(1).join(' ')]; } while(lines.some(l=>g.measureText(l).width>maxW)&&fs>20*R){ fs-=2*R; g.font=`${fs}px 'Anton','Impact',sans-serif`; } }
     let ty=30*R; g.fillStyle='#7c9082'; g.fillRect(30*R,ty,56*R,5*R); ty+=16*R; g.textBaseline='top';
