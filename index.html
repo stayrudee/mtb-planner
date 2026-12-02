@@ -3265,14 +3265,23 @@ function mapyRc(str){   // Mapy.com planner 'rc' parameter → [[lat,lng],…] (
 function parseMapyLink(txt){
   const m=String(txt).match(/https?:\/\/[^\s]*mapy\.(?:com|cz)[^\s]*/i); if(!m) return {err:'To nie wygląda na link z Mapy.com.'};
   let u; try{ u=new URL(m[0]); }catch(_){ return {err:'Nieprawidłowy link.'}; }
-  if(/^\/s\//.test(u.pathname)) return {err:'To skrócony link (mapy.com/s/…). Otwórz go w przeglądarce i skopiuj pełny adres z paska, albo w Mapy.com wyeksportuj trasę jako GPX.'};
+  if(/^\/s\//.test(u.pathname)) return {short:u.origin+u.pathname.replace(/\/$/,'')};
   const ll=s=>{ const [a,b]=s.split(',').map(Number); return isFinite(a)&&isFinite(b)?[b,a]:null; }, q=u.searchParams;
   if(q.get('start')&&q.get('end')){ const P=[ll(q.get('start')),...(q.get('waypoints')||'').split(';').filter(Boolean).map(ll),ll(q.get('end'))].filter(Boolean); return P.length>1?{pts:P,rt:q.get('routeType')}:{err:'W linku brak punktów trasy.'}; }
   if(q.get('rc')){ try{ const P=mapyRc(q.get('rc')).filter(p=>Math.abs(p[0])<85); if(P.length>1) return {pts:P}; }catch(_){} return {err:'Nie umiem odczytać punktów z tego linku.'}; }
   return {err:'W tym linku nie ma trasy – w Mapy.com otwórz planowanie trasy i skopiuj adres.'};
 }
-function importMapy(txt){
-  const r=parseMapyLink(txt); if(r.err){ toast(r.err); return false; }
+async function unshortMapy(url){   // mapy.com/s/… → full address; the page itself names it (og:url), read through the Outrider userscript
+  if(!bridge.ready) throw new Error('nobridge');
+  const buf=await new Promise((ok,no)=>{ const id=++bridge.seq; bridge.wait.set(id,{ok,no,t:setTimeout(()=>{ bridge.wait.delete(id); no(new Error('timeout')); },15000)}); postMessage({type:'outrider-heat-req',id,url},'*'); });
+  const t=new TextDecoder().decode(buf), m=t.match(/property="og:url"\s+content="([^"]+)"/)||t.match(/content="([^"]+)"\s+property="og:url"/)||t.match(/<!--final (\S+) -->/)||t.match(/https:\/\/mapy\.(?:com|cz)\/[^"'\s]*[?&]rc=[^"'\s]+/);
+  if(!m) throw new Error('nourl'); return (m[1]||m[0]).replace(/&amp;/g,'&');
+}
+async function importMapy(txt){
+  let r=parseMapyLink(txt);
+  if(r.short){ try{ toast('Otwieram skrócony link…'); r=parseMapyLink(await unshortMapy(r.short)); }
+    catch(e){ const v=bridge.v||0; impShortHelp(r.short, e.message==='nobridge'?'none':(e.message==='nourl'?'nourl':(parseFloat(v)<2.1?'old':'fail'))); return false; } }
+  if(r.err){ toast(r.err); return false; }
   commit(); const snap=$('rtype').value!=='heat';
   pts=r.pts.map((p,i)=>({lat:p[0],lng:p[1],snap,mglued:true}));
   if(r.rt&&LEVEL[r.rt]&&$('rtype').value!=='heat'){ $('rtype').value=r.rt; $('rtype').dispatchEvent(new Event('change')); }
@@ -3290,9 +3299,18 @@ function impDlg(){
   d.onclick=async e=>{ const b=e.target.closest('[data-i]');
     if(e.target===d||(b&&b.dataset.i==='x')){ d.hidden=true; return; } if(!b) return;
     if(b.dataset.i==='file'){ d.hidden=true; $('impf').click(); }
-    if(b.dataset.i==='go'){ if(importMapy($('impUrl').value)) d.hidden=true; }
-    if(b.dataset.i==='paste'){ try{ const t=await navigator.clipboard.readText(); $('impUrl').value=t; if(importMapy(t)) d.hidden=true; }catch(_){ toast('Brak dostępu do schowka – wklej ręcznie'); } } };
-  $('impUrl').onkeydown=e=>{ if(e.key==='Enter'&&importMapy($('impUrl').value)) d.hidden=true; };
+    if(b.dataset.i==='go'){ if(await importMapy($('impUrl').value)) d.hidden=true; }
+    if(b.dataset.i==='paste'){ let t=''; try{ t=await navigator.clipboard.readText(); }catch(_){ toast('Brak dostępu do schowka – wklej ręcznie'); return; } $('impUrl').value=t; if(await importMapy(t)) d.hidden=true; } };
+  $('impUrl').onkeydown=async e=>{ if(e.key==='Enter'&&await importMapy($('impUrl').value)) d.hidden=true; };
+}
+function impShortHelp(url,why){
+  impDlg(); const n=$('impDlg').querySelector('.hnote'); $('impUrl').value=url;
+  n.innerHTML=(why==='none'?'Skrócony link mapy.com/s/… da się otworzyć automatycznie tylko z dodatkiem Outrider (Tampermonkey na komputerze, aplikacja <b>Userscripts</b> w Safari na iPadzie). '
+    :why==='old'?'Zaktualizuj skrypt Outrider w Tampermonkey/Userscripts do wersji 2.1 – wtedy skrócone linki otworzą się same. '
+    :'Nie udało się odczytać trasy z tego linku. ')+
+    `Albo: <a href="${url}" target="_blank" rel="noopener">otwórz link</a>, skopiuj pełny adres z paska przeglądarki i wklej go tutaj.`+
+    (why!=='none'?'':` <a href="${US_URL}" target="_blank" rel="noopener">Zainstaluj skrypt</a>`);
+  n.style.color='var(--ink)';
 }
 // paste a Mapy.com link anywhere on the page (outside text fields) → import it
 addEventListener('paste',e=>{ const t=e.target; if(t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'||t.isContentEditable)) return; const s=(e.clipboardData||{}).getData?e.clipboardData.getData('text'):''; if(/mapy\.(com|cz)/i.test(s)){ e.preventDefault(); importMapy(s); } });

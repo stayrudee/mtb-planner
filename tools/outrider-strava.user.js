@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Outrider – Strava heatmap bridge
 // @namespace    https://stayrudee.github.io/mtb-planner/
-// @version      2.0
-// @description  Lets Outrider load Strava Global Heatmap tiles with your own Strava login (like the Strava Heatmap extension does).
+// @version      2.1
+// @description  Lets Outrider load Strava Global Heatmap tiles with your own Strava login (like the Strava Heatmap extension does) and open short Mapy.com links.
 // @match        https://stayrudee.github.io/mtb-planner/*
 // @match        https://www.strava.com/maps/global-heatmap*
 // @grant        GM.xmlHttpRequest
@@ -10,6 +10,10 @@
 // @grant        GM.getValue
 // @grant        GM.setValue
 // @connect      content-a.strava.com
+// @connect      mapy.com
+// @connect      mapy.cz
+// @downloadURL  https://stayrudee.github.io/mtb-planner/tools/outrider-strava.user.js
+// @updateURL    https://stayrudee.github.io/mtb-planner/tools/outrider-strava.user.js
 // @run-at       document-end
 // @inject-into  content
 // ==/UserScript==
@@ -45,9 +49,10 @@
   // ---- on Outrider: tile bridge
   const xhr = (typeof GM !== 'undefined' && GM.xmlHttpRequest) ? GM.xmlHttpRequest : (typeof GM_xmlhttpRequest !== 'undefined' ? GM_xmlhttpRequest : null);
   const ok = /^https:\/\/content-a\.strava\.com\/identified\/globalheat\/[A-Za-z_]+\/[a-z]+\/\d{1,2}\/\d+\/\d+\.png(\?[\w=&.-]*)?$/;
+  const okMapy = /^https:\/\/(www\.)?mapy\.(com|cz)\/s\/[A-Za-z0-9]{3,20}$/;   // short Mapy.com links → the page tells the full route address
   const hello = async () => {
     const at = await getV('heatCookieAt', 0), miss = await getV('heatCookieMissing', '');
-    window.postMessage({ type: 'outrider-heat-ready', v: 2.0, ok: !!xhr, pass: at ? Math.round((Date.now() - at) / 3600e3 * 10) / 10 : null, miss }, '*');
+    window.postMessage({ type: 'outrider-heat-ready', v: 2.1, mapy: true, ok: !!xhr, pass: at ? Math.round((Date.now() - at) / 3600e3 * 10) / 10 : null, miss }, '*');
   };
   window.addEventListener('message', async (e) => {
     const d = e.data;
@@ -55,6 +60,14 @@
     if (d.type === 'outrider-heat-ping') { hello(); return; }
     if (d.type !== 'outrider-heat-req' || !xhr) return;
     const reply = (status, body) => window.postMessage({ type: 'outrider-heat-res', id: d.id, status, body }, '*');
+    if (typeof d.url === 'string' && okMapy.test(d.url)) {
+      xhr({ method: 'GET', url: d.url, responseType: 'arraybuffer', anonymous: true, timeout: 15000,
+        onload: (r) => { let b = r.status === 200 ? r.response : null; if (b && !(b instanceof ArrayBuffer) && b.buffer) b = b.buffer;
+          const fin = r.finalUrl && !okMapy.test(r.finalUrl) ? new TextEncoder().encode('<!--final ' + r.finalUrl + ' -->').buffer : null;
+          reply(b || fin ? 200 : r.status, b || fin); },
+        onerror: () => reply(0, null), ontimeout: () => reply(0, null) });
+      return;
+    }
     if (typeof d.url !== 'string' || !ok.test(d.url)) { reply(400, null); return; }
     const cookie = await getV('heatCookie', '');
     xhr({
