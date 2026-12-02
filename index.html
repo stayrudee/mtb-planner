@@ -291,8 +291,6 @@ details summary{cursor:pointer;font-size:13px;color:var(--mut);margin-top:6px}
 #mapSearch.msMini:focus-within{width:min(340px,calc(100vw - 170px))!important;z-index:1400}
 #mapSearch.msMini:focus-within .msIn{padding:0 10px;justify-content:flex-start}
 @media(max-width:760px){ #rmBar{bottom:calc(22px + env(safe-area-inset-bottom))} #map .leaflet-bottom.leaflet-right{margin-bottom:8px} }
-.wp.n.aux{transform:scale(.45);opacity:.9}
-#v3d .wp3 .wp.n.aux{transform:scale(.45)}
 /* tile seams: tiles overlap by 1 px, so Leaflet's 'plus-lighter' blending (meant to hide hairline gaps) would brighten the overlap into a white grid */
 .leaflet-container img.leaflet-tile,.leaflet-container canvas.leaflet-tile{mix-blend-mode:normal!important}
 #impDlg .impBig{display:flex;align-items:center;gap:12px;width:100%;padding:14px;text-align:left;border-radius:14px}
@@ -1303,8 +1301,8 @@ function drawMarkers(){
   markers.clearLayers(); if(typeof drawSelMag==='function') try{ drawSelMag(); }catch(e){}
   pts.forEach((p,i)=>{
     const isS=i===0, isF=i===pts.length-1 && i>0, loop=isF && map.distance([p.lat,p.lng],[pts[0].lat,pts[0].lng])<30;
-    const cls = (p.charge?'wp c':isS?'wp s flag':isF?'wp e flag':'wp n'+(i>99?' w2':'')+(p.aux?' aux':''))+(i===moveIdx?' mv':'')+(i===selIdx?' sel':'')+(loop?' loop':''), sz=44;
-    const ic = p.aux&&!isS&&!isF?'':p.charge?'⚡':isS?'<svg viewBox="0 0 24 24" width="14" height="14"><path d="M7 4l13 8-13 8z" fill="#fff"/></svg>':isF?'🏁':String(i);
+    const cls = (p.charge?'wp c':isS?'wp s flag':isF?'wp e flag':'wp n'+(i>99?' w2':'')))+(i===moveIdx?' mv':'')+(i===selIdx?' sel':'')+(loop?' loop':''), sz=44;
+    const ic = p.charge?'⚡':isS?'<svg viewBox="0 0 24 24" width="14" height="14"><path d="M7 4l13 8-13 8z" fill="#fff"/></svg>':isF?'🏁':String(i);
     const m = L.marker([p.lat,p.lng],{draggable:true,zIndexOffset:p.charge?1500:isS?1700:isF?1650:1600,title:p.name||(isS?'Start':isF?'Meta':'Punkt '+i),icon:L.divIcon({className:'',html:`<div class="wpHit"><div class="${cls}">${ic}</div></div>`,iconSize:[sz,sz],iconAnchor:[sz/2,sz/2]})});
     m.on('dragstart',()=>{ commit(); binIdx=i; binShow(m.getLatLng()); });
     m.on('drag',e=>binHover(e.target.getLatLng()));
@@ -2173,7 +2171,7 @@ function legHours(a,b,rt){   // same model as the route total, for km a..b with 
 // leg label numbers: from the route start to the next point (default) or for this leg only – distance, time, climbing
 function legInfo(i,forceCum){
   const glob=$('rtype').value, cum=forceCum||LS.get('legMode','start')==='start', a=ptKm[i], b=ptKm[i+1], rt=k=>pts[k].rt&&pts[k].rt!=='heat'?pts[k].rt:glob;
-  let s0=i; while(!cum&&s0>0&&pts[s0].aux) s0--;
+  const s0=i;
   let hrs=0, from=cum?0:ptKm[s0]; if(!cum&&s0<i){ for(let k=s0;k<=i;k++){ const h=legHours(ptKm[k],ptKm[k+1],rt(k+1)); if(h==null){ hrs=null; break; } hrs+=h; } } else if(cum){ for(let k=0;k<=i;k++){ const h=legHours(ptKm[k],ptKm[k+1],rt(k+1)); if(h==null){ hrs=null; break; } hrs+=h; } } else if(s0===i) hrs=legHours(a,b,rt(i+1));
   let up=null; if(elev&&elev.d){ const d=elev.d,h=elev.h; up=0; for(let k=1;k<d.length;k++){ if(d[k]<=from) continue; if(d[k-1]>=b) break; const dh=h[k]-h[k-1]; if(dh>0) up+=dh; } up=Math.round(up); }
   const km=b-from, mins=hrs==null?null:Math.round(hrs*60);
@@ -2195,7 +2193,6 @@ function drawLegLabels(){
   put(n,legInfo(n-1,true),true);
   for(let i=0;i<n;i++){
     if(i===n-1 && cumMode) continue;   // = the total at the finish
-    if(pts[i+1].aux) continue;
     const a=ptKm[i], b=ptKm[i+1]; if(a==null||b==null||b-a<0.05) continue;
     if(i<n-1){ const pa=map.latLngToLayerPoint(pts[i+1]), pb=map.latLngToLayerPoint(pts[n]); if(pa.distanceTo(pb)<40) continue; }
     put(i+1,legInfo(i),false);
@@ -2691,22 +2688,22 @@ function idxNear(T,ll){ let b=0,bd=Infinity; for(let i=0;i<T.length;i++){ const 
 function idxWalk(T,j,m,dir){ let acc=0, i=j; while(i+dir>=0&&i+dir<T.length&&acc<m){ acc+=tdist(T[i],T[i+dir]); i+=dir; } return i; }
 const DETOUR=300;   // metres of the original track that get re-routed on each side of an edit
 // a new point on/near a fixed leg k: on the track → just split it; off the track → keep the track and re-route only ~300 m around the new point
-function spliceFixed(k,ll,forceOn){
+function spliceFixed(k,ll,forceOn){ setTimeout(()=>pts.forEach(p=>{ if(!p.name) nameLater(p); }),0);
   const T=pts[k].track, n=idxNear(T,ll), j=Math.max(1,Math.min(T.length-2,n.i));
   if(forceOn||n.d<25){ const P={lat:T[j][0],lng:T[j][1],snap:false,track:T.slice(0,j+1)}; pts[k].track=T.slice(j); pts.splice(k,0,P); return k; }
   const a=idxWalk(T,j,DETOUR,-1), b=idxWalk(T,j,DETOUR,1), add=[];
-  if(a>0) add.push({lat:T[a][0],lng:T[a][1],snap:false,track:T.slice(0,a+1),aux:true});
+  if(a>0) add.push({lat:T[a][0],lng:T[a][1],snap:false,track:T.slice(0,a+1)});
   const P=heatTag({lat:ll.lat,lng:ll.lng,snap:true}); add.push(P);
-  if(b<T.length-1){ add.push(heatTag({lat:T[b][0],lng:T[b][1],snap:true,aux:true})); pts[k].track=T.slice(b); } else delete pts[k].track;
+  if(b<T.length-1){ add.push(heatTag({lat:T[b][0],lng:T[b][1],snap:true})); pts[k].track=T.slice(b); } else delete pts[k].track;
   pts.splice(k,0,...add); return k+add.indexOf(P);
 }
 // moving point i: fixed legs on either side keep their track except the last/first ~300 m
-function moveFixed(i,ll){
+function moveFixed(i,ll){ setTimeout(()=>pts.forEach(p=>{ if(!p.name) nameLater(p); }),0);
   const p=pts[i]; p.lat=ll.lat; p.lng=ll.lng; delete p.heatFail; delete p.mglued; if(p.auto) delete p.name;
   const T1=p.track, nx=pts[i+1], T2=nx&&nx.track; delete p.track;
-  if(T2){ const b=idxWalk(T2,0,DETOUR,1); if(b<T2.length-1){ nx.track=T2.slice(b); pts.splice(i+1,0,heatTag({lat:T2[b][0],lng:T2[b][1],snap:true,aux:true})); } else delete nx.track; }
+  if(T2){ const b=idxWalk(T2,0,DETOUR,1); if(b<T2.length-1){ nx.track=T2.slice(b); pts.splice(i+1,0,heatTag({lat:T2[b][0],lng:T2[b][1],snap:true})); } else delete nx.track; }
   else if(nx) delete nx.track;
-  if(T1){ const a=idxWalk(T1,T1.length-1,DETOUR,-1); if(a>0){ pts.splice(i,0,{lat:T1[a][0],lng:T1[a][1],snap:false,track:T1.slice(0,a+1),aux:true}); i++; } }
+  if(T1){ const a=idxWalk(T1,T1.length-1,DETOUR,-1); if(a>0){ pts.splice(i,0,{lat:T1[a][0],lng:T1[a][1],snap:false,track:T1.slice(0,a+1)}); i++; } }
   if(!p.snap&&!T1) p.snap=true;
   return i;
 }
@@ -4453,7 +4450,7 @@ $('tbAdd').onclick=()=>setAddMode(!addMode);
     wp3.forEach(m=>m.remove()); wp3=[]; if(!m3||!edit3||!window.maplibregl) return;
     pts.forEach((p,i)=>{
       const isS=i===0, isF=i===pts.length-1&&i>0, el=document.createElement('div'); el.className='wp3';
-      el.innerHTML=`<div class="${p.charge?'wp c':isS?'wp s flag':isF?'wp e flag':'wp n'+(p.aux?' aux':'')}${i===sel3?' sel':''}">${p.charge?'⚡':isS?'▶':isF?'🏁':p.aux?'':i}</div>`+(i===sel3?`<button class="wp3del" title="Usuń punkt">${ICON.trash}</button>`:'');
+      el.innerHTML=`<div class="${p.charge?'wp c':isS?'wp s flag':isF?'wp e flag':'wp n'}${i===sel3?' sel':''}">${p.charge?'⚡':isS?'▶':isF?'🏁':i}</div>`+(i===sel3?`<button class="wp3del" title="Usuń punkt">${ICON.trash}</button>`:'');
       const mk=new maplibregl.Marker({element:el,draggable:true}).setLngLat([p.lng,p.lat]).addTo(m3); let moved=false;
       mk.on('dragstart',()=>{ moved=true; commit(); });
       mk.on('dragend',()=>{ const ll=mk.getLngLat(); if(!pts[i]) return; const j=moveFixed(i,L.latLng(ll.lat,ll.lng)); sel3=-1; recompute(); nameLater(pts[j]); setTimeout(()=>moved=false,50); });
