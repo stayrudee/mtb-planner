@@ -3412,11 +3412,11 @@ async function renderPng(o,scaleOut=1){
   (PNG_POI||[]).forEach(x=>POIS.push(x));
   const used=new Set(), txt=x=>`${x.n}${x.ele&&(x.k==='peak'||x.k==='pass')?' '+Math.round(x.ele)+' m':''}`.slice(0,34), sty=x=>({icon:ICO[x.k]||'•',...(STY[x.k]||{bg:'rgba(255,255,255,.95)',ring:'#5b665e'})});
   const near=(lat,lng,lim)=>{ let b=null,bd=1e9; POIS.forEach(x=>{ if(used.has(x.n)) return; const d=map.distance([lat,lng],[x.lat,x.lon]), L_=lim*(x.k==='hut'||x.k==='chg'?1.3:1); if(d<L_&&d<bd){ bd=d; b=x; } }); return b; };
-  const town=pt=>{ const n=(pt&&pt.name||'').replace(/\s*\(GPX\)$/,'').split(',')[0].trim(); return /^(start|meta|punkt|trasa)/i.test(n)?'':n; };
+  const town=(pt,first)=>{ const f=first?o.startN:o.endN; if(f) return f; const n=cleanPlace(pt&&pt.name); return /^(start|meta|punkt|trasa)/i.test(n)?'':n; };
   // 1) start and finish – always, with what is there (a hut, a pass…) or else just the place
   { const loopR=map.distance(cs[0],cs[cs.length-1])<60, s0=pts[0], s1=pts[pts.length-1];
-    const a=s0&&near(s0.lat,s0.lng,300); if(a) used.add(a.n); const an=a?a.n:town(s0); label(A[0],A[1],(loopR?'Start / meta':'Start')+(an?' · '+an:''),{bold:true,bg:'#2f9e44',fg:'#fff',ring:'#2f9e44',noDot:true});
-    if(!loopR){ const b=s1&&near(s1.lat,s1.lng,300); if(b) used.add(b.n); const bn=b?b.n:town(s1); label(Z[0],Z[1],'Meta'+(bn?' · '+bn:''),{bold:true,bg:'#141815',fg:'#fff',ring:'#141815',noDot:true}); } }
+    const a=s0&&near(s0.lat,s0.lng,300); if(a) used.add(a.n); const an=a?a.n:town(s0,true); label(A[0],A[1],(loopR?'Start / meta':'Start')+(an?' · '+an:''),{bold:true,bg:'#2f9e44',fg:'#fff',ring:'#2f9e44',noDot:true});
+    if(!loopR){ const b=s1&&near(s1.lat,s1.lng,300); if(b) used.add(b.n); const bn=b?b.n:town(s1,false); label(Z[0],Z[1],'Meta'+(bn?' · '+bn:''),{bold:true,bg:'#141815',fg:'#fff',ring:'#141815',noDot:true}); } }
   // 2) route points: only when something interesting is right at the point (no addresses)
   if(o.names==='1') pts.forEach((pt,i)=>{ if(i===0||i===pts.length-1) return; const x=near(pt.lat,pt.lng,250); if(!x) return; used.add(x.n); const p=P([pt.lat,pt.lng]);
     label(p[0],p[1],(o.wpts==='1'?i+' · ':'')+txt(x),sty(x)); });
@@ -3435,14 +3435,17 @@ async function renderPng(o,scaleOut=1){
   if(o.kms==='1'&&base.length>1){ const cum=[0]; for(let i=1;i<base.length;i++) cum.push(cum[i-1]+map.distance(base[i-1],base[i])); const tot=cum[cum.length-1]/1000, st=[1,2,5,10,20,25,50].find(v=>tot/v<=10)||100;
     for(let k=st;k<tot-st*.3;k+=st){ const i=cum.findIndex(x=>x>=k*1000); if(i<1) continue; label(OP[i][0],OP[i][1],`${k} km`,{size:10,bg:'#141815',fg:'#fff'}); } }
   // small legend: what colour means climbing and what descending
-  if(o.legend==='1'&&o.line==='grade'){ const fs=10*R, bw=64*R, bh=7*R, rowH=17*R, w=bw+96*R, h=rowH*3+16*R;
-    const rows=[['Podjazd',GRADE_CLS.slice(6).map(c=>c[1]),'3 → 18%+'],['Płasko',[GRADE_CLS[5][1]],'±3%'],['Zjazd',GRADE_CLS.slice(0,5).reverse().map(c=>c[1]),'3 → 18%+']];
-    const spots=[[W-w-20*R,ttl?padT*H-h-4*R:20*R],[20*R,H-h-30*R],[W-w-20*R,H*.5-h/2],[20*R,ttl?padT*H:20*R]];
+  if(o.legend==='1'&&o.line==='grade'){ const fs=10.5*R, bw=70*R, bh=8*R, rowH=19*R;
+    const rows=[['Podjazd',GRADE_CLS.slice(6).map(c=>c[1]),'3 → 18%+'],['Płasko',[GRADE_CLS[5][1]],'± 3%'],['Zjazd',GRADE_CLS.slice(0,5).reverse().map(c=>c[1]),'3 → 18%+']];
+    g.font=`700 ${fs}px ${DM_}`; const lw1=Math.max(...rows.map(r=>g.measureText(r[0]).width)); g.font=`600 ${fs*.9}px ${DM_}`; const lw2=Math.max(...rows.map(r=>g.measureText(r[2]).width));
+    const w=12*R+lw1+10*R+bw+8*R+lw2+12*R, h=rowH*3+12*R;
+    const spots=[[W-w-22*R,ttl?padT*H*.15+8*R:22*R],[W-w-22*R,22*R],[22*R,H-h-34*R],[W-w-22*R,H*.45],[22*R,ttl?padT*H:22*R]];
     for(const [x,y] of spots){ const r=[x,y,x+w,y+h]; if(!free(r)) continue; occ.push(r);
-      g.save(); g.shadowColor='#0003'; g.shadowBlur=8*R; g.fillStyle='rgba(255,255,255,.93)'; g.beginPath(); g.roundRect(x,y,w,h,10*R); g.fill(); g.restore();
-      rows.forEach(([t,cols,rng],k)=>{ const yy=y+10*R+k*rowH; g.font=`700 ${fs}px ${DM_}`; g.fillStyle='#141815'; g.textBaseline='top'; g.fillText(t,x+10*R,yy);
-        const bx=x+64*R; cols.forEach((c,j)=>{ g.fillStyle=c; g.fillRect(bx+j*bw/cols.length,yy+2*R,bw/cols.length+.5,bh); });
-        g.font=`600 ${fs*.85}px ${DM_}`; g.fillStyle='#5b665e'; g.fillText(rng,bx+bw+6*R,yy+1*R); });
+      g.save(); g.shadowColor='#0003'; g.shadowBlur=10*R; g.shadowOffsetY=2*R; g.fillStyle='rgba(255,255,255,.95)'; g.beginPath(); g.roundRect(x,y,w,h,11*R); g.fill(); g.restore();
+      rows.forEach(([t,cols,rng],k)=>{ const cy_=y+6*R+k*rowH+rowH/2; g.textBaseline='middle';
+        g.font=`700 ${fs}px ${DM_}`; g.fillStyle='#141815'; g.fillText(t,x+12*R,cy_);
+        const bx=x+12*R+lw1+10*R; g.save(); g.beginPath(); g.roundRect(bx,cy_-bh/2,bw,bh,bh/2); g.clip(); cols.forEach((c,j)=>{ g.fillStyle=c; g.fillRect(bx+j*bw/cols.length,cy_-bh/2,bw/cols.length+1,bh); }); g.restore();
+        g.font=`600 ${fs*.9}px ${DM_}`; g.fillStyle='#5b665e'; g.fillText(rng,bx+bw+8*R,cy_); });
       g.textBaseline='alphabetic'; break; } }
   // ---------- title ----------
   if(ttl){ const T=o.name.trim(), sub=[o.sub,$('sDist').textContent.trim()+' km',($('sUp').textContent.trim()||'')+' m ↗'].filter(x=>x&&!/^–/.test(x)).join('  ·  ');
@@ -3459,13 +3462,13 @@ async function renderPng(o,scaleOut=1){
     const items=[[km,'km'],[up,'m w górę'],[tm,'czas']].filter(x=>x[0]&&x[0]!=='–'), full=o.stats==='full'&&elev&&elev.h&&elev.h.length>2;
     const light=o.card==='light', fg=light?'#141815':'#fff', mut=light?'#5b665e':'#a9b3ac', ANT="'Anton','Impact',sans-serif", DM="'DM Sans',system-ui,sans-serif";
     // elevation profile with max/min marked where they really are
-    const prof=(px,py,pw,ph,line,fill1,fill2,lab)=>{ const h=elev.h, d=elev.d, D=d[d.length-1]||1; let mx=0,mn=0; h.forEach((v,i)=>{ if(v>h[mx]) mx=i; if(v<h[mn]) mn=i; });
+    const prof=(px,py,pw,ph,line,fill1,fill2,lab,halo='rgba(12,13,12,.9)')=>{ const h=elev.h, d=elev.d, D=d[d.length-1]||1; let mx=0,mn=0; h.forEach((v,i)=>{ if(v>h[mx]) mx=i; if(v<h[mn]) mn=i; });
       const lo=h[mn], hi=h[mx], X_=i=>px+d[i]/D*pw, Y_=v=>py+ph-(v-lo)/((hi-lo)||1)*ph;
       g.beginPath(); h.forEach((v,i)=>i?g.lineTo(X_(i),Y_(v)):g.moveTo(X_(i),Y_(v))); g.lineTo(px+pw,py+ph); g.lineTo(px,py+ph); g.closePath();
       const gr=g.createLinearGradient(0,py,0,py+ph); gr.addColorStop(0,fill1); gr.addColorStop(1,fill2); g.fillStyle=gr; g.fill();
       g.beginPath(); h.forEach((v,i)=>i?g.lineTo(X_(i),Y_(v)):g.moveTo(X_(i),Y_(v))); g.strokeStyle=line; g.lineWidth=1.6*R; g.stroke();
       g.font=`700 ${9.5*R}px ${DM}`; g.fillStyle=lab; g.textBaseline='bottom';
-      const tag=(i,t,up)=>{ const x=X_(i), y=Y_(h[i]); g.beginPath(); g.arc(x,y,2.6*R,0,7); g.fill(); const w=g.measureText(t).width; const tx=Math.max(px,Math.min(px+pw-w,x-w/2)); g.textBaseline=up?'bottom':'top'; g.fillText(t,tx,up?y-5*R:y+5*R); };
+      const tag=(i,t,up)=>{ const x=X_(i), y=Y_(h[i]); g.beginPath(); g.arc(x,y,2.6*R,0,7); g.fill(); const w=g.measureText(t).width; const tx=Math.max(px,Math.min(px+pw-w,x-w/2)), ty=up?y-6*R:y+6*R; g.textBaseline=up?'bottom':'top'; g.save(); g.lineJoin='round'; g.lineWidth=4*R; g.strokeStyle=halo; g.strokeText(t,tx,ty); g.restore(); g.fillText(t,tx,ty); };
       tag(mx,`max ${Math.round(hi)} m`,true); tag(mn,`min ${Math.round(lo)} m`,false); g.textBaseline='top'; };
     if(o.card==='poster'){   // big numbers straight on the map, right-aligned
       let yy=H-30*R; g.textAlign='right'; g.textBaseline='alphabetic';
@@ -3490,11 +3493,35 @@ async function renderPng(o,scaleOut=1){
       yy+=14*R;
       items.forEach(([v,l],i)=>{ const x=bx+pad+i*colW; g.fillStyle=fg; g.font=`${34*R}px ${ANT}`; g.fillText(v,x,yy); g.fillStyle=mut; g.font=`700 ${10.5*R}px ${DM}`; g.fillText(l.toUpperCase(),x,yy+42*R); });
       yy+=56*R+22*R;
-      if(full) prof(bx+pad,yy,cw-2*pad,50*R,light?'#3d4a41':'#c9d4cc',light?'rgba(124,144,130,.55)':'rgba(124,144,130,.75)',light?'rgba(124,144,130,.05)':'rgba(124,144,130,.08)',mut); }
+      if(full) prof(bx+pad,yy,cw-2*pad,50*R,light?'#3d4a41':'#c9d4cc',light?'rgba(124,144,130,.55)':'rgba(124,144,130,.75)',light?'rgba(124,144,130,.05)':'rgba(124,144,130,.08)',mut,light?'#fff':'#141614'); }
   }
   // attribution (required by the map data licences)
   if(o.base!=='plain'){ g.font=F(9,500,"system-ui,sans-serif"); g.fillStyle='rgba(20,20,20,.62)'; g.textBaseline='bottom'; const ay=o.stats!=='none'&&o.card==='strip'?H-((o.stats==='full'&&elev&&elev.h&&elev.h.length>2)?150:110)*R-6*R:H-10*R; g.fillText('© Mapy.com · Seznam.cz a.s. a další · © OpenStreetMap',12*R,ay); }
   return cv;
+}
+
+// names and places for the PNG, cached per route (Overpass can be slow – started as soon as the dialog opens)
+const pngCache={sig:null,poi:null,names:null};
+const cleanPlace=n=>String(n||'').replace(/\s*\(GPX\)$/,'').split(',')[0].replace(/\s+\d+[A-Za-z]?(\/\d+[A-Za-z]?)?$/,'').replace(/^(ul\.|ulica|os\.|osiedle)\s+/i,'').trim();
+function pngQuickName(){ if(pts.length<2) return ''; const a=cleanPlace(pts[0].name), b=cleanPlace(pts[pts.length-1].name), loop=map.distance([pts[0].lat,pts[0].lng],[pts[pts.length-1].lat,pts[pts.length-1].lng])<60;
+  return a?(loop?`Pętla: ${a}`:(b&&b!==a?`Trasa: ${a} → ${b}`:`Trasa: ${a}`)):`Trasa ${($('sDist').textContent||'').trim()} km`; }
+function pngPrep(){
+  const cs=allCoords(), sig=cs.length+':'+(cs[0]||[]).join()+':'+(cs[cs.length-1]||[]).join();
+  if(pngCache.sig===sig) return pngCache; pngCache.sig=sig; PNG_POI=null;
+  const L_=(elev&&elev.ll&&elev.ll.length>1)?elev.ll:cs, la=L_.map(c=>c[0]), lo=L_.map(c=>c[1]), pad=.012, bb=`${Math.min(...la)-pad},${Math.min(...lo)-pad},${Math.max(...la)+pad},${Math.max(...lo)+pad}`, S=L_.filter((_,i)=>i%2===0);
+  const q=`[out:json][timeout:25];(node["natural"="peak"]["name"](${bb});node["mountain_pass"="yes"]["name"](${bb});node["natural"="saddle"]["name"](${bb});node["tourism"="viewpoint"]["name"](${bb});nwr["tourism"~"^(alpine_hut|wilderness_hut)$"]["name"](${bb});nwr["amenity"="shelter"]["name"](${bb}););out center 300;`;
+  const fromOsm=els=>(els||[]).map(e=>{ const t=e.tags||{}; return {n:t.name,ele:parseFloat(t.ele)||0,lat:e.lat??e.center?.lat,lon:e.lon??e.center?.lon,k:t.natural==='peak'?'peak':t.tourism==='viewpoint'?'view':/hut/.test(t.tourism||'')?'hut':t.amenity==='shelter'?'shelter':'pass'}; });
+  // huts / food the app already knows (no network) + OSM
+  const known=[]; try{ for(const sp of spots.values()) if((sp.kind==='hut'||sp.kind==='food')&&sp.name&&!/^Mountain hut$/i.test(sp.name)) known.push({n:sp.name,lat:sp.lat,lon:sp.lng,k:sp.kind}); }catch(_){}
+  const keep=list=>{ const seen=new Set(); return list.filter(x=>x.lat!=null&&x.n&&!seen.has(x.n)&&(seen.add(x.n),true)).map(x=>{ let d=1e9; for(const c of S){ const v=map.distance(c,[x.lat,x.lon]); if(v<d) d=v; } return {...x,d}; })
+    .filter(x=>x.d<(x.k==='hut'||x.k==='food'?600:900)).sort((a,b)=>(b.k==='hut')-(a.k==='hut')||b.ele-a.ele).slice(0,30); };
+  PNG_POI=keep(known);
+  const tryOp=async()=>{ for(let n=0;n<2;n++){ try{ const e=await Promise.race([overpass(q),new Promise((_,no)=>setTimeout(()=>no(new Error('t')),18000))]); return e; }catch(_){} } return []; };
+  pngCache.poi=tryOp().then(els=>{ if(pngCache.sig===sig) PNG_POI=keep([...known,...fromOsm(els)]); });
+  pngCache.names=suggestName().then(r=>{ r=r||{}; const A=cleanPlace(r.start), B=cleanPlace(r.end), M=r.mid&&!/n\.p\.m/.test(r.mid)?r.mid:null;
+    const caption=r.loop?(A?`Pętla: ${A}${M&&M!==A?' · '+M:''}`:''):(A&&B?`Trasa: ${A}${M&&M!==A&&M!==B?' → '+M:''} → ${B}`:(A?`Trasa: ${A}`:''));
+    return {range:r.range||'',start:A,end:B,caption:caption||r.name||pngQuickName()}; }).catch(()=>({caption:pngQuickName()}));
+  return pngCache;
 }
 function pngDlg(){
   if(allCoords().length<2){ toast('Najpierw wyznacz trasę'); return; }
@@ -3504,18 +3531,16 @@ function pngDlg(){
     <div class="pngWrap"><div class="pngPrev"><canvas id="pngCv"></canvas><span id="pngBusy">Rysuję…</span></div>
     <div class="pngOpts"><label>Podpis</label><input id="pngCap" class="pngCap" type="text" maxlength="70" placeholder="Trasa: start → meta" autocomplete="off"><label>Format</label>${seg('fmt',PNG_FMT)}<label>Rozdzielczość</label>${seg('res',PNG_RES)}<label>Podkład</label>${seg('base',PNG_BASE)}<label>Trasa</label>${seg('line',{grade:'Nachylenie',solid:'Jeden kolor'})}<label>Parametry</label>${seg('stats',{full:'Z profilem',mini:'Same liczby',none:'Bez'})}<label>Tabelka</label>${seg('card',PNG_CARD)}<label>Tytuł</label>${seg('title',{top:'Duży na górze',card:'W tabelce'})}<label>Na mapie</label><div class="pngSeg pngTog">${[['chev','Szewrony kierunku'],['wpts','Numery punktów'],['names','Ciekawe miejsca przy punktach'],['pois','Schroniska i ładowanie'],['peaks','Szczyty obok'],['grades','Nachylenia'],['legend','Legenda kolorów'],['kms','Znaczniki km']].map(([k,t])=>`<button data-t="${k}" class="${PNG_OPT[k]==='1'?'on':''}">${t}</button>`).join('')}</div>
     <div class="garRow"><button class="hbtn" data-p="save">${ICON.download} Zapisz PNG</button>${navigator.canShare?`<button class="hbtn sec" data-p="share">Udostępnij</button>`:''}</div></div></div></div>`;
-  d.hidden=false; PNG_POI=null; PNG_OPT.sub='';
-  let seq=0, auto=(window.__curRouteName||'').trim(); PNG_OPT.name=auto;
+  d.hidden=false; PNG_OPT.sub=''; PNG_OPT.startN=''; PNG_OPT.endN='';
+  let seq=0, auto=(window.__curRouteName||'').trim()||pngQuickName(); PNG_OPT.name=auto;
   const capIn=$('pngCap'); capIn.placeholder=auto||'Trasa: start → meta';
-  if(!PNG_POI){ const L_=(elev&&elev.ll)||allCoords(), la=L_.map(c=>c[0]), lo=L_.map(c=>c[1]), pad=.012, bb=`${Math.min(...la)-pad},${Math.min(...lo)-pad},${Math.max(...la)+pad},${Math.max(...lo)+pad}`;
-    Promise.race([new Promise(r=>setTimeout(()=>r(null),9000)),overpass(`[out:json][timeout:20];(node["natural"="peak"]["name"](${bb});node["mountain_pass"="yes"]["name"](${bb});node["natural"="saddle"]["name"](${bb});node["tourism"="viewpoint"]["name"](${bb});nwr["tourism"~"^(alpine_hut|wilderness_hut)$"]["name"](${bb});nwr["amenity"="shelter"]["name"](${bb}););out center 200;`)]).then(els=>{ if(!els) return; const S=L_.filter((_,i)=>i%3===0);
-      PNG_POI=els.map(e=>{ const t=e.tags||{}; return {n:t.name,ele:parseFloat(t.ele)||0,lat:e.lat??e.center?.lat,lon:e.lon??e.center?.lon,k:t.natural==='peak'?'peak':t.tourism==='viewpoint'?'view':/hut/.test(t.tourism||'')?'hut':t.amenity==='shelter'?'shelter':'pass'}; }).filter(x=>x.lat!=null&&S.some(c=>map.distance(c,[x.lat,x.lon])<900)).sort((a,b)=>(b.k==='hut')-(a.k==='hut')||b.ele-a.ele).slice(0,24); if(!$("pngDlg").hidden) prev(); }).catch(()=>{}); }
-  suggestName().then(r=>{ if(!r) return; PNG_OPT.sub=r.range||''; const A=r.start, B=r.end, M=r.mid&&!/n\.p\.m/.test(r.mid)?r.mid:null;
-    const cap=r.loop?(A?`Pętla: ${A}${M&&M!==A?' · '+M:''}`:''):(A&&B?`Trasa: ${A}${M&&M!==A&&M!==B?' → '+M:''} → ${B}`:'');
-    auto=(window.__curRouteName||'').trim()||cap||r.name||''; capIn.placeholder=auto||capIn.placeholder; if(!capIn.value.trim()&&!$('pngDlg').hidden){ PNG_OPT.name=auto; prev(); } }).catch(()=>{});
+  const prep=pngPrep();
+  prep.poi.then(()=>{ if(!$('pngDlg').hidden) prev(); });
+  prep.names.then(r=>{ PNG_OPT.sub=r.range||''; PNG_OPT.startN=r.start||''; PNG_OPT.endN=r.end||'';
+    auto=(window.__curRouteName||'').trim()||r.caption||auto; capIn.placeholder=auto||capIn.placeholder; if(!capIn.value.trim()&&!$('pngDlg').hidden){ PNG_OPT.name=auto; prev(); } });
   let capT=null; capIn.oninput=()=>{ clearTimeout(capT); capT=setTimeout(()=>{ PNG_OPT.name=capIn.value.trim()||auto; prev(); },350); };
   const prev=async()=>{ const my=++seq; $('pngBusy').hidden=false; try{ await document.fonts.load("40px Anton"); const cv=await renderPng(PNG_OPT,640/Math.max(...PNG_FMT[PNG_OPT.fmt].slice(0,2))/(+PNG_OPT.res||1)); if(my!==seq) return; const p=$('pngCv'); p.width=cv.width; p.height=cv.height; p.getContext('2d').drawImage(cv,0,0); }catch(e){ toast(e.message); } if(my===seq) $('pngBusy').hidden=true; };
-  const full=async()=>{ $('pngBusy').hidden=false; $('pngBusy').textContent='Rysuję w pełnej jakości…'; try{ await document.fonts.load("40px Anton"); const cv=await renderPng(PNG_OPT,1); return await new Promise(ok=>cv.toBlob(ok,'image/png')); } finally{ $('pngBusy').hidden=true; $('pngBusy').textContent='Rysuję…'; } };
+  const full=async()=>{ $('pngBusy').hidden=false; $('pngBusy').textContent='Szukam ciekawych miejsc…'; try{ await Promise.race([Promise.all([prep.poi,prep.names]),new Promise(r=>setTimeout(r,20000))]); $('pngBusy').textContent='Rysuję w pełnej jakości…'; await document.fonts.load("40px Anton"); const cv=await renderPng(PNG_OPT,1); return await new Promise(ok=>cv.toBlob(ok,'image/png')); } finally{ $('pngBusy').hidden=true; $('pngBusy').textContent='Rysuję…'; } };
   const fname=()=>((PNG_OPT.name||window.__curRouteName||'Outrider trasa').replace(/[^\wąćęłńóśźżĄĆĘŁŃÓŚŹŻ-]+/g,'_').slice(0,50))+'.png';
   d.onclick=async e=>{ if(e.target===d||e.target.closest('[data-p=x]')){ d.hidden=true; return; }
     const tb=e.target.closest('.pngTog button'); if(tb){ const k=tb.dataset.t; PNG_OPT[k]=PNG_OPT[k]==='1'?'0':'1'; LS.set('pngOpt',{...PNG_OPT,name:undefined,sub:undefined}); tb.classList.toggle('on',PNG_OPT[k]==='1'); prev(); return; }
