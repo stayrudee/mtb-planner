@@ -1128,8 +1128,17 @@ function setBase(){
 // Chrome: the Outrider userscript (Tampermonkey) fetches tiles with the user's own strava.com login.
 // (The official "Strava Heatmap" extension only works on OSM iD and gpx.studio – Chrome lets it change requests only from sites it has access to.)
 const bridge={ready:false, seq:0, wait:new Map(), v:null};
+let updNagged=false;
+// the Outrider userscript is older than this page needs → one tap: opening the .user.js makes Tampermonkey / Userscripts show 'Update'
+function scriptUpd(){
+  let n=$('heatNag'); if(!n){ n=document.createElement('div'); n.id='heatNag'; document.body.appendChild(n); }
+  const url=new URL('tools/outrider-strava.user.js',location.href).href+'?v='+Date.now();
+  n.innerHTML=`<span class="hnI">⟳</span><div><b>Nowa wersja skryptu Outrider (2.1)</b><small>Dodaje otwieranie skróconych linków mapy.com/s/…. Stuknij „Aktualizuj”, potem w Tampermonkey / Userscripts potwierdź „Aktualizuj / Install” i odśwież tę stronę.</small></div>
+    <a class="hnB" href="${url}" target="_blank" rel="noopener">Aktualizuj</a><button class="hnX" aria-label="Zamknij">✕</button>`;
+  n.hidden=false; n.querySelector('.hnX').onclick=()=>n.hidden=true; n.querySelector('.hnB').onclick=()=>setTimeout(()=>n.hidden=true,400);
+}
 addEventListener('message',e=>{ const d=e.data; if(!d||typeof d!=='object') return;
-  if(d.type==='outrider-heat-ready'){ const was=bridge.ready; bridge.ready=!!d.ok; bridge.v=d.v; if(!was&&bridge.ready&&typeof heatCheck==='function') heatCheck(false,true); }
+  if(d.type==='outrider-heat-ready'){ const was=bridge.ready; bridge.ready=!!d.ok; bridge.v=d.v; if(!was&&bridge.ready&&typeof heatCheck==='function') heatCheck(false,true);  if(d.v&&parseFloat(d.v)<2.1&&!updNagged){ updNagged=true; setTimeout(scriptUpd,1200); } }
   if(d.type==='outrider-heat-res' && bridge.wait.has(d.id)){ const w=bridge.wait.get(d.id); bridge.wait.delete(d.id); clearTimeout(w.t); d.status===200&&d.body ? w.ok(d.body) : w.no(Object.assign(new Error('HTTP '+d.status),{status:d.status})); } });
 postMessage({type:'outrider-heat-ping'},'*'); setTimeout(()=>postMessage({type:'outrider-heat-ping'},'*'),1200);
 function bridgeFetch(url){ return new Promise((ok,no)=>{ const id=++bridge.seq; bridge.wait.set(id,{ok,no,t:setTimeout(()=>{ bridge.wait.delete(id); no(Object.assign(new Error('timeout'),{status:0})); },6000)}); postMessage({type:'outrider-heat-req',id,url},'*'); }); }
