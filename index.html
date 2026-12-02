@@ -2976,7 +2976,7 @@ async function overpass(q){
   let last;
   for(const u of OVERPASS){
     if(opCool[u]>Date.now()) continue;          // server asked us to back off (429/504): skip it for 30 s
-    try{ const r = await fetch(u,{method:'POST',body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'}});
+    try{ const ac=new AbortController(), tt=setTimeout(()=>ac.abort(),15000); const r = await fetch(u,{method:'POST',body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'},signal:ac.signal}).finally(()=>clearTimeout(tt));
       if(r.ok){ const e=(await r.json()).elements||[]; opMem.set(q,e); idb.put(key,{t:Date.now(),q,e}); return e; }
       if(r.status===429||r.status===504) opCool[u]=Date.now()+30000;
       last=new Error('HTTP '+r.status); }catch(e){ last=e; }
@@ -3516,9 +3516,22 @@ function pngPrep(){
   const keep=list=>{ const seen=new Set(); return list.filter(x=>x.lat!=null&&x.n&&!seen.has(x.n)&&(seen.add(x.n),true)).map(x=>{ let d=1e9; for(const c of S){ const v=map.distance(c,[x.lat,x.lon]); if(v<d) d=v; } return {...x,d}; })
     .filter(x=>x.d<(x.k==='hut'||x.k==='food'?600:900)).sort((a,b)=>(b.k==='hut')-(a.k==='hut')||b.ele-a.ele).slice(0,30); };
   PNG_POI=keep(known);
-  const tryOp=async()=>{ for(let n=0;n<2;n++){ try{ const e=await Promise.race([overpass(q),new Promise((_,no)=>setTimeout(()=>no(new Error('t')),18000))]); return e; }catch(_){} } return []; };
-  pngCache.poi=tryOp().then(els=>{ if(pngCache.sig===sig) PNG_POI=keep([...known,...fromOsm(els)]); });
-  pngCache.names=suggestName().then(r=>{ r=r||{}; const A=cleanPlace(r.start), B=cleanPlace(r.end), M=r.mid&&!/n\.p\.m/.test(r.mid)?r.mid:null;
+  const tryOp=async()=>{ try{ return await Promise.race([overpass(q),new Promise(r=>setTimeout(()=>r([]),16000))]); }catch(_){ return []; } };
+  // Mapy.com POI search around the route: huts, summits, passes, viewpoints (answers in a moment, unlike the public Overpass servers)
+  const box=`${Math.min(...lo)-pad},${Math.min(...la)-pad},${Math.max(...lo)+pad},${Math.max(...la)+pad}`;
+  const generic=/^(wiata|bacówka|schron|schron, biwak|schron turystyczny, wiata|szałas|chata)$/i;
+  const mapyPoi=()=>!key?Promise.resolve([]):Promise.all(['schronisko','schronisko PTTK','szczyt','przełęcz','punkt widokowy'].map(qq=>fetch('https://api.mapy.com/v1/geocode?'+new URLSearchParams({query:qq,type:'poi',lang:'pl',limit:'15',preferBBox:box,apikey:key})).then(r=>r.ok?r.json():{items:[]}).catch(()=>({items:[]}))))
+    .then(res=>res.flatMap(j=>(j.items||[]).map(i=>{ const lab=i.label||'', m=String(i.name||'').match(/^(.*?)\s*\((\d{3,4})\s*m\)\s*$/), n=(m?m[1]:i.name||'').trim();
+      const k=/Schronisko/i.test(lab)?'hut':/szczyt|Góra/i.test(lab)?'peak':/Przełęcz/i.test(lab)?'pass':/widok/i.test(lab)?'view':/Schron|wiata|biwak/i.test(lab)?'shelter':null;
+      return k&&n&&!generic.test(n)?{n:/^Muzeum.*Turbacz/i.test(n)?'Schronisko na Turbaczu':n,ele:m?+m[2]:0,lat:i.position.lat,lon:i.position.lon,k}:null; }).filter(Boolean)));
+  pngCache.poi=mapyPoi().then(mp=>{ if(pngCache.sig===sig) PNG_POI=keep([...known,...mp]);
+    tryOp().then(els=>{ if(pngCache.sig===sig&&els&&els.length){ PNG_POI=keep([...known,...mp,...fromOsm(els)]); const d=$('pngDlg'); if(d&&!d.hidden&&d.__prev) d.__prev(); } }); });
+
+  const quick=async()=>{ const a=await placeAt(cs[0][0],cs[0][1]), loop=map.distance(cs[0],cs[cs.length-1])<60, b=loop?a:await placeAt(cs[cs.length-1][0],cs[cs.length-1][1]);
+    let mid=null; if(elev&&elev.ll){ let k=0; elev.h.forEach((v,i)=>{ if(v>elev.h[k]) k=i; }); await Promise.race([pngCache.poi,new Promise(r=>setTimeout(r,6000))]); const hi=elev.ll[k];
+      const c=(PNG_POI||[]).filter(x=>x.k==='peak'||x.k==='hut'||x.k==='pass').map(x=>({x,d:map.distance(hi,[x.lat,x.lon])})).sort((p,q)=>p.d-q.d)[0]; if(c&&c.d<1200) mid=c.x.n; }
+    return {start:a&&a.place,end:b&&b.place,mid,loop,range:null}; };
+  pngCache.names=Promise.race([suggestName(),new Promise(r=>setTimeout(()=>r(null),8000))]).then(r=>r&&r.start?r:quick()).then(r=>{ r=r||{}; const A=cleanPlace(r.start), B=cleanPlace(r.end), M=r.mid&&!/n\.p\.m/.test(r.mid)?r.mid:null;
     const caption=r.loop?(A?`Pętla: ${A}${M&&M!==A?' · '+M:''}`:''):(A&&B?`Trasa: ${A}${M&&M!==A&&M!==B?' → '+M:''} → ${B}`:(A?`Trasa: ${A}`:''));
     return {range:r.range||'',start:A,end:B,caption:caption||r.name||pngQuickName()}; }).catch(()=>({caption:pngQuickName()}));
   return pngCache;
@@ -3534,7 +3547,7 @@ function pngDlg(){
   d.hidden=false; PNG_OPT.sub=''; PNG_OPT.startN=''; PNG_OPT.endN='';
   let seq=0, auto=(window.__curRouteName||'').trim()||pngQuickName(); PNG_OPT.name=auto;
   const capIn=$('pngCap'); capIn.placeholder=auto||'Trasa: start → meta';
-  const prep=pngPrep();
+  const prep=pngPrep(); d.__prev=()=>prev();
   prep.poi.then(()=>{ if(!$('pngDlg').hidden) prev(); });
   prep.names.then(r=>{ PNG_OPT.sub=r.range||''; PNG_OPT.startN=r.start||''; PNG_OPT.endN=r.end||'';
     auto=(window.__curRouteName||'').trim()||r.caption||auto; capIn.placeholder=auto||capIn.placeholder; if(!capIn.value.trim()&&!$('pngDlg').hidden){ PNG_OPT.name=auto; prev(); } });
