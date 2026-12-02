@@ -3341,7 +3341,7 @@ function buildGpx(){
   steep.forEach(x=>{ const c=atKm(x.from); wpts.push([c, x.kind==='push'?`Uwaga wypych! ${Math.round(x.len)} m`:`Uwaga dzida! ${Math.round(x.max*100)}%`, steepText(x), 'Danger Area']); });
   const wx = wpts.map(([c,n,d,sym])=>`<wpt lat="${c[0].toFixed(6)}" lon="${c[1].toFixed(6)}"><name>${esc(n)}</name><desc>${esc(d)}</desc><sym>${sym}</sym></wpt>`).join('\n');
   const gpx = `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Outrider" xmlns="http://www.topografix.com/GPX/1/1">\n<metadata><name>${esc(name)}</name></metadata>\n${wx}\n<trk><name>${esc(name)}</name><trkseg>\n${body}\n</trkseg></trk>\n</gpx>`;
-  return {gpx,name,file:name.replace(/[^\wąćęłńóśźżĄĆĘŁŃÓŚŹŻ-]+/g,'_')+'.gpx'};
+  const fn=name.replace(/[^\wąćęłńóśźżĄĆĘŁŃÓŚŹŻ-]+/g,'_').replace(/^_+|_+$/g,''); return {gpx,name,file:(/^Outrider/i.test(fn)?fn:'Outrider_'+fn)+'.gpx'};
 }
 function dlGpx(g){ const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([g.gpx],{type:'application/gpx+xml'})); a.download=g.file; document.body.appendChild(a); a.click(); a.remove(); }
 $('gpx').onclick = ()=>{ const g=buildGpx(); if(!g){ msg('Nothing to export yet.',true); return; } dlGpx(g); };
@@ -3625,7 +3625,7 @@ function pngDlg(){
   let capT=null; capIn.oninput=()=>{ clearTimeout(capT); capT=setTimeout(()=>{ PNG_OPT.name=capIn.value.trim()||auto; prev(); },350); };
   const prev=async()=>{ const my=++seq; $('pngBusy').hidden=false; try{ await document.fonts.load("40px Anton"); const cv=await renderPng(PNG_OPT,640/Math.max(...PNG_FMT[PNG_OPT.fmt].slice(0,2))/(+PNG_OPT.res||1)); if(my!==seq) return; const p=$('pngCv'); p.width=cv.width; p.height=cv.height; p.getContext('2d').drawImage(cv,0,0); }catch(e){ toast(e.message); } if(my===seq) $('pngBusy').hidden=true; };
   const full=async()=>{ $('pngBusy').hidden=false; $('pngBusy').textContent='Szukam ciekawych miejsc…'; try{ await Promise.race([Promise.all([prep.poi,prep.names]),new Promise(r=>setTimeout(r,20000))]); $('pngBusy').textContent='Rysuję w pełnej jakości…'; await document.fonts.load("40px Anton"); const cv=await renderPng(PNG_OPT,1); return await new Promise(ok=>cv.toBlob(ok,'image/png')); } finally{ $('pngBusy').hidden=true; $('pngBusy').textContent='Rysuję…'; } };
-  const fname=()=>((PNG_OPT.name||window.__curRouteName||'Outrider trasa').replace(/[^\wąćęłńóśźżĄĆĘŁŃÓŚŹŻ-]+/g,'_').slice(0,50))+'.png';
+  const fname=()=>{ const n=(PNG_OPT.name||window.__curRouteName||'trasa').replace(/^(Trasa|Pętla):\s*/,'').replace(/[^\wąćęłńóśźżĄĆĘŁŃÓŚŹŻ-]+/g,'_').replace(/^_+|_+$/g,'').slice(0,50); return 'Outrider_'+(n||'trasa')+'.png'; };
   d.onclick=async e=>{ if(e.target===d||e.target.closest('[data-p=x]')){ d.hidden=true; return; }
     const sb=e.target.closest('.pngSty button'); if(sb){ Object.assign(PNG_OPT,PNG_STYLE[sb.dataset.s][1],{style:sb.dataset.s}); LS.set('pngOpt',{...PNG_OPT,name:undefined,sub:undefined,startN:undefined,endN:undefined});
       $('pngDlg').querySelectorAll('.pngSeg').forEach(sg=>{ const k=sg.dataset.k; sg.querySelectorAll('button').forEach(x=>x.classList.toggle('on', sg.classList.contains('pngSty')?x.dataset.s===PNG_OPT.style: sg.classList.contains('pngTog')?PNG_OPT[x.dataset.t]==='1': PNG_OPT[k]===x.dataset.v)); }); prev(); return; }
