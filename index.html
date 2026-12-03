@@ -281,12 +281,17 @@ details summary{cursor:pointer;font-size:13px;color:var(--mut);margin-top:6px}
   background:color-mix(in srgb,var(--card) 88%,transparent);border:1px solid var(--line);box-shadow:0 10px 30px #0004;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
 .rtTool{display:none!important}
 body.winter{--acc:#6aa5cf;--acc-hi:#9cc7e6;--acc-fg:#06131d;--acc2:#6aa5cf}
-.trh #tbSport{display:none}
-body.winter .trh #tbSport{display:flex}
-body.ski .trh #tbType{display:none}
+.trh2{border-top:1px solid var(--line)}
+.trh2 .seg button:first-child{border-radius:0}
+.trh2 .seg button{height:36px;font-size:14px}
+.trh .tbWin{border:0;border-left:1px solid var(--line);background:none;height:36px;min-height:0;padding:0 12px;display:flex;align-items:center;gap:5px;font:600 13px 'DM Sans',system-ui,sans-serif;color:var(--mut);cursor:pointer;border-radius:0}
+.trh .tbWin.on{background:#6aa5cf;color:#06131d}
+.trh .skiInfo,.trh2.skiInfo{display:none;padding:9px 14px;font-size:12.5px;font-weight:600;color:var(--mut)}
+body.ski .trh2:not(.skiInfo){display:none}
+body.ski .trh2.skiInfo{display:block}
+#tbSport button[data-sp=ski].on{background:#6aa5cf;color:#06131d}
 body.ski .bkc,body.ski #battBox{display:none!important}
 #tbSport button{gap:6px}
-body.winter:not(.ski) #tbSport span{display:none}
 .lyWin{flex-wrap:wrap;background:color-mix(in srgb,#6aa5cf 14%,transparent);border-radius:10px;margin-bottom:6px}
 .lyWin small{flex-basis:100%;order:9;margin:-2px 0 2px 34px;font-size:11px;color:var(--mut)}
 .sp-win{position:fixed;right:18px;top:calc(18px + env(safe-area-inset-top));z-index:3;display:flex;align-items:center;gap:6px;padding:8px 14px;border-radius:999px;border:1px solid #ffffff40;background:#ffffff14;color:#f1f1ef;font:600 13px 'DM Sans',system-ui,sans-serif;letter-spacing:.04em;cursor:pointer;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
@@ -4188,15 +4193,15 @@ const TB = L.Control.extend({options:{position:'topleft'},onAdd(){
   return d; }});
 const TR = L.Control.extend({options:{position:'topright'},onAdd(){
   const d=L.DomUtil.create('div','tr');
-  d.innerHTML=`<div class="trh"><div class="seg" id="tbType">
-      <button data-v="bike_road" title="Gravel – drogi i szlaki rowerowe">${ICON.road}<span>Gravel</span></button><button data-v="bike_mountain" title="MTB – leśne drogi i ścieżki">${ICON.bike}<span>MTB</span></button><button data-v="foot_hiking" title="Hard – jak trasy piesze">${ICON.peak}<span>Hard</span></button></div><div class="seg" id="tbSport"><button data-sp="bike" title="Rower zimą">${ICON.bike}<span>Rower</span></button><button data-sp="ski" title="Skitury – trasy skiturowe, heatmapa Stravy skitury, czas metodą Munter">⛷<span>Skitury</span></button></div></div>
+  d.innerHTML=`<div class="trh"><div class="seg" id="tbSport"><button data-sp="bike" title="Rower – lato albo zima">${ICON.bike}<span>Rower</span></button><button data-sp="ski" title="Skitour – zimowa mapa, trasy skiturowe, heatmapa Stravy skitury, czas metodą Munter">⛷<span>Skitour</span></button></div></div><div class="trh trh2"><div class="seg" id="tbType">
+      <button data-v="bike_road" title="Gravel – drogi i szlaki rowerowe">${ICON.road}<span>Gravel</span></button><button data-v="bike_mountain" title="MTB – leśne drogi i ścieżki">${ICON.bike}<span>MTB</span></button><button data-v="foot_hiking" title="Hard – jak trasy piesze">${ICON.peak}<span>Hard</span></button></div><button class="tbWin" data-winter title="Rower zimą: mapa zimowa, wolniejsze tempo na śniegu, bateria na mrozie">❄<span>Zima</span></button></div><div class="trh trh2 skiInfo">⛷ Skitour · czas metodą Munter · trasy skiturowe</div>
     <div class="sum" id="tbSum" hidden></div><div class="miniW"><svg class="miniEl" id="tbElev" viewBox="0 0 300 46" preserveAspectRatio="none" hidden></svg><div id="miniTip" hidden></div></div>
     <div class="exwrap"><div class="exrow exImp"><button class="gpxb" id="tbImp" title="Importuj plik GPX">${ICON.upload}<span>GPX</span></button><button class="gpxb" id="tbImpL" title="Wczytaj trasę z linku Mapy.com lub Stravy">${ICON.link}<span>Link</span></button><button class="gpxb" id="tbSave" title="Zapisz trasę / biblioteka tras">${ICON.save}<span>Trasy</span></button></div>
     <div class="exrow exExp" id="exExp"><a class="gpxb mapyb" id="tbMapy" target="_blank" rel="noopener" title="Otwórz trasę w planerze Mapy.com">${ICON.compass}<span>Mapy</span></a><button class="gpxb" id="tbGpx" title="Eksport GPX">${ICON.download}<span>GPX</span></button><button class="gpxb garb" id="tbGar" title="Wyślij do Garmin Connect">${ICON.watch}<span>Garmin</span></button><button class="gpxb" id="tbPng" title="Eksport obrazka PNG">${ICON.image}<span>PNG</span></button><a class="gpxb mapyb" id="tbGmap" target="_blank" rel="noopener" title="Start jako pinezka w Google Maps">${ICON.pin}<span>Start</span></a><button class="gpxb" id="tbShare" title="Udostępnij trasę linkiem">${ICON.link}<span>Link</span></button></div></div>`;
   L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d);
   return d; }});
 new TB().addTo(map); new TR().addTo(map);
-$('tbType').parentNode.appendChild(makeLayerCtl());   // layers button sits in the card header
+$('tbSport').parentNode.appendChild(makeLayerCtl());   // layers button sits in the card header
 { const hc=document.createElement('div'); hc.id='heatCtl'; hc.hidden=true;
   hc.innerHTML=`<label title="Przezroczystość heatmapy">${ICON.flame}<input type="range" id="hcOp" min="0.05" max="1" step="0.05"><b id="hcOpV"></b></label>
     <select id="hcAct" title="Rodzaj aktywności"></select><select id="hcCol" title="Kolory"></select><select id="hcBl" title="Dopasowanie do mapy">
@@ -4213,7 +4218,7 @@ $('tbType').parentNode.appendChild(makeLayerCtl());   // layers button sits in t
   $('hcBl').onchange=()=>{ LS.set('stBlend',$('hcBl').value); applyHeatBlend(); };
   ['stOn','stOp','stAct','stCol'].forEach(id=>$(id).addEventListener('change',fill)); fill(); }
 function applyHeatBlend(){ const el=stLayer&&stLayer.getContainer&&stLayer.getContainer(); if(el) el.style.mixBlendMode=LS.get('stBlend','hard-light'); }
-{ const hb=document.createElement('button'); hb.id='heatBtn'; hb.title='Heatmapa Stravy'; hb.innerHTML=ICON.flame; $('tbType').parentNode.insertBefore(hb,$('tbType').nextSibling);
+{ const hb=document.createElement('button'); hb.id='heatBtn'; hb.title='Heatmapa Stravy'; hb.innerHTML=ICON.flame; $('tbSport').parentNode.insertBefore(hb,$('tbSport').nextSibling);
   const sync=()=>hb.classList.toggle('on',$('stOn').checked); sync();
   hb.onclick=()=>{ $('stOn').checked=!$('stOn').checked; $('stOn').dispatchEvent(new Event('change')); sync(); };
   $('stOn').addEventListener('change',sync); }
@@ -4429,11 +4434,14 @@ $('tbAdd').onclick=()=>setAddMode(!addMode);
 }
 // ---------- winter sport: bike on snow or ski touring (own routing, heatmap and time planner) ----------
 function setSport(sp,quiet){
+  if(sp==='ski'&&!window.__winter){ LS.set('winterBySki',true); setWinter(true,true); }
+  const offWinter=sp==='bike'&&window.__ski&&LS.get('winterBySki',false);
   const ski=sp==='ski'&&!!window.__winter, was=!!window.__ski; LS.set('sport',sp); window.__ski=ski; document.body.classList.toggle('ski',ski);
   document.querySelectorAll('#tbSport [data-sp]').forEach(b=>b.classList.toggle('on',b.dataset.sp===(ski?'ski':'bike')));
   if(ski&&!was){ LS.set('rtBike',$('rtype').value); LS.set('actBike',$('stAct').value);
     $('rtype').value='foot_hiking'; $('rtype').dispatchEvent(new Event('change')); $('stAct').value='sport_BackcountrySki'; $('stAct').dispatchEvent(new Event('change')); }
   if(!ski&&was){ $('rtype').value=LS.get('rtBike','bike_mountain'); $('rtype').dispatchEvent(new Event('change')); const a=LS.get('actBike','sport_MountainBikeRide'); $('stAct').value=a==='sport_BackcountrySki'?'sport_MountainBikeRide':a; $('stAct').dispatchEvent(new Event('change')); }
+  if(offWinter){ LS.set('winterBySki',false); setWinter(false,true); }   // winter was switched on only for ski touring
   try{ updBattery(); }catch(_){} if(pts.length>1) recompute();
   if(!quiet&&ski!==was) toast(ski?'⛷ Skitury: trasy skiturowe i piesze, heatmapa Stravy – skitury, czas metodą Munter (podejście + zjazd + zmiany fok)':'🚲 Rower zimą');
 }
@@ -4449,7 +4457,7 @@ function setWinter(on,quiet){
       attribution:'Trasy narciarskie &copy; <a href="https://slopes.waymarkedtrails.org" target="_blank">Waymarked Trails</a>'}).addTo(map); }
   else { if(b.value==='winter'){ b.value=LS.get('baseSummer','outdoor'); b.dispatchEvent(new Event('change')); } if(slopesL){ map.removeLayer(slopesL); slopesL=null; } }
   document.querySelectorAll('[data-winter]').forEach(x=>{ x.classList.toggle('on',on); if(x.type==='checkbox') x.checked=on; });
-  if(!on&&window.__ski) setSport('bike',true); else if(on&&LS.get('sport','bike')==='ski'&&!window.__ski) setSport('ski',true);
+  if(!on&&window.__ski){ LS.set('winterBySki',false); setSport('bike',true); } else if(on&&LS.get('sport','bike')==='ski'&&!window.__ski) setSport('ski',true);
   document.querySelectorAll('[name=lyrBase]').forEach(r=>r.checked=r.value===b.value);
   if(pts.length>1) recompute();
   if(!quiet) toast(on?'❄ Tryb zimowy: mapa zimowa, trasy narciarskie, tempo na śniegu i bateria na mrozie':'☀ Tryb letni');
