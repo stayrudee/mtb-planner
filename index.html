@@ -3740,6 +3740,11 @@ async function renderPng(o,scaleOut=1){
     const a=s0&&near(s0.lat,s0.lng,300); if(a) used.add(a.n); const an=a?a.n:town(s0,true); label(A[0],A[1],(loopR?'Start / meta':'Start')+(an?' · '+an:''),{bold:true,...(o.marks==='color'?{bg:'#2f9e44',fg:'#fff',ring:'#2f9e44'}:{bg:MC,fg:MR,ring:MC}),noDot:true});
     if(!loopR){ const b=s1&&near(s1.lat,s1.lng,300); if(b) used.add(b.n); const bn=b?b.n:town(s1,false); label(Z[0],Z[1],'Meta'+(bn?' · '+bn:''),{bold:true,...(o.marks==='color'?{bg:drk?'#f1f1ef':'#141815',fg:drk?'#141815':'#fff',ring:'#141815'}:{bg:MR,fg:MC==='#ffffff'?'#fff':MC,ring:MC,border:MC}),noDot:true}); } }
   // 1b) the highest point of the route: what is there (summit, pass, hut) and its height
+  if(o.top==='0'&&elev&&elev.h&&elev.ll&&elev.h.length>2){   // no highlight – but a summit or hut right at the top still gets its normal label
+    let mi=0; elev.h.forEach((v,i)=>{ if(v>elev.h[mi]) mi=i; }); const tp=elev.ll[mi]; let b=null,bd=1e9;
+    POIS.forEach(x=>{ if(!(x.k==='peak'||x.k==='pass'||x.k==='hut')||used.has(x.n)) return; const dd=map.distance(tp,[x.lat,x.lon]); if(dd<300&&dd<bd){ bd=dd; b=x; } });
+    if(!b){ const g2=await topName(tp); if(g2&&g2.d<250) b={...g2,n:g2.n.replace(/\s*\(\d+\s*m\)\s*$/,'')}; }
+    if(b&&!used.has(b.n)){ used.add(b.n); const p=P([b.lat,b.lon]), x={...b,ele:b.ele}; if(!label(p[0],p[1],txt(x),sty(x))) label(p[0],p[1],txt(x),{...sty(x),force:true}); } }
   if(o.top!=='0'&&elev&&elev.h&&elev.ll&&elev.h.length>2){ let mi=0; elev.h.forEach((v,i)=>{ if(v>elev.h[mi]) mi=i; }); const tp=elev.ll[mi], hh=Math.round(elev.h[mi]);
     let b=null,bd=1e9; POIS.forEach(x=>{ if(!(x.k==='peak'||x.k==='pass'||x.k==='hut'||x.k==='view')) return; const dd=map.distance(tp,[x.lat,x.lon]); if(dd<450&&dd<bd){ bd=dd; b=x; } });
     if(!b||bd>150){ const g2=await topName(tp); if(g2&&(!b||g2.d<bd)) b=g2; }
