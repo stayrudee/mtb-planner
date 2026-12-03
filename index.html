@@ -1071,6 +1071,7 @@ button.pri:hover{background:var(--acc-hi)!important}
     <option value="basic">Podstawowa</option>
     <option value="aerial">Satelitarna</option>
     <option value="winter">Zimowa</option>
+    <option value="mpTopo">Topo Małopolska</option>
   </select>
   <label>Wygląd mapy</label>
   <select id="baseFx">
@@ -1212,9 +1213,19 @@ function netSample(ms){   // smoothed tile load time with hysteresis → switch 
   const want=NET.ms>1400?'lo':NET.ms<650?'hi':NET.q; if(want===NET.q || Date.now()-(NET.t||0)<60000) return;
   NET.q=want; NET.t=Date.now(); LS.set('netQ',want); setBase(); toast(want==='hi'?'📶 Dobre łącze – najlepsza jakość mapy':'📶 Słabe łącze – lżejsza mapa');
 }
+let baseExtra=[];
+const MP_ATTR='Mapa topograficzna z rzeźbą terenu: <a href="https://mapymalopolski.pl/" target="_blank" rel="noopener">Mapy Małopolski</a>';
 function setBase(){
-  if(baseLayer) map.removeLayer(baseLayer);
+  if(baseLayer) map.removeLayer(baseLayer); baseExtra.forEach(l=>map.removeLayer(l)); baseExtra=[];
   const ms = $('base').value;
+  if(ms==='mpTopo'){   // regional topographic map 1:10 000 + hillshade (Małopolska only; Mapy.com outdoor fills in around it)
+    if(key) baseExtra.push(L.tileLayer(`https://api.mapy.com/v1/maptiles/outdoor/256/{z}/{x}/{y}?apikey=${encodeURIComponent(key)}`,{maxZoom:19,attribution:MAPY_ATTR,className:'baseTiles',keepBuffer:2}).addTo(map).bringToBack());
+    baseLayer=L.tileLayer('https://mapymalopolski.pl/res/ims-cache/maps/mapa_topo10k_rast/MapServer/tile/{z}/{y}/{x}',{tileSize:512,zoomOffset:-1,minZoom:8,maxZoom:19,maxNativeZoom:18,
+      bounds:[[48.9,19.0],[50.6,21.5]],attribution:MP_ATTR,keepBuffer:2,updateWhenZooming:false,className:'baseTiles'}).addTo(map);
+    baseExtra.push(L.tileLayer('https://mapymalopolski.pl/res/ims-cache/maps/NMT_Mapa_cieni/MapServer/tile/{z}/{y}/{x}',{tileSize:512,zoomOffset:0,minZoom:8,maxZoom:19,maxNativeZoom:17,
+      bounds:[[48.9,19.0],[50.6,21.5]],opacity:.38,zIndex:2,className:'mpHs',keepBuffer:2,updateWhenZooming:false}).addTo(map));
+    baseLayer.bringToBack(); if(baseExtra[0]&&key) baseExtra[0].bringToBack(); applyBaseFx(); return;
+  }
   if(!key){ baseLayer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,keepBuffer:4,updateWhenZooming:false,className:'baseTiles',attribution:'&copy; OpenStreetMap (add a Mapy.com key for Mapy maps)'}).addTo(map); }
   else {
     const size = (window.devicePixelRatio>1 && ms!=='aerial' && netQ()==='hi') ? '256@2x' : '256';
@@ -4222,7 +4233,7 @@ map.on('zoomend',drawOv);
 ovDB.all().then(v=>{ ovTracks=v||[]; drawOv(); renderOvList(); });
 
 // ---------- layer switcher ----------
-const LAYERS_BASE=[['outdoor','Turystyczna'],['basic','Podstawowa'],['aerial','Satelitarna'],['winter','Zimowa']];
+const LAYERS_BASE=[['outdoor','Turystyczna'],['basic','Podstawowa'],['aerial','Satelitarna'],['winter','Zimowa'],['mpTopo','Topo Małopolska']];
 const LAYERS_OVR=[['stOn','Heatmapa Strava','flame'],['osmTr','Single (trudność + nazwy)','trail'],['stvOn','Segmenty Strava','trophy'],['ovOn','Moje ślady GPX','folder'],['wmOn','Szlaki MTB oznakowane','road'],['grOn','Kolory nachylenia','peak'],['gpOn','Podpisy nachylenia','peak'],['legOn','Odległość i czas','pin'],['poiOn','Schroniska i bary','map'],['supOn','Plakietki wspomagania','bike'],['chOn','Miejsca ładowania','bolt']];
 function makeLayerCtl(){
   const d=L.DomUtil.create('div','lyr');
