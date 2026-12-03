@@ -899,6 +899,40 @@ button.pri:hover{background:var(--acc-hi)!important}
 .tb .vsw button.on{background:var(--acc)!important}
 .tb.two{grid-template-columns:repeat(2,var(--tbh,42px))}
 .tb.two .vsw{grid-column:1/-1;flex-direction:row}
+
+/* ===== tidy menu (card, routing bar, small screens) ===== */
+.exwrap .exImp,.exwrap .exExp{display:none!important}
+.exwrap.o_imp .exImp,.exwrap.o_exp .exExp{display:flex!important;animation:dropIn .18s both}
+.exwrap.o_imp .exImp,.exwrap.o_exp .exExp{background:color-mix(in srgb,var(--ink) 5%,var(--card));flex-wrap:wrap}
+.exwrap.o_imp .exImp .gpxb,.exwrap.o_exp .exExp .gpxb{background:transparent!important;flex:1 1 30%;min-width:0}
+.exMenu .gpxb span{display:inline!important}
+.exMenu .gpxb.on{background:var(--ink)!important;color:var(--card)!important}
+.exwrap.o_imp .exImp .gpxb span,.exwrap.o_exp .exExp .gpxb span{display:inline!important;font-size:12.5px}
+.exwrap.o_imp .exImp .gpxb,.exwrap.o_exp .exExp .gpxb{font-size:12.5px!important;justify-content:flex-start!important;padding:0 8px!important}
+.exC{font-style:normal;font-size:10px;opacity:.7;margin-left:1px}
+#trFold{border:0;border-left:1px solid var(--line);border-radius:0 12px 0 0;background:none;width:36px;min-height:40px;padding:0;display:flex;align-items:center;justify-content:center;color:var(--ink);cursor:pointer}
+#trFold i{font-style:normal;font-size:13px}
+.trh .lyr #lyrBtn{border-radius:0}
+.tr.fold .trh2,.tr.fold .skiInfo,.tr.fold .miniW,.tr.fold .exwrap{display:none!important}
+.tr.fold #tbSum{cursor:pointer}
+.tr.fold{border-radius:12px}
+#lyrPanel .lhHeat{display:none}
+body:has(#stOn:checked) #lyrPanel .lhHeat{display:block}
+#lyrPanel #heatCtl{border-radius:10px;margin:0 0 4px;flex-wrap:wrap}
+#lyrPanel #heatCtl label{flex-basis:100%}
+#lyrPanel #heatCtl select{flex:1;width:auto;max-width:none}
+/* routing bar: one row, never covers half the screen */
+#rmBar{flex-wrap:nowrap!important;max-width:calc(100% - 16px);overflow-x:auto;scrollbar-width:none}
+#rmBar::-webkit-scrollbar{display:none}
+#rmBar .rmSeg,#rmBar .rmAct{flex:none}
+@media(max-width:900px){ #rmBar button{padding:0 10px} #rmBar .rmAct button{padding:0 8px} }
+@media(max-width:760px){ #rmBar button span{display:none} #rmBar button{height:38px;padding:0 9px} #rmBar .rmAct button{padding:0 7px} #rmBar{padding:4px;gap:2px} }
+/* nags fit the map, not the window */
+#heatNag{max-width:min(560px,calc(100% - 24px))!important;flex-wrap:wrap}
+#heatNag>div{flex:1 1 200px}
+/* touch phones: pinch zooms, so no zoom buttons; smaller left bar */
+@media(max-width:760px) and (pointer:coarse){ #tbZin,#tbZout{display:none!important} }
+@media(max-width:760px){ .tr{width:min(260px,calc(100vw - 70px))} .tr .sum{padding:4px 6px} }
 </style>
 </head>
 <body>
@@ -4335,17 +4369,19 @@ const TR = L.Control.extend({options:{position:'topright'},onAdd(){
   d.innerHTML=`<div class="trh"><div class="seg" id="tbSport"><button data-sp="bike" title="Rower – lato albo zima">${ICON.bike}<span>Rower</span></button><button data-sp="ski" title="Skitour – zimowa mapa, trasy skiturowe, heatmapa Stravy skitury, czas metodą Munter">⛷<span>Skitour</span></button></div></div><div class="trh trh2"><div class="seg" id="tbType">
       <button data-v="bike_road" title="Gravel – drogi i szlaki rowerowe">${ICON.road}<span>Gravel</span></button><button data-v="bike_mountain" title="MTB – leśne drogi i ścieżki">${ICON.bike}<span>MTB</span></button><button data-v="foot_hiking" title="Hard – jak trasy piesze">${ICON.peak}<span>Hard</span></button></div><button class="tbWin" data-winter title="Rower zimą: mapa zimowa, wolniejsze tempo na śniegu, bateria na mrozie">❄<span>Zima</span></button></div><div class="trh trh2 skiInfo"><span>⛷ Skitour · czas: Munter</span><button class="skA" data-skl="lines" title="Trasy skiturowe z zimowej mapy – na każdym podkładzie">〰 Trasy skiturowe</button><button class="skA warn" data-skl="slope" title="Nachylenie stoków: teren lawinowy od 30°">⚠ Stoki 30°+</button><button class="skA" id="skiLib">Tury w Tatrach</button></div>
     <div class="sum" id="tbSum" hidden></div><div class="miniW"><svg class="miniEl" id="tbElev" viewBox="0 0 300 46" preserveAspectRatio="none" hidden></svg><div id="miniTip" hidden></div></div>
-    <div class="exwrap"><div class="exrow exImp"><button class="gpxb" id="tbImp" title="Importuj plik GPX">${ICON.upload}<span>GPX</span></button><button class="gpxb" id="tbImpL" title="Wczytaj trasę z linku Mapy.com lub Stravy">${ICON.link}<span>Link</span></button><button class="gpxb" id="tbSave" title="Zapisz trasę / biblioteka tras">${ICON.save}<span>Trasy</span></button></div>
-    <div class="exrow exExp" id="exExp"><a class="gpxb mapyb" id="tbMapy" target="_blank" rel="noopener" title="Otwórz trasę w planerze Mapy.com">${ICON.compass}<span>Mapy</span></a><button class="gpxb" id="tbGpx" title="Eksport GPX">${ICON.download}<span>GPX</span></button><button class="gpxb garb" id="tbGar" title="Wyślij do Garmin Connect">${ICON.watch}<span>Garmin</span></button><button class="gpxb" id="tbPng" title="Eksport obrazka PNG">${ICON.image}<span>PNG</span></button><a class="gpxb mapyb" id="tbGmap" target="_blank" rel="noopener" title="Start jako pinezka w Google Maps">${ICON.pin}<span>Start</span></a><button class="gpxb" id="tbShare" title="Udostępnij trasę linkiem">${ICON.link}<span>Link</span></button></div></div>`;
+    <div class="exwrap"><div class="exrow exMenu"><button class="gpxb" id="tbSave" title="Zapisz trasę / biblioteka tras">${ICON.save}<span>Trasy</span></button><button class="gpxb exT" data-ex="imp" title="Wczytaj trasę: plik GPX albo link">${ICON.upload}<span>Wczytaj</span><i class="exC">▾</i></button><button class="gpxb exT" data-ex="exp" title="Eksport i udostępnianie">${ICON.download}<span>Wyślij</span><i class="exC">▾</i></button></div>
+    <div class="exrow exImp"><button class="gpxb" id="tbImp" title="Importuj plik GPX">${ICON.upload}<span>Plik GPX</span></button><button class="gpxb" id="tbImpL" title="Wczytaj trasę z linku Mapy.com lub Stravy">${ICON.link}<span>Link Mapy / Strava</span></button></div>
+    <div class="exrow exExp" id="exExp"><a class="gpxb mapyb" id="tbMapy" target="_blank" rel="noopener" title="Otwórz trasę w planerze Mapy.com">${ICON.compass}<span>Mapy.com</span></a><button class="gpxb" id="tbGpx" title="Eksport GPX">${ICON.download}<span>Plik GPX</span></button><button class="gpxb garb" id="tbGar" title="Wyślij do Garmin Connect">${ICON.watch}<span>Garmin</span></button><button class="gpxb" id="tbPng" title="Eksport obrazka PNG">${ICON.image}<span>PNG</span></button><a class="gpxb mapyb" id="tbGmap" target="_blank" rel="noopener" title="Start jako pinezka w Google Maps">${ICON.pin}<span>Start w Google</span></a><button class="gpxb" id="tbShare" title="Udostępnij trasę linkiem">${ICON.link}<span>Udostępnij</span></button></div></div>`;
   L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d);
   return d; }});
 new TB().addTo(map); new TR().addTo(map);
 $('tbSport').parentNode.appendChild(makeLayerCtl());   // layers button sits in the card header
+{ const fb=document.createElement('button'); fb.id='trFold'; fb.title='Zwiń / rozwiń kartę'; fb.setAttribute('aria-label','Zwiń kartę'); fb.innerHTML='<i>▴</i>'; $('tbSport').parentNode.appendChild(fb); }
 { const hc=document.createElement('div'); hc.id='heatCtl'; hc.hidden=true;
   hc.innerHTML=`<label title="Przezroczystość heatmapy">${ICON.flame}<input type="range" id="hcOp" min="0.05" max="1" step="0.05"><b id="hcOpV"></b></label>
     <select id="hcAct" title="Rodzaj aktywności"></select><select id="hcCol" title="Kolory"></select><select id="hcBl" title="Dopasowanie do mapy">
       <option value="normal">Zwykła</option><option value="multiply">Ciemna</option><option value="screen">Jasna</option><option value="hard-light">Mocna</option></select>`;
-  $('tbType').parentNode.after(hc);
+  { const lp=$('lyrPanel'), h=document.createElement('div'); h.className='lh lhHeat'; h.textContent='Heatmapa Strava'; const first=lp.querySelector('.lh'); lp.insertBefore(h,first); lp.insertBefore(hc,first); }
   const SH={sport_MountainBikeRide:'MTB',ride:'Rower',sport_EMountainBikeRide:'eMTB',sport_EBikeRide:'eBike',sport_GravelRide:'Gravel',sport_Ride:'Szosa',all:'Wszystko',run:'Pieszo',winter:'Zima',sport_BackcountrySki:'Skitury',sport_NordicSki:'Biegówki'};
   $('hcAct').innerHTML=[...$('stAct').options].map(o=>`<option value="${o.value}">${SH[o.value]||o.textContent}</option>`).join('');
   $('hcCol').innerHTML=[...$('stCol').options].map(o=>`<option value="${o.value}">${o.textContent}</option>`).join('');
@@ -4361,6 +4397,18 @@ function applyHeatBlend(){ const el=stLayer&&stLayer.getContainer&&stLayer.getCo
   const sync=()=>hb.classList.toggle('on',$('stOn').checked); sync();
   hb.onclick=()=>{ $('stOn').checked=!$('stOn').checked; $('stOn').dispatchEvent(new Event('change')); sync(); };
   $('stOn').addEventListener('change',sync); }
+// ---------- card: three menus instead of nine buttons, fold to a compact strip (always on small screens while you move the map) ----------
+{ const tr=document.querySelector('.tr'), wrap=tr.querySelector('.exwrap'), small=()=>innerWidth<=760||innerHeight<=560;
+  tr.querySelectorAll('.exT').forEach(b=>b.onclick=()=>{ const k=b.dataset.ex, on=!wrap.classList.contains('o_'+k); wrap.classList.remove('o_imp','o_exp'); if(on) wrap.classList.add('o_'+k);
+    tr.querySelectorAll('.exT').forEach(x=>x.classList.toggle('on',wrap.classList.contains('o_'+x.dataset.ex))); });
+  wrap.addEventListener('click',e=>{ if(e.target.closest('.exImp .gpxb,.exExp .gpxb')) setTimeout(()=>{ wrap.classList.remove('o_imp','o_exp'); tr.querySelectorAll('.exT').forEach(x=>x.classList.remove('on')); },150); });
+  const fold=on=>{ tr.classList.toggle('fold',on); $('trFold').firstChild.textContent=on?'▾':'▴'; $('trFold').setAttribute('aria-label',on?'Rozwiń kartę':'Zwiń kartę'); if(on){ $('lyrPanel').hidden=true; wrap.classList.remove('o_imp','o_exp'); } };
+  window.__trFold=fold;
+  $('trFold').onclick=()=>{ const on=!tr.classList.contains('fold'); fold(on); if(!small()) LS.set('trFold',on); };
+  $('tbSum').addEventListener('click',()=>{ if(tr.classList.contains('fold')) fold(false); });
+  fold(small()||LS.get('trFold',false));
+  map.on('dragstart',()=>{ if(small()) fold(true); });
+  let wasSmall=small(); addEventListener('resize',()=>{ const sm=small(); if(sm!==wasSmall){ wasSmall=sm; fold(sm||LS.get('trFold',false)); } }); }
 $('lyrBtn').onclick=()=>{ $('lyrPanel').hidden=!$('lyrPanel').hidden; $('lyrStrava').href=$('lStrava').href; syncLyr(); };
 $('lyrPanel').addEventListener('change',e=>{
   const t=e.target;
