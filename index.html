@@ -1744,6 +1744,10 @@ function allCoords(){
 function lengthKm(cs){ let d=0; for(let i=1;i<cs.length;i++) d+=map.distance(cs[i-1],cs[i]); return d/1000; }
 
 // ---------- out-and-back: a stretch ridden again later is drawn a few px to the side, so both directions are visible ----------
+// extra vertices on long straight pieces (imported / generalised tracks), so a second pass over the same path is recognised along its whole length
+function densify(cs,step){ const out=[]; for(let i=0;i<cs.length;i++){ const c=cs[i]; if(i){ const p=cs[i-1], la0=p[0]??p.lat, lo0=p[1]??p.lng, la1=c[0]??c.lat, lo1=c[1]??c.lng, d=map.distance([la0,lo0],[la1,lo1]);
+    if(d>step*1.5){ const k=Math.min(400,Math.floor(d/step)); for(let j=1;j<k;j++) out.push([la0+(la1-la0)*j/k, lo0+(lo1-lo0)*j/k]); } }
+  out.push(c); } return out; }
 function repeatWeights(lls){
   const n=lls.length, w=new Float32Array(n); if(n<3) return w;
   const cell=0.0004, g=new Map(), cum=new Float64Array(n), key=(a,b)=>a+'|'+b;
@@ -1752,7 +1756,7 @@ function repeatWeights(lls){
   for(let i=0;i<n;i++){
     const la=lls[i][0]??lls[i].lat, ln=lls[i][1]??lls[i].lng, cx=Math.floor(la/cell), cy=Math.floor(ln/cell);
     outer: for(let dx=-1;dx<=1;dx++) for(let dy=-1;dy<=1;dy++){ const arr=g.get(key(cx+dx,cy+dy)); if(!arr) continue;
-      for(const j of arr) if(cum[i]-cum[j]>250 && map.distance(lls[i],lls[j])<22){ flag[i]=1; early[j]=1; break outer; } }
+      for(const j of arr) if(cum[i]-cum[j]>250 && map.distance(lls[i],lls[j])<26){ flag[i]=1; early[j]=1; break outer; } }
     const k=key(cx,cy); (g.get(k)||g.set(k,[]).get(k)).push(i);
   }
   // soft start/end of the shift so the line bends instead of jumping
@@ -1815,7 +1819,7 @@ let arrT=null; map.on('moveend',()=>{ clearTimeout(arrT); arrT=setTimeout(()=>{ 
 
 function render(){
   const cs = allCoords();
-  routeRaw=cs; routeW=repeatWeights(cs);
+  routeRaw=densify(cs,12); routeW=repeatWeights(routeRaw);
   applyRouteShift();
   const km = lengthKm(cs);
   $('sDist').textContent = km.toFixed(1);
