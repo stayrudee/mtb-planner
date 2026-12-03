@@ -280,6 +280,11 @@ details summary{cursor:pointer;font-size:13px;color:var(--mut);margin-top:6px}
 #rmBar{position:absolute;z-index:1000;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:4px;padding:5px;border-radius:16px;
   background:color-mix(in srgb,var(--card) 88%,transparent);border:1px solid var(--line);box-shadow:0 10px 30px #0004;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
 .rtTool{display:none!important}
+/* Pencil: no callouts, selection or image dragging on the map */
+#map,#map *{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+#map img{-webkit-user-drag:none}
+#map #mapSearch input,#map .leaflet-popup input,#map .leaflet-popup textarea{-webkit-user-select:text;user-select:text}
+#map.penMode,#map.penMode *{touch-action:none}
 /* place card */
 .ifPop .leaflet-popup-content{margin:14px 14px 12px}
 .pop.ifp{min-width:250px}
@@ -4339,20 +4344,30 @@ $('tbAdd').onclick=()=>setAddMode(!addMode);
   const mine=e=> !e.target.closest('.leaflet-control,.leaflet-popup,#mapSearch,.leaflet-marker-icon') &&
     ((e.pointerType==='pen' && (penMode||auto())) || (penMode && (e.pointerType==='mouse' || (e.pointerType==='touch' && !penSeen))));
   const ink=()=>{ const r=mc.getBoundingClientRect(), d=devicePixelRatio||1; if(cv.width!==Math.round(r.width*d)){ cv.width=r.width*d; cv.height=r.height*d; }
-    g.setTransform(d,0,0,d,0,0); g.clearRect(0,0,r.width,r.height); if(!dr||dr.p.length<2) return;
-    g.lineCap=g.lineJoin='round'; g.beginPath(); dr.p.forEach((q,i)=>i?g.lineTo(q.x,q.y):g.moveTo(q.x,q.y));
-    g.strokeStyle='rgba(255,255,255,.9)'; g.lineWidth=8; g.stroke(); g.strokeStyle='#e03131'; g.lineWidth=4; g.stroke(); };
+    g.setTransform(d,0,0,d,0,0); g.clearRect(0,0,r.width,r.height); if(!dr||dr.p.length<2) return; inkFrom=0; inkMore(); };
+  // the stroke is drawn as it comes (only the new bit, smoothed through midpoints) – keeps up with the Pencil's 120–240 Hz
+  let inkFrom=0, inkRaf=0;
+  const inkMore=()=>{ inkRaf=0; if(!dr) return; const P=dr.p; if(P.length<2) return; g.lineCap=g.lineJoin='round';
+    const seg=(w,c)=>{ g.beginPath(); const a=Math.max(0,inkFrom-1); g.moveTo(a?(P[a-1].x+P[a].x)/2:P[0].x, a?(P[a-1].y+P[a].y)/2:P[0].y);
+      for(let i=a;i<P.length-1;i++) g.quadraticCurveTo(P[i].x,P[i].y,(P[i].x+P[i+1].x)/2,(P[i].y+P[i+1].y)/2); g.lineTo(P[P.length-1].x,P[P.length-1].y); g.strokeStyle=c; g.lineWidth=w; g.stroke(); };
+    seg(8,'rgba(255,255,255,.9)'); seg(4,'#e03131'); inkFrom=P.length-1; };
   host.addEventListener('pointerdown',e=>{ if(e.pointerType==='pen'){ penSeen=true; if(e.button===2||e.button===5){ e.preventDefault(); e.stopPropagation(); setMode(!penMode); return; } } if(!mine(e) || dr) return;
     e.stopPropagation(); e.preventDefault(); const r=mc.getBoundingClientRect();
     dr={id:e.pointerId,p:[{x:e.clientX-r.left,y:e.clientY-r.top}]}; try{ host.setPointerCapture(e.pointerId); }catch(_){}
-    map.closePopup(); if(map.dragging) map.dragging.disable(); ink(); },true);
+    if(map.stop) map.stop(); map.closePopup(); if(map.dragging) map.dragging.disable(); if(map.touchZoom) map.touchZoom.disable(); ink(); },true);
+  // while a stroke is being drawn, nothing else may move the map: a palm or finger on the glass is ignored
+  ['pointerdown','pointermove','pointerup'].forEach(t=>host.addEventListener(t,e=>{ if(dr&&e.pointerId!==dr.id){ e.stopPropagation(); if(e.cancelable) e.preventDefault(); } },true));
+  // Safari: stylus touches must not start its own gestures (text selection, image drag of tiles, edge swipes) – they cancel the stroke
+  const stylus=e=>[...(e.changedTouches||[])].some(t=>t.touchType==='stylus');
+  host.addEventListener('touchstart',e=>{ if((stylus(e)&&(penMode||auto())&&!e.target.closest('.leaflet-control,.leaflet-popup,#mapSearch,.leaflet-marker-icon'))||dr){ if(e.cancelable) e.preventDefault(); } },{capture:true,passive:false});
+  host.addEventListener('touchmove',e=>{ if(dr||stylus(e)&&(penMode||auto())){ if(e.cancelable) e.preventDefault(); if(dr) e.stopPropagation(); } },{capture:true,passive:false});
   host.addEventListener('pointermove',e=>{ if(!dr||e.pointerId!==dr.id) return; e.stopPropagation(); e.preventDefault();
     const r=mc.getBoundingClientRect(), evs=(e.getCoalescedEvents&&e.getCoalescedEvents().length)?e.getCoalescedEvents():[e];
-    evs.forEach(c=>{ const q={x:c.clientX-r.left,y:c.clientY-r.top}, l=dr.p[dr.p.length-1]; if(Math.hypot(q.x-l.x,q.y-l.y)>=2) dr.p.push(q); }); ink(); },true);
-  const fin=e=>{ if(!dr||e.pointerId!==dr.id) return; e.stopPropagation(); const d=dr; dr=null; if(map.dragging) map.dragging.enable();
+    evs.forEach(c=>{ const q={x:c.clientX-r.left,y:c.clientY-r.top}, l=dr.p[dr.p.length-1]; if(Math.hypot(q.x-l.x,q.y-l.y)>=1.5) dr.p.push(q); }); if(!inkRaf) inkRaf=requestAnimationFrame(inkMore); },true);
+  const fin=e=>{ if(!dr||e.pointerId!==dr.id) return; e.stopPropagation(); const d=dr; dr=null; if(map.dragging) map.dragging.enable(); if(map.touchZoom) map.touchZoom.enable(); try{ host.releasePointerCapture(e.pointerId); }catch(_){}
     let len=0; for(let i=1;i<d.p.length;i++) len+=Math.hypot(d.p[i].x-d.p[i-1].x,d.p[i].y-d.p[i-1].y);
     if(len<12 && e.type==='pointerup'){ ink(); onMapClick({latlng:map.containerPointToLatLng(L.point(d.p[0].x,d.p[0].y))}); return; }   // a Pencil tap stays a tap
-    lpFired=Date.now(); setTimeout(()=>{ ink(); },250); if(e.type==='pointerup') penApply(d.p); };
+    lpFired=Date.now(); setTimeout(()=>{ ink(); },250); if(e.type==='pointerup'||len>=30) penApply(d.p); };
   host.addEventListener('pointerup',fin,true); host.addEventListener('pointercancel',fin,true);
   // stroke (container px) → waypoints; snapping/routing then follows the trails as usual
   function penApply(raw){
