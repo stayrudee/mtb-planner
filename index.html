@@ -2281,7 +2281,7 @@ async function skiRoute(A,B){
   pl[0]=[A[0],A[1]]; pl[pl.length-1]=[B[0],B[1]];
   return pl;
 }
-let skiBusy=false; window.__wyDbg.ski=(A,B)=>skiRoute(A,B);
+let skiBusy=false;
 async function autoSki(my){
   if(skiBusy||!window.__ski) return;
   const ks=pts.map((p,i)=>i).filter(i=>i>0&&skiLeg(i)&&!(pts[i].skiT&&pts[i].skiK===skiKey(i)));
@@ -2323,6 +2323,7 @@ async function slideLegs(ks){
 
 // ---------- gradient % labels along the track ----------
 window.__wyDbg = { nag:(s,st)=>heatNag(s,st), elev:()=>elev, steep:()=>steep, pts:()=>pts, occ:()=>occ, setSteepIcons:a=>{steepIcons=a;}, layout:()=>layoutRouteIcons(), climbs:()=>climbs, corr:()=>corr, zoom:()=>map.getZoom(), rc:()=>recompute(), legs:()=>legs, legLab:()=>{ try{ layoutRouteIcons(); }catch(e){ return "ERR "+e.message; } return legLabLayer.getLayers().map(m=>((m.options||m.o).icon.options||(m.options||m.o).icon).html.replace(/<[^>]+>/g," ")); }, gl:()=>{ try{ drawGradLabels(); }catch(e){ return 'ERR '+e.message; } return [occ.filter(o=>o.lab).length, runsByClass().length, runsByClass().map(r=>r.c).join(',')]; }, disp:()=>({wmax:routeW?Math.max(...routeW):-1, wsum:routeW?routeW.reduce((a,b)=>a+b,0):0, n:disp.ll.length, raw:routeRaw.length}) };   // read-only hook for automated tests
+window.__wyDbg.ski=(A,B)=>skiRoute(A,B);
 const gradLabLayer = L.layerGroup().addTo(map);
 // ---------- leg labels like on hiking maps: distance + estimated time to the next point ----------
 const legLabLayer = L.layerGroup().addTo(map);
