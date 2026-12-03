@@ -3715,7 +3715,7 @@ async function renderPng(o,scaleOut=1){
   const label=(ax,ay,text,st={})=>{ const fs=(st.size||14)*R*({s:.85,m:1,l:1.2}[o.lsz]||1); if(o.lst==='dark'&&!st.keep&&!st.noDot){ st={...st,bg:'#141815',fg:'#f1f1ef',ring:'#141815'}; } g.font=`${st.bold?800:700} ${fs}px ${DM_}`; const w=g.measureText(text).width+(st.icon?fs*1.3:0)+14*R, h=fs+10*R;
     const D=[[0,-1],[1,0],[-1,0],[0,1],[1,-1],[-1,-1],[1,1],[-1,1]], dists=[16,30,48,70].map(v=>v*R);
     for(const dd of dists) for(const [ux,uy] of D){ const cx_=ax+ux*(dd+w/2*Math.abs(ux)), cy_=ay+uy*(dd*.7+h/2*Math.abs(uy)), r=[cx_-w/2,cy_-h/2,cx_+w/2,cy_+h/2];
-      if(!free(r)) continue; occ.push(r);
+      if(!(st.force?(r[0]>8*R&&r[1]>8*R&&r[2]<W-8*R&&r[3]<H-8*R&&!occ.some(q=>r[0]<q[2]&&r[2]>q[0]&&r[1]<q[3]&&r[3]>q[1])):free(r))) continue; occ.push(r);
       const ex=Math.max(r[0],Math.min(r[2],ax)), ey=Math.max(r[1],Math.min(r[3],ay));
       g.strokeStyle=st.ring||'#1a1f1c'; g.lineWidth=1.4*R; g.beginPath(); g.moveTo(ax,ay); g.lineTo(ex,ey); g.stroke();
       if(!st.noDot){ g.beginPath(); g.arc(ax,ay,3.2*R,0,7); g.fillStyle=st.ring||'#1a1f1c'; g.fill(); g.lineWidth=1.5*R; g.strokeStyle='#fff'; g.stroke(); }
@@ -3742,7 +3742,8 @@ async function renderPng(o,scaleOut=1){
     let b=null,bd=1e9; POIS.forEach(x=>{ if(!(x.k==='peak'||x.k==='pass'||x.k==='hut'||x.k==='view')) return; const dd=map.distance(tp,[x.lat,x.lon]); if(dd<450&&dd<bd){ bd=dd; b=x; } });
     if(!b||bd>150){ const g2=await topName(tp); if(g2&&(!b||g2.d<bd)) b=g2; }
     if(b) used.add(b.n); const p=P(tp), nm=b?b.n.replace(/\s*\(\d+\s*m\)\s*$/,'').slice(0,30):'Najwyższy punkt';
-    label(p[0],p[1],`${nm} · ${hh} m`,{icon:b&&b.k==='hut'?'⌂':'▲',bold:true,bg:drk?'#f1f1ef':'#141815',fg:drk?'#141815':'#fff',ring:drk?'#f1f1ef':'#141815',size:13.5,keep:true}); }
+    const tst={icon:b&&b.k==='hut'?'⌂':'▲',bold:true,bg:drk?'#f1f1ef':'#141815',fg:drk?'#141815':'#fff',ring:drk?'#f1f1ef':'#141815',size:13.5,keep:true};
+    if(!label(p[0],p[1],`${nm} · ${hh} m`,tst)) label(p[0],p[1],`${nm} · ${hh} m`,{...tst,force:true}); }
   // 2) route points: only when something interesting is right at the point (no addresses)
   if(o.names==='1') pts.forEach((pt,i)=>{ if(i===0||i===pts.length-1) return; const x=near(pt.lat,pt.lng,250); if(!x) return; used.add(x.n); const p=P([pt.lat,pt.lng]);
     label(p[0],p[1],(o.wpts==='1'?i+' · ':'')+txt(x),sty(x)); });
