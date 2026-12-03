@@ -4589,7 +4589,8 @@ setTimeout(()=>document.querySelectorAll('#tbSport [data-sp]').forEach(b=>b.clas
 // Tatra ski-touring routes (podejście / zjazd) from the Małopolska regional GIS – free to use with attribution, CORS-open
 const TATRA_BB=[49.12,19.68,49.33,20.17];
 let tatraP=null;
-function tatraSki(){ if(!tatraP) tatraP=fetch('https://mapymalopolski.pl/res/ims-mz/maps/publ2580/FeatureServer/0/query?where=1%3D1&outFields=nazwa,www,info_dod,pod_zjaz,numer_nazwa,miejsce_rozpoczecia&returnGeometry=true&outSR=4326&f=geojson&geometryPrecision=5&maxAllowableOffset=0.00004')
+const tatraFetch=async u=>{ for(let i=0;;i++){ try{ const r=await fetch(u); if(r.ok) return r; throw new Error(r.status); }catch(e){ if(i>=3) throw e; await new Promise(ok=>setTimeout(ok,1500*(i+1))); } } };
+function tatraSki(){ if(!tatraP) tatraP=tatraFetch('https://mapymalopolski.pl/res/ims-mz/maps/publ2580/FeatureServer/0/query?where=1%3D1&outFields=nazwa,www,info_dod,pod_zjaz,numer_nazwa,miejsce_rozpoczecia&returnGeometry=true&outSR=4326&f=geojson&geometryPrecision=5&maxAllowableOffset=0.00004')
     .then(r=>{ if(!r.ok) throw 0; return r.json(); }).then(j=>(j.features||[]).filter(f=>f.geometry).map(f=>({...f.properties, parts:(f.geometry.type==='LineString'?[f.geometry.coordinates]:f.geometry.coordinates).map(l=>l.map(c=>[c[1],c[0]]))})))
     .catch(e=>{ tatraP=null; throw e; });
   return tatraP; }
