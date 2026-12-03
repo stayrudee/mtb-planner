@@ -3743,7 +3743,7 @@ async function renderPng(o,scaleOut=1){
   if(o.top==='0'&&elev&&elev.h&&elev.ll&&elev.h.length>2){   // no highlight – but a summit or hut right at the top still gets its normal label
     let mi=0; elev.h.forEach((v,i)=>{ if(v>elev.h[mi]) mi=i; }); const tp=elev.ll[mi]; let b=null,bd=1e9;
     POIS.forEach(x=>{ if(!(x.k==='peak'||x.k==='pass'||x.k==='hut')||used.has(x.n)) return; const dd=map.distance(tp,[x.lat,x.lon]); if(dd<300&&dd<bd){ bd=dd; b=x; } });
-    if(!b){ const g2=await topName(tp); if(g2&&g2.d<250) b={...g2,n:g2.n.replace(/\s*\(\d+\s*m\)\s*$/,'')}; }
+    if(!b){ const g2=await topName(tp); if(g2&&g2.d<250){ const em=g2.n.match(/\((\d+)\s*m\)\s*$/); b={...g2,n:g2.n.replace(/\s*\(\d+\s*m\)\s*$/,''),...(em?{ele:+em[1]}:{})}; } }
     if(b&&!used.has(b.n)){ used.add(b.n); const p=P([b.lat,b.lon]), x={...b,ele:b.ele}; if(!label(p[0],p[1],txt(x),sty(x))) label(p[0],p[1],txt(x),{...sty(x),force:true}); } }
   if(o.top!=='0'&&elev&&elev.h&&elev.ll&&elev.h.length>2){ let mi=0; elev.h.forEach((v,i)=>{ if(v>elev.h[mi]) mi=i; }); const tp=elev.ll[mi], hh=Math.round(elev.h[mi]);
     let b=null,bd=1e9; POIS.forEach(x=>{ if(!(x.k==='peak'||x.k==='pass'||x.k==='hut'||x.k==='view')) return; const dd=map.distance(tp,[x.lat,x.lon]); if(dd<450&&dd<bd){ bd=dd; b=x; } });
