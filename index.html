@@ -4648,7 +4648,7 @@ let slopesL=null;
 function setWinter(on,quiet){
   window.__winter=on; LS.set('winter',on); document.body.classList.toggle('winter',on);
   const b=$('base');
-  if(on){ if(b.value!=='winter'){ LS.set('baseSummer',b.value); b.value='winter'; b.dispatchEvent(new Event('change')); }
+  if(on){ if(b.value!=='winter'&&b.value!=='mpTopo'){ LS.set('baseSummer',b.value); b.value='winter'; b.dispatchEvent(new Event('change')); }
     if(!slopesL) slopesL=L.tileLayer('https://tile.waymarkedtrails.org/slopes/{z}/{x}/{y}.png',{maxZoom:19,maxNativeZoom:18,opacity:.85,zIndex:8,
       attribution:'Trasy narciarskie &copy; <a href="https://slopes.waymarkedtrails.org" target="_blank">Waymarked Trails</a>'}).addTo(map); }
   else { if(b.value==='winter'){ b.value=LS.get('baseSummer','outdoor'); b.dispatchEvent(new Event('change')); } if(slopesL){ map.removeLayer(slopesL); slopesL=null; } }
