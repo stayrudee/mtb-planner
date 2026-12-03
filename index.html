@@ -3574,7 +3574,7 @@ const PNG_STYLE={
   poster:['Plakat',{base:'paper',line:'mono',card:'poster',stats:'mini',title:'top',chev:'0',legend:'0',names:'0',pois:'0',peaks:'0',grades:'0',kms:'0',wpts:'0'}],
   topo:['Turystyczna',{base:'color',line:'grade',card:'light',stats:'full',title:'top',chev:'1',legend:'1',names:'1',pois:'1',peaks:'1',grades:'1',kms:'0',wpts:'1'}],
   winter:['Zima',{base:'winter',line:'solid',acc:'blue',card:'light',stats:'full',title:'top',chev:'1',legend:'0',names:'1',pois:'1',peaks:'1',grades:'0',kms:'0',wpts:'0',marks:'mono'}],
-  skitour:['Skitour',{base:'skitour',line:'solid',acc:'blue',card:'light',stats:'full',title:'top',chev:'1',legend:'0',names:'1',pois:'1',peaks:'1',grades:'0',kms:'0',wpts:'0',marks:'mono'}],
+  skitour:['Skitour',{base:'skitour',line:'solid',acc:'violet',card:'light',stats:'full',title:'top',chev:'1',legend:'0',names:'1',pois:'1',peaks:'1',grades:'0',kms:'0',wpts:'0',marks:'mono'}],
   sticker:['Naklejka',{base:'transparent',line:'mono',card:'sticker',stats:'mini',title:'top',chev:'0',legend:'0',names:'0',pois:'0',peaks:'0',grades:'0',kms:'0',wpts:'0'}]};
 // sizes the platforms actually use (Instagram / Facebook / Stories), so nothing gets re-cropped or blurred on upload
 const PNG_FMT={sq:[1080,1080,'Kwadrat 1:1 · IG/FB'],ig:[1080,1350,'Instagram 4:5'],story:[1080,1920,'Story / Reels 9:16'],fb:[1200,630,'Facebook link 1.91:1'],wide:[1920,1080,'Poziom 16:9 · FB/YT']};
@@ -3632,14 +3632,14 @@ async function renderPng(o,scaleOut=1){
       g.fillStyle='rgba(235,244,252,.28)'; g.fillRect(0,0,W,H);
       const sz=Math.min(15,Math.ceil(z)), sf=Math.pow(2,z-sz), sjobs=[];
       for(let ty=Math.floor(oy/(256*sf));ty<=Math.floor((oy+Hl)/(256*sf));ty++) for(let tx=Math.floor(ox/(256*sf));tx<=Math.floor((ox+Wl)/(256*sf));tx++)
-        sjobs.push(slopeTile(sz,tx,ty).then(c=>{ if(c){ g.save(); g.globalAlpha=.55; g.imageSmoothingEnabled=true; g.drawImage(c,(tx*256*sf-ox)*R,(ty*256*sf-oy)*R,256*sf*R+1,256*sf*R+1); g.restore(); } }));
+        sjobs.push(slopeTile(sz,tx,ty).then(c=>{ if(c){ g.save(); g.globalAlpha=.4; g.imageSmoothingEnabled=true; g.drawImage(c,(tx*256*sf-ox)*R,(ty*256*sf-oy)*R,256*sf*R+1,256*sf*R+1); g.restore(); } }));
       await Promise.all(sjobs);
       let all=null; try{ all=await tatraSki(); }catch(e){}
       if(all){ g.save(); g.lineJoin='round'; g.lineCap='round';
         for(const f of all){ const zj=(f.pod_zjaz||'').startsWith('zjazd'), alt=/altern/.test(f.pod_zjaz||'');
           for(const ln of f.parts){ g.beginPath(); ln.forEach((c,i)=>{ const q=P(c); i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1]); });
-            g.setLineDash([]); g.strokeStyle='rgba(255,255,255,.85)'; g.lineWidth=4.2*R; g.stroke();
-            g.setLineDash(alt?[6*R,5*R]:[]); g.strokeStyle=zj?'#e8590c':'#1c7ed6'; g.globalAlpha=.75; g.lineWidth=2.2*R; g.stroke(); g.globalAlpha=1; } }
+            g.setLineDash([]); g.strokeStyle='rgba(255,255,255,.7)'; g.lineWidth=3.4*R; g.stroke();
+            g.setLineDash(alt?[6*R,5*R]:[]); g.strokeStyle=zj?'#e8590c':'#1c7ed6'; g.globalAlpha=.55; g.lineWidth=1.8*R; g.stroke(); g.globalAlpha=1; } }
         g.restore(); window.__pngSkiSrc=true; } }
     if(o.base==='bw'||o.base==='bw50'){ const im=g.getImageData(0,0,W,H), d=im.data, k=o.base==='bw50'?.5:0;
       for(let i=0;i<d.length;i+=4){ let v=.299*d[i]+.587*d[i+1]+.114*d[i+2]; v=v+(255-v)*k; d[i]=d[i+1]=d[i+2]=v; } g.putImageData(im,0,0); }
