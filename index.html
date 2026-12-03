@@ -296,6 +296,11 @@ body.ski .trh2.skiInfo{display:flex!important;flex-wrap:wrap;align-items:center;
 .skiInfo .skA.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .skiInfo .skA.warn.on{background:#e8590c;color:#fff;border-color:#e8590c}
 .lyWinOnly{display:none} body.winter .lyWinOnly{display:block}
+.tatPop{display:flex;flex-direction:column;gap:4px;min-width:200px;font:13px 'DM Sans',system-ui,sans-serif}
+.tatPop small{color:#666;font-weight:600} .tatPop small.src{font-size:10.5px;color:#999}
+.tatAct{display:flex;gap:8px;align-items:center;margin-top:4px}
+.tatAct button{min-height:32px;padding:4px 12px;border-radius:999px;border:0;background:#1c7ed6;color:#fff;font-weight:700;cursor:pointer}
+.tatAct a{font-weight:700}
 #slopeLeg{position:absolute;left:50%;transform:translateX(-50%);bottom:92px;z-index:850;display:none;gap:0;border-radius:999px;overflow:hidden;font:700 11px 'DM Sans',system-ui,sans-serif;box-shadow:0 2px 10px rgba(0,0,0,.25);pointer-events:none}
 body.slopeOn #slopeLeg{display:flex}
 #slopeLeg span{padding:4px 9px;color:#111}
@@ -2262,10 +2267,16 @@ async function skiRoute(A,B){
   // the ordinary trail route between the points too: ski lines are preferred, trails bridge the parts the map has no ski line for (approach roads, valley floors)
   const trailP=routeChunk([{lat:A[0],lng:A[1]},{lat:B[0],lng:B[1]}],'foot_hiking').catch(()=>null);
   const [all,trail]=await Promise.all([Promise.all(jobs),trailP]);
-  const tiles=all.filter(t=>t&&t.any); if(!tiles.length) throw new Error('brak tras skiturowych w pobliżu');
-  const S=tiles[0].S, W0=(x1-x0+1)*S, H0=(y1-y0+1)*S; let f=1; while(W0/f*H0/f>800*800) f++;
+  const tiles=all.filter(t=>t&&t.any); if(!tiles.length&&!inTatra(Math.min(A[0],B[0]),Math.min(A[1],B[1]),Math.max(A[0],B[0]),Math.max(A[1],B[1]))) throw new Error('brak tras skiturowych w pobliżu');
+  const S=256, W0=(x1-x0+1)*S, H0=(y1-y0+1)*S; let f=1; while(W0/f*H0/f>800*800) f++;
   const W=Math.ceil(W0/f), H=Math.ceil(H0/f); let on=new Uint8Array(W*H);
   for(const t of tiles){ const ox=(t.tx-x0)*S, oy=(t.ty-y0)*S; for(let y=0;y<S;y++){ const row=(((oy+y)/f)|0)*W; for(let x=0;x<S;x++) if(t.m[y*S+x]) on[row+(((ox+x)/f)|0)]=1; } }
+  // Tatra routes from the regional GIS count as ski lines too (more exact than the map raster)
+  if(inTatra(Math.min(A[0],B[0]),Math.min(A[1],B[1]),Math.max(A[0],B[0]),Math.max(A[1],B[1]))){ let all=null; try{ all=await tatraSki(); }catch(e){}
+    const ux=v=>Math.round((v-x0)*S/f-0.5), uy=v=>Math.round((v-y0)*S/f-0.5);
+    if(all) for(const ft of all) for(const ln of ft.parts) for(let q=1;q<ln.length;q++){ const X0=ux(TX(ln[q-1][1])), Y0=uy(TY(ln[q-1][0])), X1=ux(TX(ln[q][1])), Y1=uy(TY(ln[q][0]));
+      if((X0<0&&X1<0)||(Y0<0&&Y1<0)||(X0>=W&&X1>=W)||(Y0>=H&&Y1>=H)) continue; const st=Math.max(Math.abs(X1-X0),Math.abs(Y1-Y0),1);
+      for(let t=0;t<=st;t++){ const X=Math.round(X0+(X1-X0)*t/st), Y=Math.round(Y0+(Y1-Y0)*t/st); if(X>=0&&Y>=0&&X<W&&Y<H) on[Y*W+X]=1; } } }
   // dilate: closes the gaps between the dashes (and the dash/label breaks) so the line is continuous
   const R=f>=2?1:2; for(let pass=0;pass<R;pass++){ const nx=on.slice(); for(let y=1;y<H-1;y++) for(let x=1;x<W-1;x++){ const k=y*W+x; if(!on[k]&&(on[k-1]||on[k+1]||on[k-W]||on[k+W]||on[k-W-1]||on[k-W+1]||on[k+W-1]||on[k+W+1])) nx[k]=1; } on=nx; }
   const cx=v=>Math.max(0,Math.min(W-1,Math.round((v-x0)*S/f-0.5))), cy=v=>Math.max(0,Math.min(H-1,Math.round((v-y0)*S/f-0.5)));
@@ -4542,7 +4553,45 @@ document.addEventListener('click',e=>{ const b=e.target.closest('#tbSport [data-
   if(e.target.closest('#skiLib')){ libF=['Skitour']; LS.set('libF',libF); openLib(false); } });
 setTimeout(()=>document.querySelectorAll('#tbSport [data-sp]').forEach(b=>b.classList.toggle('on',b.dataset.sp===(window.__ski?'ski':'bike'))),0);
 // ---------- ⛷ map layers for ski touring: ski-touring lines on any base, slope steepness (avalanche terrain) ----------
+// Tatra ski-touring routes (podejście / zjazd) from the Małopolska regional GIS – free to use with attribution, CORS-open
+const TATRA_BB=[49.12,19.68,49.33,20.17];
+let tatraP=null;
+function tatraSki(){ if(!tatraP) tatraP=fetch('https://mapymalopolski.pl/res/ims-mz/maps/publ2580/FeatureServer/0/query?where=1%3D1&outFields=nazwa,www,info_dod,pod_zjaz,numer_nazwa&returnGeometry=true&outSR=4326&f=geojson&geometryPrecision=5&maxAllowableOffset=0.00004')
+    .then(r=>{ if(!r.ok) throw 0; return r.json(); }).then(j=>(j.features||[]).filter(f=>f.geometry).map(f=>({...f.properties, parts:(f.geometry.type==='LineString'?[f.geometry.coordinates]:f.geometry.coordinates).map(l=>l.map(c=>[c[1],c[0]]))})))
+    .catch(e=>{ tatraP=null; throw e; });
+  return tatraP; }
+const inTatra=(la0,lo0,la1,lo1)=>!(la1<TATRA_BB[0]||la0>TATRA_BB[2]||lo1<TATRA_BB[1]||lo0>TATRA_BB[3]);
+function chainParts(parts){ const rest=parts.map(p=>p.slice()); if(!rest.length) return []; let ch=rest.shift(); const d=(a,b)=>map.distance(a,b);
+  while(rest.length){ let best=Infinity, bi=-1, how=0;
+    rest.forEach((p,i)=>{ const o=[[d(ch[ch.length-1],p[0]),0],[d(ch[ch.length-1],p[p.length-1]),1],[d(ch[0],p[p.length-1]),2],[d(ch[0],p[0]),3]]; for(const [v,h] of o) if(v<best){ best=v; bi=i; how=h; } });
+    const p=rest.splice(bi,1)[0]; ch= how===0?ch.concat(p): how===1?ch.concat(p.reverse()): how===2?p.concat(ch): p.reverse().concat(ch); }
+  return ch; }
+async function loadTatraTour(nm){
+  const all=await tatraSki(), fs=all.filter(f=>f.numer_nazwa===nm); if(!fs.length) return;
+  const main=k=>fs.filter(f=>f.pod_zjaz===k).flatMap(f=>f.parts), alt=k=>fs.filter(f=>(f.pod_zjaz||'').startsWith(k)).flatMap(f=>f.parts);
+  let up=chainParts(main('podejście').length?main('podejście'):alt('podejście')), dn=chainParts(main('zjazd').length?main('zjazd'):alt('zjazd'));
+  if(up.length<2) up=dn.slice().reverse(); if(up.length<2) return;
+  try{ const r=await fetch('https://api.mapy.com/v1/elevation?'+new URLSearchParams({positions:[up[0],up[up.length-1]].map(c=>`${c[1].toFixed(6)},${c[0].toFixed(6)}`).join(';'),lang:'en',apikey:key}));
+    const h=(await r.json()).items.map(x=>x.elevation); if(h[0]>h[1]) up.reverse(); }catch(e){}
+  if(dn.length>1){ const top=up[up.length-1]; if(map.distance(top,dn[dn.length-1])<map.distance(top,dn[0])) dn.reverse(); } else dn=up.slice().reverse();
+  const T=up.concat(dn), name=nm.replace(/^Trasa \d+ - /,'');
+  if(!window.__ski){ if(!window.__winter) LS.set('winterBySki',true); if(!window.__winter) setWinter(true,true); setSport('ski',true); }
+  gpxToRoute(`<gpx><trk><name>${name.replace(/[<&]/g,' ')}</name><trkseg>${T.map(c=>`<trkpt lat="${c[0]}" lon="${c[1]}"/>`).join('')}</trkseg></trk></gpx>`,name);
+  toast('⛷ '+name+' · dane: Mapy Małopolski');
+}
+window.__loadTatraTour=loadTatraTour;
+function tatraLayer(){ const g=L.layerGroup();
+  tatraSki().then(all=>{ all.forEach(f=>{ const zj=(f.pod_zjaz||'').startsWith('zjazd'), alt=/altern/.test(f.pod_zjaz||''), col=zj?'#e8590c':'#1c7ed6';
+      f.parts.forEach(ll=>{ L.polyline(ll,{color:'#fff',weight:6,opacity:.75,interactive:false}).addTo(g);
+        const l=L.polyline(ll,{color:col,weight:3,opacity:.95,dashArray:alt?'6 6':null}).addTo(g);
+        l.bindPopup(()=>{ const d=document.createElement('div'); d.className='tatPop';
+          d.innerHTML=`<b>${(f.numer_nazwa||f.nazwa||'Trasa skiturowa').replace(/</g,'&lt;')}</b><small>${zj?'↘ zjazd':'↗ podejście'}${alt?' · wariant':''}</small><div class="tatAct"><button>⛷ Wczytaj trasę</button>${/^https?:\/\//.test(f.www||'')?`<a href="${f.www.replace(/"/g,'')}" target="_blank" rel="noopener">Opis ↗</a>`:''}</div><small class="src">Dane: Mapy Małopolski</small>`;
+          d.querySelector('button').onclick=()=>{ map.closePopup(); loadTatraTour(f.numer_nazwa); }; return d; }); }); }); })
+    .catch(()=>toast('Nie udało się pobrać tras skiturowych z Mapy Małopolski'));
+  return g; }
 const SkiLinesL=L.GridLayer.extend({ createTile(c,done){ const t=document.createElement('canvas'); t.width=t.height=256;
+  { const n=2**c.z, lo0=c.x/n*360-180, lo1=(c.x+1)/n*360-180, la=v=>Math.atan(Math.sinh(Math.PI*(1-2*v/n)))*180/Math.PI;
+    if(inTatra(la(c.y+1),lo0,la(c.y),lo1)&&c.z>=11){ setTimeout(()=>done(null,t),0); return t; } }   // the Tatras get the vector routes instead
   const z=Math.min(c.z,17), k=2**(c.z-z), X=Math.floor(c.x/k), Y=Math.floor(c.y/k);
   skiMask(z,X,Y).then(m=>{ if(m&&m.any){ const S=m.S, g=t.getContext('2d'), id=g.createImageData(S,S), d=id.data;
       for(let j=0;j<m.m.length;j++) if(m.m[j]){ d[j*4]=255; d[j*4+1]=196; d[j*4+2]=0; d[j*4+3]=255; }
@@ -4571,7 +4620,7 @@ const SlopeL=L.GridLayer.extend({ createTile(c,done){ const t=document.createEle
 const skiLyr={lines:null,slope:null};
 function setSkiLayer(id,on,keep){
   if(!keep) LS.set('skl_'+id,on);
-  if(on&&!skiLyr[id]){ skiLyr[id]=id==='lines' ? new SkiLinesL({zIndex:9,maxZoom:19,opacity:.95,attribution:'Trasy skiturowe © Mapy.com'})
+  if(on&&!skiLyr[id]){ skiLyr[id]=id==='lines' ? L.layerGroup([new SkiLinesL({zIndex:9,maxZoom:19,opacity:.95,attribution:'Trasy skiturowe © Mapy.com'}), tatraLayer()],{attribution:'Trasy skiturowe w Tatrach: <a href="https://mapymalopolski.pl/app/mapa/miip/skitourowe-zakopane/" target="_blank" rel="noopener">Mapy Małopolski</a>'})
       : new SlopeL({zIndex:7,minZoom:11,maxZoom:19,opacity:.75,attribution:'Nachylenie: AWS Terrain Tiles'}); skiLyr[id].addTo(map); }
   if(!on&&skiLyr[id]){ map.removeLayer(skiLyr[id]); skiLyr[id]=null; }
   if(id==='slope'){ document.body.classList.toggle('slopeOn',on);
