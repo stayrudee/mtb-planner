@@ -901,6 +901,11 @@ button.pri:hover{background:var(--acc-hi)!important}
 .tb.two .vsw{grid-column:1/-1;flex-direction:row}
 
 /* ===== tidy menu (card, routing bar, small screens) ===== */
+.lyTri{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.tri{display:flex;margin-left:auto;border:1px solid var(--line);border-radius:9px;overflow:hidden}
+.tri button{border:0;border-radius:0;background:none;min-height:28px;height:28px;padding:0 9px;font:700 11.5px 'DM Sans',system-ui,sans-serif;color:var(--ink);cursor:pointer}
+.tri button+button{border-left:1px solid var(--line)}
+.tri button.on{background:var(--ink)!important;color:var(--card)!important}
 .exwrap .exImp,.exwrap .exExp{display:none!important}
 .exwrap.o_imp .exImp,.exwrap.o_exp .exExp{display:flex!important;animation:dropIn .18s both}
 .exwrap.o_imp .exImp,.exwrap.o_exp .exExp{background:color-mix(in srgb,var(--ink) 5%,var(--card));flex-wrap:wrap}
@@ -4301,7 +4306,7 @@ function makeLayerCtl(){
   const d=L.DomUtil.create('div','lyr');
   d.innerHTML=`<button id="lyrBtn" title="Warstwy mapy">${ICON.layers}<span>Warstwy</span></button><div id="lyrPanel" hidden>
     <label class="lyO lyWin"><span class="lyI">❄</span>Tryb zimowy<small>mapa zimowa · trasy narciarskie · tempo na śniegu</small><input type="checkbox" data-winter></label>
-    <div class="lyWinOnly"><label class="lyO"><span class="lyI">〰</span>Trasy skiturowe<small>z zimowej mapy, na każdym podkładzie</small><input type="checkbox" data-skl="lines"></label><label class="lyO"><span class="lyI">⚠</span>Nachylenie stoków 30°+<small>teren lawinowy: 30–35° · 35–40° · 40–45° · 45°+</small><input type="checkbox" data-skl="slope"></label></div>
+    <div class="lyWinOnly"><div class="lyO lyTri"><span class="lyI">⛷</span>Trasy narciarskie (stoki)<div class="tri" data-tri="slopes"><button data-v="on">100%</button><button data-v="dim">30%</button><button data-v="off">Wył.</button></div></div><div class="lyO lyTri"><span class="lyI">〰</span>Jasność tras skiturowych<div class="tri" data-tri="skl"><button data-v="on">100%</button><button data-v="dim">30%</button></div></div><label class="lyO"><span class="lyI">〰</span>Trasy skiturowe<small>z zimowej mapy, na każdym podkładzie</small><input type="checkbox" data-skl="lines"></label><label class="lyO"><span class="lyI">⚠</span>Nachylenie stoków 30°+<small>teren lawinowy: 30–35° · 35–40° · 40–45° · 45°+</small><input type="checkbox" data-skl="slope"></label></div>
     <div class="lh">Mapa</div><div class="chips">${LAYERS_BASE.map(([v,t])=>`<label><input type="radio" name="lyrBase" value="${v}"> ${t}</label>`).join('')}</div>
     <div class="lh">Wygląd mapy</div><div class="fxrow chips">${[['','Normalna'],['dim','50%'],['bw','Cz-b'],['bwdim','Cz-b 50%']].map(([v,t])=>`<label><input type="radio" name="lyrFx" value="${v}"> ${t}</label>`).join('')}</div>
     <div class="lh">Nakładki</div>${LAYERS_OVR.map(([id,t,i])=>`<label class="lyO"><span class="lyI">${ICON[i]||''}</span>${t}<input type="checkbox" data-src="${id}"></label>`).join('')}
@@ -4684,10 +4689,10 @@ async function openTatra(){ const dl=$('tatDlg'); dl.hidden=false; $('tatList').
   $('tatQ').oninput=draw; draw(); }
 $('tatX').onclick=()=>$('tatDlg').hidden=true;
 $('tatDlg').addEventListener('click',e=>{ if(e.target.id==='tatDlg'){ $('tatDlg').hidden=true; return; } const r=e.target.closest('.tatR'); if(r){ $('tatDlg').hidden=true; loadTatraTour(r.dataset.nm); } });
-function tatraLayer(){ const g=L.layerGroup();
+function tatraLayer(){ const g=L.layerGroup(); skiPanes();
   tatraSki().then(all=>{ all.forEach(f=>{ const zj=(f.pod_zjaz||'').startsWith('zjazd'), alt=/altern/.test(f.pod_zjaz||''), col=zj?'#e8590c':'#1c7ed6';
-      f.parts.forEach(ll=>{ L.polyline(ll,{color:'#fff',weight:6,opacity:.75,interactive:false}).addTo(g);
-        const l=L.polyline(ll,{color:col,weight:3,opacity:.95,dashArray:alt?'6 6':null}).addTo(g);
+      f.parts.forEach(ll=>{ L.polyline(ll,{color:'#fff',weight:6,opacity:.75,interactive:false,pane:'tatLn'}).addTo(g);
+        const l=L.polyline(ll,{color:col,weight:3,opacity:.95,dashArray:alt?'6 6':null,pane:'tatLn'}).addTo(g);
         l.bindTooltip(`${(f.numer_nazwa||'').replace(/ - .*/,'')} · ${zj?'zjazd':'podejście'}${alt?' (wariant)':''}<br><b>${(f.nazwa||'').replace(/</g,'&lt;')}</b>`,{sticky:true,direction:'top',opacity:.95});
         l.on('mouseover',()=>l.setStyle({weight:5})); l.on('mouseout',()=>l.setStyle({weight:3}));
         l.bindPopup(()=>{ const d=document.createElement('div'); d.className='tatPop';
@@ -4697,11 +4702,20 @@ function tatraLayer(){ const g=L.layerGroup();
       const seen=new Set(); all.filter(f=>f.pod_zjaz==='podejście').forEach(f=>{ if(seen.has(f.numer_nazwa)) return; seen.add(f.numer_nazwa);
         const ln=f.parts.reduce((a,b)=>b.length>a.length?b:a,[]); if(ln.length<2) return; const m=ln[Math.floor(ln.length*0.55)], no=(f.numer_nazwa.match(/\d+/)||[''])[0];
         const short=(f.nazwa||'').replace(/^(Z|Ze|Na)\s+/,'').replace(/^.*\s(na|do)\s+/,'$1 ');
-        L.marker(m,{icon:L.divIcon({className:'',html:`<span class="tatLab">${no}<i>${short.replace(/</g,'&lt;')}</i></span>`,iconSize:[0,0]}),zIndexOffset:300})
+        L.marker(m,{icon:L.divIcon({className:'',html:`<span class="tatLab">${no}<i>${short.replace(/</g,'&lt;')}</i></span>`,iconSize:[0,0]}),zIndexOffset:300,pane:'tatLab'})
           .on('click',()=>L.popup().setLatLng(m).setContent(()=>{ const d=document.createElement('div'); d.className='tatPop'; d.innerHTML=`<b>${f.numer_nazwa.replace(/</g,'&lt;')}</b><div class="tatAct"><button>⛷ Zrób z niej ślad</button></div><small class="src">Dane: Mapy Małopolski</small>`; d.querySelector('button').onclick=()=>{ map.closePopup(); loadTatraTour(f.numer_nazwa); }; return d; }).openOn(map)).addTo(g); });
       const zl=()=>{ const z=map.getZoom(), el=map.getContainer(); el.classList.toggle('tatLabs-off',z<11); el.classList.toggle('tatLabs-lo',z<13); }; zl(); map.on('zoomend',zl); })
     .catch(()=>toast('Nie udało się pobrać tras skiturowych z Mapy Małopolski'));
   return g; }
+function skiPanes(){ if(!map.getPane('tatLn')){ map.createPane('tatLn').style.zIndex=395; map.createPane('tatLab').style.zIndex=605; } applySkiDim(); }
+function applySkiDim(){ const o=LS.get('sklMode','on')==='dim'?.3:1; ['tatLn','tatLab'].forEach(n=>{ const p=map.getPane(n); if(p) p.style.opacity=o; });
+  if(skiLyr&&skiLyr.lines) skiLyr.lines.eachLayer(l=>{ if(l.setOpacity&&l instanceof L.GridLayer) l.setOpacity(.95*o); }); }
+function setTri(k,v){ if(k==='slopes'){ LS.set('slopesMode',v); if(slopesL){ map.removeLayer(slopesL); slopesL=null; } if(window.__winter&&v!=='off'){ slopesL=L.tileLayer('https://tile.waymarkedtrails.org/slopes/{z}/{x}/{y}.png',{maxZoom:19,maxNativeZoom:18,opacity:v==='dim'?.3:.85,zIndex:8,attribution:'Trasy narciarskie &copy; <a href="https://slopes.waymarkedtrails.org" target="_blank">Waymarked Trails</a>'}).addTo(map); } }
+  else { LS.set('sklMode',v); applySkiDim(); }
+  syncTri(); }
+function syncTri(){ document.querySelectorAll('.tri').forEach(t=>{ const v=t.dataset.tri==='slopes'?LS.get('slopesMode','dim'):LS.get('sklMode','on'); t.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.v===v)); }); }
+document.addEventListener('click',e=>{ const b=e.target.closest('.tri button'); if(b){ e.preventDefault(); setTri(b.closest('.tri').dataset.tri,b.dataset.v); } });
+setTimeout(syncTri,0);
 const SkiLinesL=L.GridLayer.extend({ createTile(c,done){ const t=document.createElement('canvas'); t.width=t.height=256;
   { const n=2**c.z, lo0=c.x/n*360-180, lo1=(c.x+1)/n*360-180, la=v=>Math.atan(Math.sinh(Math.PI*(1-2*v/n)))*180/Math.PI;
     if(inTatra(la(c.y+1),lo0,la(c.y),lo1)&&c.z>=11){ setTimeout(()=>done(null,t),0); return t; } }   // the Tatras get the vector routes instead
@@ -4734,7 +4748,7 @@ const skiLyr={lines:null,slope:null};
 function setSkiLayer(id,on,keep){
   if(!keep) LS.set('skl_'+id,on);
   if(on&&!skiLyr[id]){ skiLyr[id]=id==='lines' ? L.layerGroup([new SkiLinesL({zIndex:9,maxZoom:19,opacity:.95,attribution:'Trasy skiturowe © Mapy.com'}), tatraLayer()],{attribution:'Trasy skiturowe w Tatrach: <a href="https://mapymalopolski.pl/app/mapa/miip/skitourowe-zakopane/" target="_blank" rel="noopener">Mapy Małopolski</a>'})
-      : new SlopeL({zIndex:7,minZoom:11,maxZoom:19,opacity:.75,attribution:'Nachylenie: AWS Terrain Tiles'}); skiLyr[id].addTo(map); }
+      : new SlopeL({zIndex:7,minZoom:11,maxZoom:19,opacity:.75,attribution:'Nachylenie: AWS Terrain Tiles'}); skiLyr[id].addTo(map); if(id==='lines') setTimeout(applySkiDim,0); }
   if(!on&&skiLyr[id]){ map.removeLayer(skiLyr[id]); skiLyr[id]=null; }
   if(id==='slope'){ document.body.classList.toggle('slopeOn',on);
     if(!$('slopeLeg')){ const l=document.createElement('div'); l.id='slopeLeg'; l.innerHTML='<span>Stoki</span>'+SLOPE_C.map(([a,c],i)=>`<span style="background:rgb(${c})${i===3?';color:#fff':''}">${a}°${i===3?'+':''}</span>`).join(''); document.body.appendChild(l); }
@@ -4751,7 +4765,7 @@ function setWinter(on,quiet){
   window.__winter=on; LS.set('winter',on); document.body.classList.toggle('winter',on);
   const b=$('base');
   if(on){ if(b.value!=='winter'&&b.value!=='mpTopo'){ LS.set('baseSummer',b.value); b.value='winter'; b.dispatchEvent(new Event('change')); }
-    if(!slopesL) slopesL=L.tileLayer('https://tile.waymarkedtrails.org/slopes/{z}/{x}/{y}.png',{maxZoom:19,maxNativeZoom:18,opacity:.85,zIndex:8,
+    if(!slopesL&&LS.get('slopesMode','dim')!=='off') slopesL=L.tileLayer('https://tile.waymarkedtrails.org/slopes/{z}/{x}/{y}.png',{maxZoom:19,maxNativeZoom:18,opacity:LS.get('slopesMode','dim')==='dim'?.3:.85,zIndex:8,
       attribution:'Trasy narciarskie &copy; <a href="https://slopes.waymarkedtrails.org" target="_blank">Waymarked Trails</a>'}).addTo(map); }
   else { if(b.value==='winter'){ b.value=LS.get('baseSummer','outdoor'); b.dispatchEvent(new Event('change')); } if(slopesL){ map.removeLayer(slopesL); slopesL=null; } }
   document.querySelectorAll('[data-winter]').forEach(x=>{ x.classList.toggle('on',on); if(x.type==='checkbox') x.checked=on; });
@@ -5155,8 +5169,8 @@ if(window.__winter) setTimeout(()=>setWinter(true,true),0);
       addEventListener('mousemove',e=>{ if(!mp||!m3) return; m3.panBy([mp[0]-e.clientX,mp[1]-e.clientY],{duration:0}); mp=[e.clientX,e.clientY]; }); addEventListener('mouseup',e=>{ if(e.button===1) mp=null; }); cv.addEventListener('auxclick',e=>{ if(e.button===1) e.preventDefault(); }); }
     m3.on('load',()=>{
       try{ addHeat(gl); }catch(e){ console.warn('heat3d',e); }
-      if(window.__winter) try{ const sym=m3.getStyle().layers.find(l=>l.type==='symbol'); m3.addSource('slopes',{type:'raster',tiles:['https://tile.waymarkedtrails.org/slopes/{z}/{x}/{y}.png'],tileSize:256,maxzoom:17,attribution:'Trasy narciarskie © Waymarked Trails'});
-        m3.addLayer({id:'slopes',type:'raster',source:'slopes',paint:{'raster-opacity':.85}},sym&&sym.id); }catch(e){ console.warn('slopes3d',e); }
+      if(window.__winter&&LS.get('slopesMode','dim')!=='off') try{ const sym=m3.getStyle().layers.find(l=>l.type==='symbol'); m3.addSource('slopes',{type:'raster',tiles:['https://tile.waymarkedtrails.org/slopes/{z}/{x}/{y}.png'],tileSize:256,maxzoom:17,attribution:'Trasy narciarskie © Waymarked Trails'});
+        m3.addLayer({id:'slopes',type:'raster',source:'slopes',paint:{'raster-opacity':LS.get('slopesMode','dim')==='dim'?.3:.85}},sym&&sym.id); }catch(e){ console.warn('slopes3d',e); }
       drawWp3();
       if(has){
         const gj={type:'Feature',geometry:{type:'LineString',coordinates:CS.map(c=>[c[1],c[0]])}};
