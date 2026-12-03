@@ -1695,7 +1695,7 @@ async function recompute(){
   legs = out; msg('');
   render();
   fetchElevation(my);
-  autoHeat(my); autoSki(my);
+  autoHeat(my); autoSki();
 }
 
 function allCoords(){
@@ -2288,18 +2288,19 @@ async function skiRoute(A,B){
   pl[0]=[A[0],A[1]]; pl[pl.length-1]=[B[0],B[1]];
   return pl;
 }
-let skiBusy=false;
-async function autoSki(my){
-  if(skiBusy||!window.__ski) return;
+let skiBusy=false, skiAgain=false;
+async function autoSki(){
+  if(!window.__ski) return; if(skiBusy){ skiAgain=true; return; }
   const ks=pts.map((p,i)=>i).filter(i=>i>0&&skiLeg(i)&&!(pts[i].skiT&&pts[i].skiK===skiKey(i)));
   if(!ks.length) return;
   skiBusy=true; let ok=0, bad=0;
-  try{ for(const k of ks){ if(my!==reqId) break; msg(`⛷ Prowadzę po trasach skiturowych (${ok+bad+1}/${ks.length})…`); const p=pts[k], kk=skiKey(k);
-      try{ const c=await skiRoute([pts[k-1].lat,pts[k-1].lng],[p.lat,p.lng]); if(my!==reqId||skiKey(k)!==kk) break; p.skiT=c; p.skiK=kk; delete p.skiF; ok++; }
-      catch(e){ if(skiKey(k)!==kk) break; p.skiF=kk; p.skiE=e.message; delete p.skiT; bad++; } } }
+  try{ for(const k of ks){ const p=pts[k]; if(!p||!skiLeg(k)) continue; const kk=skiKey(k); msg(`⛷ Prowadzę po trasach skiturowych (${ok+bad+1}/${ks.length})…`);
+      try{ const c=await skiRoute([pts[k-1].lat,pts[k-1].lng],[p.lat,p.lng]); if(pts[k]===p&&skiKey(k)===kk){ p.skiT=c; p.skiK=kk; delete p.skiF; delete p.skiE; ok++; } }
+      catch(e){ if(pts[k]===p&&skiKey(k)===kk){ p.skiF=kk; p.skiE=e.message; delete p.skiT; bad++; } } } }
   finally{ skiBusy=false; }
-  if(my!==reqId) return; msg('');
+  msg('');
   if(ok||bad){ if(bad) toast(ok?`⛷ ${ok} odc. po trasach skiturowych, ${bad} po szlakach`:'⛷ Brak trasy skiturowej na mapie → po szlakach'); LS.set('pts',pts); recompute(); }
+  else if(skiAgain){ skiAgain=false; autoSki(); }
 }
 function segDist(p,a,b){ const k=111320, cl=Math.cos(p[0]*Math.PI/180), px=p[1]*k*cl, py=p[0]*k, ax=a[1]*k*cl, ay=a[0]*k, bx=b[1]*k*cl, by=b[0]*k, dx=bx-ax, dy=by-ay, L2=dx*dx+dy*dy;
   const t=L2?Math.max(0,Math.min(1,((px-ax)*dx+(py-ay)*dy)/L2)):0; return Math.hypot(px-ax-t*dx, py-ay-t*dy); }
