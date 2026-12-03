@@ -3574,12 +3574,13 @@ const PNG_STYLE={
   poster:['Plakat',{base:'paper',line:'mono',card:'poster',stats:'mini',title:'top',chev:'0',legend:'0',names:'0',pois:'0',peaks:'0',grades:'0',kms:'0',wpts:'0'}],
   topo:['Turystyczna',{base:'color',line:'grade',card:'light',stats:'full',title:'top',chev:'1',legend:'1',names:'1',pois:'1',peaks:'1',grades:'1',kms:'0',wpts:'1'}],
   winter:['Zima',{base:'winter',line:'solid',acc:'blue',card:'light',stats:'full',title:'top',chev:'1',legend:'0',names:'1',pois:'1',peaks:'1',grades:'0',kms:'0',wpts:'0',marks:'mono'}],
+  skitour:['Skitour',{base:'skitour',line:'solid',acc:'blue',card:'light',stats:'full',title:'top',chev:'1',legend:'0',names:'1',pois:'1',peaks:'1',grades:'0',kms:'0',wpts:'0',marks:'mono'}],
   sticker:['Naklejka',{base:'transparent',line:'mono',card:'sticker',stats:'mini',title:'top',chev:'0',legend:'0',names:'0',pois:'0',peaks:'0',grades:'0',kms:'0',wpts:'0'}]};
 // sizes the platforms actually use (Instagram / Facebook / Stories), so nothing gets re-cropped or blurred on upload
 const PNG_FMT={sq:[1080,1080,'Kwadrat 1:1 · IG/FB'],ig:[1080,1350,'Instagram 4:5'],story:[1080,1920,'Story / Reels 9:16'],fb:[1200,630,'Facebook link 1.91:1'],wide:[1920,1080,'Poziom 16:9 · FB/YT']};
 const PNG_RES={'1':'1× (rozmiar platformy)','2':'2× (ostrzejszy)'};
 if(PNG_OPT.base==='plain') PNG_OPT.base='paper'; if(!PNG_FMT[PNG_OPT.fmt]) PNG_OPT.fmt={pt:'ig',st:'story',ls:'wide'}[PNG_OPT.fmt]||'sq'; if(!PNG_RES[PNG_OPT.res]) PNG_OPT.res='1';
-const PNG_BASE={bw50:'Cz-b 50%',bw:'Cz-b',color:'Kolor',winter:'Zimowa',muted:'Stonowana',dark:'Ciemna',aerial:'Satelita',paper:'Papier',transparent:'Przezroczyste'};
+const PNG_BASE={bw50:'Cz-b 50%',bw:'Cz-b',color:'Kolor',winter:'Zimowa',skitour:'Skiturowa',muted:'Stonowana',dark:'Ciemna',aerial:'Satelita',paper:'Papier',transparent:'Przezroczyste'};
 const PNG_LINE={grade:'Nachylenie',solid:'Kolor akcentu',mono:'Czarno-biała',glow:'Neon'};
 const PNG_ACC={orange:['#fc5200','Pomarańcz'],red:['#e03131','Czerwień'],blue:['#1c7ed6','Niebieski'],sage:['#5f7a68','Szałwia'],yellow:['#f2b90c','Żółty'],violet:['#7048e8','Fiolet'],ink:['#141815','Czerń / biel']};
 const PNG_MARK={color:'Kolorowe',mono:'Jednolite',dot:'Kropki',none:'Bez'};
@@ -3615,16 +3616,31 @@ async function renderPng(o,scaleOut=1){
   // base map
   const tiles=!['paper','transparent'].includes(o.base);
   if(tiles){
-    const tz=Math.min(18,Math.ceil(z)), tf=Math.pow(2,z-tz), ts=256*tf*R, set=o.base==='aerial'?'aerial':o.base==='dark'?'basic':o.base==='winter'?'winter':'outdoor';
+    const wint=o.base==='winter'||o.base==='skitour', set=o.base==='aerial'?'aerial':o.base==='dark'?'basic':wint?'winter':'outdoor';
+    // the winter map has no @2x tiles – take one zoom level deeper at 256 px instead (same sharpness)
+    const tz=Math.min(18,Math.ceil(z)+(wint?1:0)), tf=Math.pow(2,z-tz), ts=256*tf*R, tsz=wint?'256':'256@2x';
     const tx0=Math.floor(ox/(256*tf)), ty0=Math.floor(oy/(256*tf)), tx1=Math.floor((ox+Wl)/(256*tf)), ty1=Math.floor((oy+Hl)/(256*tf)), jobs=[];
     for(let ty=ty0;ty<=ty1;ty++) for(let tx=tx0;tx<=tx1;tx++){ const n=Math.pow(2,tz); if(ty<0||ty>=n) continue; const xx=((tx%n)+n)%n;
-      jobs.push(pngTile(`https://api.mapy.com/v1/maptiles/${set}/256@2x/${tz}/${xx}/${ty}?apikey=${encodeURIComponent(key)}`).then(im=>{ if(im) g.drawImage(im,(tx*256*tf-ox)*R,(ty*256*tf-oy)*R,ts+1,ts+1); })); }
+      jobs.push(pngTile(`https://api.mapy.com/v1/maptiles/${set}/${tsz}/${tz}/${xx}/${ty}?apikey=${encodeURIComponent(key)}`).then(im=>{ if(im) g.drawImage(im,(tx*256*tf-ox)*R,(ty*256*tf-oy)*R,ts+1,ts+1); })); }
     await Promise.all(jobs);
     if(o.base==='dark'){ const im=g.getImageData(0,0,W,H), d=im.data;   // night look: inverted greys, a touch of the app's green
       for(let i=0;i<d.length;i+=4){ const v=255-(.299*d[i]+.587*d[i+1]+.114*d[i+2]), t=14+v*.3; d[i]=t*.92; d[i+1]=t*1.02; d[i+2]=t*.98; } g.putImageData(im,0,0); }
     if(o.base==='muted'){ const im=g.getImageData(0,0,W,H), d=im.data;
       for(let i=0;i<d.length;i+=4){ const v=.299*d[i]+.587*d[i+1]+.114*d[i+2]; for(let j=0;j<3;j++){ const c=d[i+j]*.45+v*.55; d[i+j]=c+(255-c)*.35; } } g.putImageData(im,0,0); }
     if(o.base==='aerial'){ g.fillStyle='rgba(0,0,0,.18)'; g.fillRect(0,0,W,H); }
+    if(o.base==='skitour'){   // ski-touring map: winter map, slopes 30°+ shaded, Tatra ski-touring routes (ascent / descent) under the route
+      g.fillStyle='rgba(235,244,252,.28)'; g.fillRect(0,0,W,H);
+      const sz=Math.min(15,Math.ceil(z)), sf=Math.pow(2,z-sz), sjobs=[];
+      for(let ty=Math.floor(oy/(256*sf));ty<=Math.floor((oy+Hl)/(256*sf));ty++) for(let tx=Math.floor(ox/(256*sf));tx<=Math.floor((ox+Wl)/(256*sf));tx++)
+        sjobs.push(slopeTile(sz,tx,ty).then(c=>{ if(c){ g.save(); g.globalAlpha=.55; g.imageSmoothingEnabled=true; g.drawImage(c,(tx*256*sf-ox)*R,(ty*256*sf-oy)*R,256*sf*R+1,256*sf*R+1); g.restore(); } }));
+      await Promise.all(sjobs);
+      let all=null; try{ all=await tatraSki(); }catch(e){}
+      if(all){ g.save(); g.lineJoin='round'; g.lineCap='round';
+        for(const f of all){ const zj=(f.pod_zjaz||'').startsWith('zjazd'), alt=/altern/.test(f.pod_zjaz||'');
+          for(const ln of f.parts){ g.beginPath(); ln.forEach((c,i)=>{ const q=P(c); i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1]); });
+            g.setLineDash([]); g.strokeStyle='rgba(255,255,255,.85)'; g.lineWidth=4.2*R; g.stroke();
+            g.setLineDash(alt?[6*R,5*R]:[]); g.strokeStyle=zj?'#e8590c':'#1c7ed6'; g.globalAlpha=.75; g.lineWidth=2.2*R; g.stroke(); g.globalAlpha=1; } }
+        g.restore(); window.__pngSkiSrc=true; } }
     if(o.base==='bw'||o.base==='bw50'){ const im=g.getImageData(0,0,W,H), d=im.data, k=o.base==='bw50'?.5:0;
       for(let i=0;i<d.length;i+=4){ let v=.299*d[i]+.587*d[i+1]+.114*d[i+2]; v=v+(255-v)*k; d[i]=d[i+1]=d[i+2]=v; } g.putImageData(im,0,0); }
   }
@@ -3797,7 +3813,7 @@ async function renderPng(o,scaleOut=1){
       if(full) prof(bx+pad,yy,cw-2*pad,50*R,light?'#3d4a41':'#c9d4cc',light?'rgba(124,144,130,.55)':'rgba(124,144,130,.75)',light?'rgba(124,144,130,.05)':'rgba(124,144,130,.08)',mut,light?'#fff':'#141614'); }
   }
   // attribution (required by the map data licences)
-  if(tiles){ g.font=F(9,500,"system-ui,sans-serif"); g.fillStyle=drk?'rgba(235,235,235,.7)':'rgba(20,20,20,.62)'; g.textBaseline='bottom'; const ay=o.stats!=='none'&&o.card==='strip'?H-((o.stats==='full'&&elev&&elev.h&&elev.h.length>2)?150:110)*R-6*R:H-10*R; g.fillText('© Mapy.com · Seznam.cz a.s. a další · © OpenStreetMap',12*R,ay); }
+  if(tiles){ g.font=F(9,500,"system-ui,sans-serif"); g.fillStyle=drk?'rgba(235,235,235,.7)':'rgba(20,20,20,.62)'; g.textBaseline='bottom'; const ay=o.stats!=='none'&&o.card==='strip'?H-((o.stats==='full'&&elev&&elev.h&&elev.h.length>2)?150:110)*R-6*R:H-10*R; g.fillText('© Mapy.com · Seznam.cz a.s. a další · © OpenStreetMap'+(o.base==='skitour'?' · Trasy skiturowe: Mapy Małopolski · Teren: AWS Terrain Tiles':''),12*R,ay); }
   return cv;
 }
 
