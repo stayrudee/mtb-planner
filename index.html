@@ -280,6 +280,15 @@ details summary{cursor:pointer;font-size:13px;color:var(--mut);margin-top:6px}
 #rmBar{position:absolute;z-index:1000;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:4px;padding:5px;border-radius:16px;
   background:color-mix(in srgb,var(--card) 88%,transparent);border:1px solid var(--line);box-shadow:0 10px 30px #0004;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
 .rtTool{display:none!important}
+body.winter{--acc:#6aa5cf;--acc-hi:#9cc7e6;--acc-fg:#06131d;--acc2:#6aa5cf}
+.lyWin{flex-wrap:wrap;background:color-mix(in srgb,#6aa5cf 14%,transparent);border-radius:10px;margin-bottom:6px}
+.lyWin small{flex-basis:100%;order:9;margin:-2px 0 2px 34px;font-size:11px;color:var(--mut)}
+.sp-win{position:fixed;right:18px;top:calc(18px + env(safe-area-inset-top));z-index:3;display:flex;align-items:center;gap:6px;padding:8px 14px;border-radius:999px;border:1px solid #ffffff40;background:#ffffff14;color:#f1f1ef;font:600 13px 'DM Sans',system-ui,sans-serif;letter-spacing:.04em;cursor:pointer;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.sp-win.on{background:#6aa5cf;border-color:#6aa5cf;color:#06131d}
+body.winter #splash::after{content:'';position:absolute;inset:-40px 0 0;pointer-events:none;z-index:2;opacity:.75;
+  background-image:radial-gradient(2px 2px at 20px 30px,#fff,transparent),radial-gradient(1.5px 1.5px at 90px 120px,#fff,transparent),radial-gradient(2.5px 2.5px at 160px 60px,#fff,transparent),radial-gradient(1.5px 1.5px at 230px 170px,#fff,transparent),radial-gradient(2px 2px at 300px 90px,#fff,transparent);
+  background-size:320px 220px;animation:snowfall 9s linear infinite}
+@keyframes snowfall{to{background-position:40px 220px}}
 /* Pencil: no callouts, selection or image dragging on the map */
 #map,#map *{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 #map img{-webkit-user-drag:none}
@@ -866,6 +875,7 @@ button.pri:hover{background:var(--acc-hi)!important}
       <button class="sp-alt" id="spLast" hidden></button>
       <button class="sp-alt" id="spSaved" hidden></button>
     </div>
+    <button class="sp-win" data-winter title="Tryb zimowy">❄ <span>Winter</span></button>
   </div>
   <input type="checkbox" id="spOff" hidden>
 </div>
@@ -1131,6 +1141,7 @@ let elev = null; // {d:[], h:[]}
 let reqId = 0;
 
 $('key').value = key;
+window.__winter=!!LS.get('winter',false); if(window.__winter) document.body.classList.add('winter');
 ['rtype','base','baseFx','stAct','stCol','stSrc','stUrl'].forEach(id => { const v = LS.get(id,null); if(v!==null) $(id).value = v; });
 if(!['custom','ext'].includes($('stSrc').value)) $('stSrc').value='ext';   // old 'proxy'/'pub' settings
 if(!$('stAct').value) $('stAct').value='sport_MountainBikeRide';
@@ -1754,10 +1765,10 @@ function render(){
     $('sUp').textContent = Math.round(up);
     findSteep();
     const pushKm = steep.filter(x=>x.kind==='push').reduce((a,x)=>a+x.len,0)/1000;
-    const LV = LEVEL[$('rtype').value]||{}, V = (isAc()?LV.va:LV.v) || 14;
+    const WF=window.__winter?.7:1, LV = LEVEL[$('rtype').value]||{}, V = ((isAc()?LV.va:LV.v) || 14)*WF;   // winter: ~30 % slower on snow
     // acoustic: climbing speed from your power (VAM = P / (m·g)), eBike: +1 h per 600 m
-    const vam = isAc() ? Math.max(200, num('ebPow',150)/((num('ebRider',85)+bikeKg())*9.81)*3600*0.85) : 600;
-    window.__tm={vam, V:rt=>{ const L2=LEVEL[rt]||LV; return (isAc()?L2.va:L2.v)||V; }};
+    const vam = (isAc() ? Math.max(200, num('ebPow',150)/((num('ebRider',85)+bikeKg())*9.81)*3600*0.85) : 600)*(window.__winter?.8:1);
+    window.__tm={vam, V:rt=>{ const L2=LEVEL[rt]||LV; return ((isAc()?L2.va:L2.v)||V/WF)*WF; }};
     const hrs = km/V + up/vam + pushKm*(1/2.5-1/V);
     window.__baseHrs=hrs;
     { const m=Math.round(hrs*60); $('sTime').textContent = Math.floor(m/60)+':'+String(m%60).padStart(2,'0'); }
@@ -1895,7 +1906,7 @@ function supInfo(set){
 const supArray = set => { const i=supInfo(set); return i&&i.a; };
 function battEst(supPct, stops=[]){
   const m = num('ebRider',85)+num('ebBike',24.5), g=9.81, P=Math.max(30,num('ebPow',150)), crr=+$('ebCrr').value; // battery model is eBike-only
-  const capWh = num('ebCap',700), have = capWh*num('ebStart',100)/100, cal=+$('ebCal').value;
+  const capWh = num('ebCap',700)*(window.__winter?.8:1), have = capWh*num('ebStart',100)/100, cal=+$('ebCal').value;
   const resWh = capWh*num('ebRes',10)/100, rate = Math.max(20,num('ebRate',160));
   const SA = supArray(supPct), maxA=num('ebMaxA',410)/100, peak=num('ebPeak',565);
   const n = elev.d.length, cw = new Float64Array(n);
@@ -3364,12 +3375,13 @@ const PNG_STYLE={
   sport:['Sport',{base:'muted',line:'solid',card:'strip',stats:'full',title:'top',chev:'1',legend:'0',names:'1',pois:'1',peaks:'0',grades:'0',kms:'1',wpts:'0'}],
   poster:['Plakat',{base:'paper',line:'mono',card:'poster',stats:'mini',title:'top',chev:'0',legend:'0',names:'0',pois:'0',peaks:'0',grades:'0',kms:'0',wpts:'0'}],
   topo:['Turystyczna',{base:'color',line:'grade',card:'light',stats:'full',title:'top',chev:'1',legend:'1',names:'1',pois:'1',peaks:'1',grades:'1',kms:'0',wpts:'1'}],
+  winter:['Zima',{base:'winter',line:'solid',acc:'blue',card:'light',stats:'full',title:'top',chev:'1',legend:'0',names:'1',pois:'1',peaks:'1',grades:'0',kms:'0',wpts:'0',marks:'mono'}],
   sticker:['Naklejka',{base:'transparent',line:'mono',card:'sticker',stats:'mini',title:'top',chev:'0',legend:'0',names:'0',pois:'0',peaks:'0',grades:'0',kms:'0',wpts:'0'}]};
 // sizes the platforms actually use (Instagram / Facebook / Stories), so nothing gets re-cropped or blurred on upload
 const PNG_FMT={sq:[1080,1080,'Kwadrat 1:1 · IG/FB'],ig:[1080,1350,'Instagram 4:5'],story:[1080,1920,'Story / Reels 9:16'],fb:[1200,630,'Facebook link 1.91:1'],wide:[1920,1080,'Poziom 16:9 · FB/YT']};
 const PNG_RES={'1':'1× (rozmiar platformy)','2':'2× (ostrzejszy)'};
 if(PNG_OPT.base==='plain') PNG_OPT.base='paper'; if(!PNG_FMT[PNG_OPT.fmt]) PNG_OPT.fmt={pt:'ig',st:'story',ls:'wide'}[PNG_OPT.fmt]||'sq'; if(!PNG_RES[PNG_OPT.res]) PNG_OPT.res='1';
-const PNG_BASE={bw50:'Cz-b 50%',bw:'Cz-b',color:'Kolor',muted:'Stonowana',dark:'Ciemna',aerial:'Satelita',paper:'Papier',transparent:'Przezroczyste'};
+const PNG_BASE={bw50:'Cz-b 50%',bw:'Cz-b',color:'Kolor',winter:'Zimowa',muted:'Stonowana',dark:'Ciemna',aerial:'Satelita',paper:'Papier',transparent:'Przezroczyste'};
 const PNG_LINE={grade:'Nachylenie',solid:'Kolor akcentu',mono:'Czarno-biała',glow:'Neon'};
 const PNG_ACC={orange:['#fc5200','Pomarańcz'],red:['#e03131','Czerwień'],blue:['#1c7ed6','Niebieski'],sage:['#5f7a68','Szałwia'],yellow:['#f2b90c','Żółty'],violet:['#7048e8','Fiolet'],ink:['#141815','Czerń / biel']};
 const PNG_MARK={color:'Kolorowe',mono:'Jednolite',dot:'Kropki',none:'Bez'};
@@ -3405,7 +3417,7 @@ async function renderPng(o,scaleOut=1){
   // base map
   const tiles=!['paper','transparent'].includes(o.base);
   if(tiles){
-    const tz=Math.min(18,Math.ceil(z)), tf=Math.pow(2,z-tz), ts=256*tf*R, set=o.base==='aerial'?'aerial':o.base==='dark'?'basic':'outdoor';
+    const tz=Math.min(18,Math.ceil(z)), tf=Math.pow(2,z-tz), ts=256*tf*R, set=o.base==='aerial'?'aerial':o.base==='dark'?'basic':o.base==='winter'?'winter':'outdoor';
     const tx0=Math.floor(ox/(256*tf)), ty0=Math.floor(oy/(256*tf)), tx1=Math.floor((ox+Wl)/(256*tf)), ty1=Math.floor((oy+Hl)/(256*tf)), jobs=[];
     for(let ty=ty0;ty<=ty1;ty++) for(let tx=tx0;tx<=tx1;tx++){ const n=Math.pow(2,tz); if(ty<0||ty>=n) continue; const xx=((tx%n)+n)%n;
       jobs.push(pngTile(`https://api.mapy.com/v1/maptiles/${set}/256@2x/${tz}/${xx}/${ty}?apikey=${encodeURIComponent(key)}`).then(im=>{ if(im) g.drawImage(im,(tx*256*tf-ox)*R,(ty*256*tf-oy)*R,ts+1,ts+1); })); }
@@ -4095,6 +4107,7 @@ const LAYERS_OVR=[['stOn','Heatmapa Strava','flame'],['osmTr','Single (trudnoś�
 function makeLayerCtl(){
   const d=L.DomUtil.create('div','lyr');
   d.innerHTML=`<button id="lyrBtn" title="Warstwy mapy">${ICON.layers}<span>Warstwy</span></button><div id="lyrPanel" hidden>
+    <label class="lyO lyWin"><span class="lyI">❄</span>Tryb zimowy<small>mapa zimowa · trasy narciarskie · tempo na śniegu</small><input type="checkbox" data-winter></label>
     <div class="lh">Mapa</div><div class="chips">${LAYERS_BASE.map(([v,t])=>`<label><input type="radio" name="lyrBase" value="${v}"> ${t}</label>`).join('')}</div>
     <div class="lh">Wygląd mapy</div><div class="fxrow chips">${[['','Normalna'],['dim','50%'],['bw','Cz-b'],['bwdim','Cz-b 50%']].map(([v,t])=>`<label><input type="radio" name="lyrFx" value="${v}"> ${t}</label>`).join('')}</div>
     <div class="lh">Nakładki</div>${LAYERS_OVR.map(([id,t,i])=>`<label class="lyO"><span class="lyI">${ICON[i]||''}</span>${t}<input type="checkbox" data-src="${id}"></label>`).join('')}
@@ -4400,6 +4413,23 @@ $('tbAdd').onclick=()=>setAddMode(!addMode);
   }
   addEventListener('resize',()=>{ cv.width=0; ink(); });
 }
+// ---------- winter mode: Mapy.com winter map, ski runs and trails, snow pace, cold battery ----------
+let slopesL=null;
+function setWinter(on,quiet){
+  window.__winter=on; LS.set('winter',on); document.body.classList.toggle('winter',on);
+  const b=$('base');
+  if(on){ if(b.value!=='winter'){ LS.set('baseSummer',b.value); b.value='winter'; b.dispatchEvent(new Event('change')); }
+    if(!slopesL) slopesL=L.tileLayer('https://tile.waymarkedtrails.org/slopes/{z}/{x}/{y}.png',{maxZoom:19,maxNativeZoom:18,opacity:.85,zIndex:8,
+      attribution:'Trasy narciarskie &copy; <a href="https://slopes.waymarkedtrails.org" target="_blank">Waymarked Trails</a>'}).addTo(map); }
+  else { if(b.value==='winter'){ b.value=LS.get('baseSummer','outdoor'); b.dispatchEvent(new Event('change')); } if(slopesL){ map.removeLayer(slopesL); slopesL=null; } }
+  document.querySelectorAll('[data-winter]').forEach(x=>{ x.classList.toggle('on',on); if(x.type==='checkbox') x.checked=on; });
+  document.querySelectorAll('[name=lyrBase]').forEach(r=>r.checked=r.value===b.value);
+  if(pts.length>1) recompute();
+  if(!quiet) toast(on?'❄ Tryb zimowy: mapa zimowa, trasy narciarskie, tempo na śniegu i bateria na mrozie':'☀ Tryb letni');
+}
+document.addEventListener('change',e=>{ if(e.target.matches('input[data-winter]')) setWinter(e.target.checked); });
+document.addEventListener('click',e=>{ const b=e.target.closest('button[data-winter]'); if(b) setWinter(!window.__winter); });
+if(window.__winter) setTimeout(()=>setWinter(true,true),0);
 // ---------- panel: icon + collapsible sections (state remembered) ----------
 { const st=LS.get('secOpen',{});
   document.querySelectorAll('#panel h2[data-i]').forEach(h=>{
@@ -4751,7 +4781,8 @@ $('tbAdd').onclick=()=>setAddMode(!addMode);
           if(l.type==='line'){ const k=/boundary/.test(l.id)?1.3:/water|river|stream/.test(l.id)?1.5:1.6; if(P['line-width']!=null) P['line-width']=scl(P['line-width'],k); else P['line-width']=1.4;
             if(/path_pedestrian/.test(l.id)&&!/casing/.test(l.id)){ P['line-color']='#6b3f1d'; P['line-opacity']=1; P['line-width']=['interpolate',['linear'],['zoom'],11,1,14,2.2,17,4]; }
             if(/track/.test(l.id)&&!/casing/.test(l.id)){ P['line-color']='#a36a2c'; } }
-          if(l.type==='fill' && /wood|forest/.test(l.id)){ P['fill-color']='#a9cf8f'; P['fill-opacity']=.75; }
+          if(l.type==='fill' && /wood|forest/.test(l.id)){ P['fill-color']=window.__winter?'#c9d8de':'#a9cf8f'; P['fill-opacity']=.75; }
+          if(window.__winter){ if(l.type==='background') P['background-color']='#f4f7f9'; if(l.type==='fill' && /grass|meadow|park|landcover|landuse/.test(l.id)&&!/wood|forest/.test(l.id)) P['fill-color']='#eef3f6'; }
           if(l.type==='fill' && /grass|meadow|park/.test(l.id)){ P['fill-opacity']=.7; }
           if(l.type==='symbol' && Ly['text-size']!=null) Ly['text-size']=scl(Ly['text-size'],1.15);
           if(l.type==='symbol' && Ly['text-field']!=null){ P['text-halo-width']=Math.max(1.4,typeof P['text-halo-width']==='number'?P['text-halo-width']:0); if(!P['text-halo-color']) P['text-halo-color']='rgba(255,255,255,.9)'; } });
