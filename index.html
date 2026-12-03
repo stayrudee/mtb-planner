@@ -358,6 +358,8 @@ body.winter #splash::after{content:'';position:absolute;inset:-40px 0 0;pointer-
 @media(max-width:700px){#pngDlg .pngWrap{grid-template-columns:1fr}}
 #pngDlg .pngPrev{position:relative;background:#e9e8e3;border-radius:12px;display:flex;align-items:center;justify-content:center;min-height:220px;overflow:hidden}
 #pngDlg .pngPrev canvas{max-width:100%;max-height:60vh;display:block;border-radius:8px;box-shadow:0 4px 16px #0003}
+#pngDlg .pngPrev{position:sticky;top:0;z-index:2;align-self:start}
+@media(max-width:700px){ #pngDlg .pngPrev{top:-20px;margin:0 -6px;padding:6px;background:var(--card);box-shadow:0 8px 14px -10px #0008;min-height:0} #pngDlg .pngPrev canvas{max-height:36vh} }
 #pngDlg #pngBusy{position:absolute;inset:auto auto 10px 10px;padding:4px 10px;border-radius:999px;background:#0a0a0acc;color:#fff;font-size:12px}
 #pngDlg #pngBusy[hidden]{display:none}
 #pngDlg .pngOpts label{display:block;margin:10px 0 6px;font-size:11px;font-weight:700;color:var(--mut);text-transform:uppercase;letter-spacing:.06em}
