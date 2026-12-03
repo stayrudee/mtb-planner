@@ -3589,7 +3589,7 @@ const PNG_MARK={color:'Kolorowe',mono:'Jednolite',dot:'Kropki',none:'Bez'};
 const PNG_LW={s:'Cienka',m:'Średnia',l:'Gruba'};
 const PNG_LST={pill:'Pastylki',dark:'Ciemne',text:'Sam tekst'};
 const PNG_LSZ={s:'Małe',m:'Średnie',l:'Duże'};
-const PNG_MET={km:'Dystans',up:'W górę',time:'Czas',down:'W dół',max:'Najwyżej',bat:'Bateria',kcal:'Kalorie'};
+const PNG_MET={km:'Dystans',up:'W górę',time:'Czas',down:'W dół',max:'Najwyżej',hs:'Wys. startu',he:'Wys. mety',bat:'Bateria',kcal:'Kalorie'};
 // name of the highest point: the nearest summit / pass / hut Mapy.com knows within ~300 m
 const topCache=new Map();
 async function topName(tp){ const la=tp.lat??tp[0], lo=tp.lng??tp[1], k=la.toFixed(4)+','+lo.toFixed(4); if(topCache.has(k)) return topCache.get(k);
@@ -3788,7 +3788,7 @@ async function renderPng(o,scaleOut=1){
   if(o.stats!=='none'){
     const km=$('sDist').textContent.trim(), up=$('sUp').textContent.trim(), tm=$('sTime').textContent.trim();
     const eh=elev&&elev.h; let dn=0, mx=0; if(eh){ for(let k=1;k<eh.length;k++){ const dh=eh[k]-eh[k-1]; if(dh<0) dn-=dh; } mx=Math.max(...eh); }
-    const MET={km:[km,'km'],up:[up,'m w górę'],time:[tm,'czas'],down:[eh?String(Math.round(dn)):'','m w dół'],max:[eh?String(Math.round(mx)):'','m n.p.m. max'],
+    const MET={km:[km,'km'],up:[up,'m w górę'],time:[tm,'czas'],down:[eh?String(Math.round(dn)):'','m w dół'],max:[eh?String(Math.round(mx)):'','m n.p.m. max'],hs:[eh?String(Math.round(eh[0])):'','m n.p.m. start'],he:[eh?String(Math.round(eh[eh.length-1])):'','m n.p.m. meta'],
       bat:[batt&&$('ebOn').checked?Math.max(0,Math.round(batt.left))+'%':'','bateria na mecie'],kcal:[window.__eff?window.__eff.kcal.toLocaleString('pl-PL'):'','kcal']};
     const items=String(o.met||'km,up,time').split(',').map(k=>MET[k]).filter(x=>x&&x[0]&&x[0]!=='–').slice(0,4), full=o.stats==='full'&&elev&&elev.h&&elev.h.length>2;
     const light=o.card==='light', fg=light?'#141815':'#fff', mut=light?'#5b665e':'#a9b3ac', ANT="'Anton','Impact',sans-serif", DM="'DM Sans',system-ui,sans-serif";
