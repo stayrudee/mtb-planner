@@ -3588,6 +3588,14 @@ const PNG_LW={s:'Cienka',m:'Średnia',l:'Gruba'};
 const PNG_LST={pill:'Pastylki',dark:'Ciemne',text:'Sam tekst'};
 const PNG_LSZ={s:'Małe',m:'Średnie',l:'Duże'};
 const PNG_MET={km:'Dystans',up:'W górę',time:'Czas',down:'W dół',max:'Najwyżej',bat:'Bateria',kcal:'Kalorie'};
+// name of the highest point: the nearest summit / pass / hut Mapy.com knows within ~300 m
+const topCache=new Map();
+async function topName(tp){ const la=tp.lat??tp[0], lo=tp.lng??tp[1], k=la.toFixed(4)+','+lo.toFixed(4); if(topCache.has(k)) return topCache.get(k);
+  let best=null;
+  try{ const qs=['szczyt','przełęcz','schronisko','wierch'], bb=`${lo-0.008},${la-0.005},${lo+0.008},${la+0.005}`;
+    const res=await Promise.all(qs.map(q=>fetch('https://api.mapy.com/v1/geocode?'+new URLSearchParams({query:q,type:'poi',lang:'pl',limit:'15',preferBBox:bb,apikey:key})).then(r=>r.ok?r.json():{items:[]}).catch(()=>({items:[]}))));
+    res.forEach((j,qi)=>(j.items||[]).forEach(it=>{ if(!it.position) return; const d=map.distance([la,lo],[it.position.lat,it.position.lon]), k_=qi===2?'hut':qi===1?'pass':'peak'; if(d<300&&(!best||d<best.d)) best={n:it.name,lat:it.position.lat,lon:it.position.lon,k:k_,d}; })); }catch(e){}
+  topCache.set(k,best); return best; }
 function pngTile(url){ return new Promise(ok=>{ const im=new Image(); im.crossOrigin='anonymous'; im.onload=()=>ok(im); im.onerror=()=>ok(null); im.src=url; }); }
 async function renderPng(o,scaleOut=1){
   const cs=allCoords(); if(cs.length<2) throw new Error('Brak trasy');
@@ -3732,7 +3740,8 @@ async function renderPng(o,scaleOut=1){
   // 1b) the highest point of the route: what is there (summit, pass, hut) and its height
   if(o.top!=='0'&&elev&&elev.h&&elev.ll&&elev.h.length>2){ let mi=0; elev.h.forEach((v,i)=>{ if(v>elev.h[mi]) mi=i; }); const tp=elev.ll[mi], hh=Math.round(elev.h[mi]);
     let b=null,bd=1e9; POIS.forEach(x=>{ if(!(x.k==='peak'||x.k==='pass'||x.k==='hut'||x.k==='view')) return; const dd=map.distance(tp,[x.lat,x.lon]); if(dd<450&&dd<bd){ bd=dd; b=x; } });
-    if(b) used.add(b.n); const p=P(tp), nm=b?b.n.slice(0,30):'Najwyższy punkt';
+    if(!b||bd>150){ const g2=await topName(tp); if(g2&&(!b||g2.d<bd)) b=g2; }
+    if(b) used.add(b.n); const p=P(tp), nm=b?b.n.replace(/\s*\(\d+\s*m\)\s*$/,'').slice(0,30):'Najwyższy punkt';
     label(p[0],p[1],`${nm} · ${hh} m`,{icon:b&&b.k==='hut'?'⌂':'▲',bold:true,bg:drk?'#f1f1ef':'#141815',fg:drk?'#141815':'#fff',ring:drk?'#f1f1ef':'#141815',size:13.5,keep:true}); }
   // 2) route points: only when something interesting is right at the point (no addresses)
   if(o.names==='1') pts.forEach((pt,i)=>{ if(i===0||i===pts.length-1) return; const x=near(pt.lat,pt.lng,250); if(!x) return; used.add(x.n); const p=P([pt.lat,pt.lng]);
