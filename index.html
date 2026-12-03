@@ -2281,7 +2281,7 @@ async function skiRoute(A,B){
   pl[0]=[A[0],A[1]]; pl[pl.length-1]=[B[0],B[1]];
   return pl;
 }
-let skiBusy=false;
+let skiBusy=false; window.__wyDbg.ski=(A,B)=>skiRoute(A,B);
 async function autoSki(my){
   if(skiBusy||!window.__ski) return;
   const ks=pts.map((p,i)=>i).filter(i=>i>0&&skiLeg(i)&&!(pts[i].skiT&&pts[i].skiK===skiKey(i)));
@@ -2289,7 +2289,7 @@ async function autoSki(my){
   skiBusy=true; let ok=0, bad=0;
   try{ for(const k of ks){ if(my!==reqId) break; msg(`⛷ Prowadzę po trasach skiturowych (${ok+bad+1}/${ks.length})…`); const p=pts[k], kk=skiKey(k);
       try{ const c=await skiRoute([pts[k-1].lat,pts[k-1].lng],[p.lat,p.lng]); if(my!==reqId||skiKey(k)!==kk) break; p.skiT=c; p.skiK=kk; delete p.skiF; ok++; }
-      catch(e){ if(skiKey(k)!==kk) break; p.skiF=kk; delete p.skiT; bad++; } } }
+      catch(e){ if(skiKey(k)!==kk) break; p.skiF=kk; p.skiE=e.message; delete p.skiT; bad++; } } }
   finally{ skiBusy=false; }
   if(my!==reqId) return; msg('');
   if(ok||bad){ if(bad) toast(ok?`⛷ ${ok} odc. po trasach skiturowych, ${bad} po szlakach`:'⛷ Brak trasy skiturowej na mapie → po szlakach'); LS.set('pts',pts); recompute(); }
