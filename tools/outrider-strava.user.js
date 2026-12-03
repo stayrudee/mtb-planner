@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Outrider – Strava heatmap bridge
 // @namespace    https://stayrudee.github.io/mtb-planner/
-// @version      2.3
+// @version      2.4
 // @description  Lets Outrider load Strava Global Heatmap tiles with your own Strava login (like the Strava Heatmap extension does) and open short Mapy.com links.
 // @match        https://stayrudee.github.io/mtb-planner/*
 // @match        https://www.strava.com/maps/global-heatmap*
@@ -38,7 +38,7 @@
     const box = document.createElement('div');
     box.style.cssText = 'position:fixed;left:12px;bottom:12px;z-index:99999;background:#0b0b0b;color:#fff;font:600 14px system-ui;padding:10px 14px;border-radius:10px;box-shadow:0 2px 10px #0006;max-width:320px';
     if (found.length === NEED.length) {
-      setV('heatCookie', NEED.map(n => n + '=' + jar[n]).join('; ')).then(() => setV('heatCookieAt', Date.now()));
+      setV('heatCookie', NEED.map(n => n + '=' + jar[n]).join('; ')).then(() => setV('heatCookieAt', Date.now())).then(() => setV('heatWay', 'pass'));
       box.textContent = '🤘 Outrider: dostęp do heatmapy zapisany ✓ Wróć do Outridera i odśwież.';
     } else {
       setV('heatCookieMissing', NEED.filter(n => !jar[n]).join(','));
@@ -54,7 +54,7 @@
   const okMapy = /^https:\/\/(www\.)?mapy\.(com|cz)\/s\/[A-Za-z0-9]{3,20}$/;   // short Mapy.com links → the page tells the full route address
   const hello = async () => {
     const at = await getV('heatCookieAt', 0), miss = await getV('heatCookieMissing', '');
-    window.postMessage({ type: 'outrider-heat-ready', v: 2.3, mapy: true, strava: true, ok: !!xhr, pass: at ? Math.round((Date.now() - at) / 3600e3 * 10) / 10 : null, miss }, '*');
+    window.postMessage({ type: 'outrider-heat-ready', v: 2.4, mapy: true, strava: true, ok: !!xhr, pass: at ? Math.round((Date.now() - at) / 3600e3 * 10) / 10 : null, miss }, '*');
   };
   window.addEventListener('message', async (e) => {
     const d = e.data;
@@ -82,13 +82,18 @@
       return;
     }
     if (typeof d.url !== 'string' || !ok.test(d.url)) { reply(400, null); return; }
-    const cookie = await getV('heatCookie', '');
-    xhr({
+    // two ways in: the pass saved from the heatmap page (needed in Safari) and the browser's own strava.com login (Chrome/Edge/Firefox).
+    // The saved pass expires after about a day – then the browser login is tried, and the winner is remembered.
+    const cookie = await getV('heatCookie', ''), pref = await getV('heatWay', cookie ? 'pass' : 'own');
+    const get = (way) => new Promise((res) => xhr({
       method: 'GET', url: d.url, responseType: 'arraybuffer', anonymous: false, withCredentials: true,
-      headers: cookie ? { Cookie: cookie } : {}, cookie: cookie || undefined,
-      onload: (r) => { let b = r.status === 200 ? r.response : null; if (b && !(b instanceof ArrayBuffer) && b.buffer) b = b.buffer; reply(r.status, b); },
-      onerror: () => reply(0, null), ontimeout: () => reply(0, null), timeout: 20000,
-    });
+      headers: way === 'pass' && cookie ? { Cookie: cookie } : {}, cookie: way === 'pass' && cookie ? cookie : undefined,
+      onload: (r) => { let b = r.status === 200 ? r.response : null; if (b && !(b instanceof ArrayBuffer) && b.buffer) b = b.buffer; res([r.status, b]); },
+      onerror: () => res([0, null]), ontimeout: () => res([0, null]), timeout: 20000,
+    }));
+    let [st, body] = await get(pref);
+    if ((st === 401 || st === 403) && cookie) { const other = pref === 'pass' ? 'own' : 'pass'; const [st2, b2] = await get(other); if (st2 === 200 || st2 === 404) { setV('heatWay', other); st = st2; body = b2; } }
+    reply(st, body);
   });
   hello(); setTimeout(hello, 1500);
 })();

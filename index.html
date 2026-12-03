@@ -904,7 +904,7 @@ button.pri:hover{background:var(--acc-hi)!important}
 .exwrap .exImp,.exwrap .exExp{display:none!important}
 .exwrap.o_imp .exImp,.exwrap.o_exp .exExp{display:flex!important;animation:dropIn .18s both}
 .exwrap.o_imp .exImp,.exwrap.o_exp .exExp{background:color-mix(in srgb,var(--ink) 5%,var(--card));flex-wrap:wrap}
-.exwrap.o_imp .exImp .gpxb,.exwrap.o_exp .exExp .gpxb{background:transparent!important;flex:1 1 30%;min-width:0}
+.exwrap.o_imp .exImp .gpxb,.exwrap.o_exp .exExp .gpxb{background:transparent!important;flex:1 1 45%;min-width:0}
 .exMenu .gpxb span{display:inline!important}
 .exMenu .gpxb.on{background:var(--ink)!important;color:var(--card)!important}
 .exwrap.o_imp .exImp .gpxb span,.exwrap.o_exp .exExp .gpxb span{display:inline!important;font-size:12.5px}
@@ -1305,12 +1305,12 @@ let updNagged=false;
 function scriptUpd(){
   const n=nagBox();
   const url=new URL('tools/outrider-strava.user.js',location.href).href+'?v='+Date.now();
-  n.innerHTML=`<span class="hnI">⟳</span><div><b>Nowa wersja skryptu Outrider (2.3)</b><small>Dodaje import z linków Stravy i skróconych linków mapy.com/s/…. Stuknij „Aktualizuj”, potem w Tampermonkey / Userscripts potwierdź „Aktualizuj / Install” i odśwież tę stronę.</small></div>
+  n.innerHTML=`<span class="hnI">⟳</span><div><b>Nowa wersja skryptu Outrider (2.4)</b><small>Heatmapa działa też, gdy zapisana przepustka Stravy wygaśnie – używa wtedy Twojego logowania w przeglądarce. Stuknij „Aktualizuj”, potem w Tampermonkey / Userscripts potwierdź „Aktualizuj / Install” i odśwież tę stronę.</small></div>
     <a class="hnB" href="${url}" target="_blank" rel="noopener">Aktualizuj</a><button class="hnX" aria-label="Zamknij">✕</button>`;
   n.hidden=false; n.querySelector('.hnX').onclick=()=>n.hidden=true; n.querySelector('.hnB').onclick=()=>setTimeout(()=>n.hidden=true,400);
 }
 addEventListener('message',e=>{ const d=e.data; if(!d||typeof d!=='object') return;
-  if(d.type==='outrider-heat-ready'){ const was=bridge.ready; bridge.ready=!!d.ok; bridge.v=d.v; if(!was&&bridge.ready&&typeof heatCheck==='function') heatCheck(false,true);  if(d.v&&parseFloat(d.v)<2.3&&!updNagged){ updNagged=true; setTimeout(scriptUpd,1200); } }
+  if(d.type==='outrider-heat-ready'){ const was=bridge.ready; bridge.ready=!!d.ok; bridge.v=d.v; if(!was&&bridge.ready&&typeof heatCheck==='function') heatCheck(false,true);  if(d.v&&parseFloat(d.v)<2.4&&!updNagged){ updNagged=true; setTimeout(scriptUpd,1200); } }
   if(d.type==='outrider-heat-res' && bridge.wait.has(d.id)){ const w=bridge.wait.get(d.id); bridge.wait.delete(d.id); clearTimeout(w.t); d.status===200&&d.body ? w.ok(d.body) : w.no(Object.assign(new Error('HTTP '+d.status),{status:d.status})); } });
 postMessage({type:'outrider-heat-ping'},'*'); setTimeout(()=>postMessage({type:'outrider-heat-ping'},'*'),1200);
 function bridgeFetch(url){ return new Promise((ok,no)=>{ const id=++bridge.seq; bridge.wait.set(id,{ok,no,t:setTimeout(()=>{ bridge.wait.delete(id); no(Object.assign(new Error('timeout'),{status:0})); },6000)}); postMessage({type:'outrider-heat-req',id,url},'*'); }); }
