@@ -3611,12 +3611,14 @@ async function renderPng(o,scaleOut=1){
   let TT=null; if(ttl){ let T=o.name.trim(), kind=''; const mm=T.match(/^(Trasa|Pętla):\s*(.*)$/); if(mm){ kind=mm[1]; T=mm[2]; }
     const parts=T.split(/\s*→\s*/); if(parts.length>2&&parts[0]===parts[parts.length-1]){ kind='Pętla'; T=parts.slice(0,-1).join(' · '); } else T=T.replace(/\s*→\s*/g,' – ');
     const sub=[kind==='Pętla'?'pętla':'',o.sub,$('sDist').textContent.trim()+' km',($('sUp').textContent.trim()||'')+' m ↗'].filter(x=>x&&!/^–/.test(x)).join(' · ');
-    const mc=document.createElement('canvas').getContext('2d'), fs=22*R, maxW=Math.min(W*.66,560*R); mc.font=`${fs}px 'Anton','Impact',sans-serif`;
+    const mc=document.createElement('canvas').getContext('2d'), fs=(o.card==='poster'?34:22)*R, maxW=o.card==='poster'?W*.5:Math.min(W*.66,560*R); mc.font=`${fs}px 'Anton','Impact',sans-serif`;
     let lines=[]; { const wds=T.toUpperCase().split(' '); let a2=''; wds.forEach(w_=>{ const t=a2?a2+' '+w_:w_; if(mc.measureText(t).width>maxW&&a2){ lines.push(a2); a2=w_; } else a2=t; }); lines.push(a2); if(lines.length>2) lines=[lines[0],lines.slice(1).join(' ')]; }
     mc.font=`700 ${10*R}px 'DM Sans',system-ui,sans-serif`; const tw=Math.max(...lines.map(l=>{ mc.font=`${fs}px 'Anton','Impact',sans-serif`; return mc.measureText(l).width; }), (mc.font=`700 ${10*R}px 'DM Sans',system-ui,sans-serif`, mc.measureText(sub.toUpperCase()).width));
     const pd=14*R; TT={lines,sub:sub.toUpperCase(),fs,x:22*R,y:22*R,w:Math.min(maxW,tw)+pd*2,h:pd+7*R+lines.length*fs*1.12+(sub?18*R:0)+pd*.8,pd}; }
-  const padL=.07, padT=TT?(TT.y+TT.h+18*R)/H:.08, stickerB=o.card==='sticker'&&o.stats!=='none',
-    padR=side?(CW+60)/Wl:.07, padB=o.stats==='none'||side?.08:stickerB?170/Hl:o.card==='strip'?(150+(o.stats==='full'?0:-40))/Hl+.05:(Hl>Wl*1.5?.26:Hl>Wl?.3:.33);
+  // poster: the title goes to the bottom-left, in the same condensed face as the big numbers
+  const POS=o.card==='poster'; if(TT&&POS){ TT.x=30*R; TT.y=H-TT.h-30*R; }
+  const padL=.07, padT=TT&&!POS?(TT.y+TT.h+18*R)/H:.08, stickerB=o.card==='sticker'&&o.stats!=='none',
+    padR=side?(CW+60)/Wl:.07, padB=o.stats==='none'||side?(TT&&POS?Math.max(.08,(TT.h+50*R)/H):.08):stickerB?170/Hl:o.card==='strip'?(150+(o.stats==='full'?0:-40))/Hl+.05:(Hl>Wl*1.5?.26:Hl>Wl?.3:.33);
   const sc=Math.min(Wl*(1-padL-padR)/((x1-x0)*256||1e-9), Hl*(1-padT-padB)/((y1-y0)*256||1e-9)); let z=Math.log2(sc); z=Math.min(16.5,Math.max(3,z));
   const ws=256*Math.pow(2,z), cx=(x0+x1)/2*ws, cy=(y0+y1)/2*ws, ox=cx-Wl*(padL+(1-padL-padR)/2), oy=cy-Hl*(padT+(1-padT-padB)/2);
   const P=c=>[(X(c[1])*ws-ox)*R,(Y(c[0])*ws-oy)*R];
@@ -3812,7 +3814,7 @@ async function renderPng(o,scaleOut=1){
     else if(o.card==='poster'){   // big numbers straight on the map, right-aligned
       let yy=H-30*R; g.textAlign='right'; g.textBaseline='alphabetic';
       const sh=t=>{ g.save(); g.shadowColor='#fff'; g.shadowBlur=14*R; g.fillText(t[0],t[1],t[2]); g.restore(); g.fillText(t[0],t[1],t[2]); };
-      [...items].reverse().forEach(([v,l])=>{ g.fillStyle='#141815'; g.font=`${64*R}px ${ANT}`; const lx=W-30*R; g.font=`700 ${13*R}px ${DM}`; const lw2=g.measureText(l.toUpperCase()).width; g.fillStyle='#4a564e'; sh([l.toUpperCase(),lx,yy]); g.font=`${64*R}px ${ANT}`; g.fillStyle='#141815'; sh([v,lx-lw2-10*R,yy]); yy-=70*R; });
+      [...items].reverse().forEach(([v,l])=>{ g.fillStyle='#141815'; g.font=`${64*R}px ${ANT}`; const lx=W-30*R; g.font=`${28*R}px ${ANT}`; const lw2=g.measureText(l.toUpperCase()).width; g.fillStyle='#4a564e'; sh([l.toUpperCase(),lx,yy]); g.font=`${64*R}px ${ANT}`; g.fillStyle='#141815'; sh([v,lx-lw2-10*R,yy]); yy-=70*R; });
       if(name){ g.font=`800 ${16*R}px ${DM}`; g.fillStyle='#141815'; sh([name.toUpperCase(),W-30*R,yy+8*R]); yy-=22*R; }
       g.fillStyle='#7c9082'; g.fillRect(W-30*R-60*R,yy+4*R,60*R,4*R); g.textAlign='left'; }
     else if(o.card==='strip'){   // full-width band along the bottom
