@@ -293,6 +293,13 @@ body.ski .trh2.skiInfo{display:flex!important;flex-wrap:wrap;align-items:center;
 .skiInfo span{margin-right:auto}
 .skiInfo .skA{display:inline-flex;align-items:center;min-height:0;height:auto;width:auto;padding:4px 9px;border-radius:999px;border:1px solid var(--line);background:none;color:var(--ink);font:700 11.5px 'DM Sans',system-ui,sans-serif;text-decoration:none;cursor:pointer}
 .skiInfo .skA.warn{border-color:#e8590c;color:#e8590c}
+.skiInfo .skA.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.skiInfo .skA.warn.on{background:#e8590c;color:#fff;border-color:#e8590c}
+.lyWinOnly{display:none} body.winter .lyWinOnly{display:block}
+#slopeLeg{position:absolute;left:50%;transform:translateX(-50%);bottom:92px;z-index:850;display:none;gap:0;border-radius:999px;overflow:hidden;font:700 11px 'DM Sans',system-ui,sans-serif;box-shadow:0 2px 10px rgba(0,0,0,.25);pointer-events:none}
+body.slopeOn #slopeLeg{display:flex}
+#slopeLeg span{padding:4px 9px;color:#111}
+#slopeLeg span:first-child{background:#fff;color:#333}
 .lr .lurl{display:inline-block;margin-top:4px;font-size:12px;font-weight:700;color:var(--acc);text-decoration:none}
 body.ski .trh2:not(.skiInfo){display:none}
 #tbSport button[data-sp=ski].on{background:#6aa5cf;color:#06131d}
@@ -4210,6 +4217,7 @@ function makeLayerCtl(){
   const d=L.DomUtil.create('div','lyr');
   d.innerHTML=`<button id="lyrBtn" title="Warstwy mapy">${ICON.layers}<span>Warstwy</span></button><div id="lyrPanel" hidden>
     <label class="lyO lyWin"><span class="lyI">❄</span>Tryb zimowy<small>mapa zimowa · trasy narciarskie · tempo na śniegu</small><input type="checkbox" data-winter></label>
+    <div class="lyWinOnly"><label class="lyO"><span class="lyI">〰</span>Trasy skiturowe<small>z zimowej mapy, na każdym podkładzie</small><input type="checkbox" data-skl="lines"></label><label class="lyO"><span class="lyI">⚠</span>Nachylenie stoków 30°+<small>teren lawinowy: 30–35° · 35–40° · 40–45° · 45°+</small><input type="checkbox" data-skl="slope"></label></div>
     <div class="lh">Mapa</div><div class="chips">${LAYERS_BASE.map(([v,t])=>`<label><input type="radio" name="lyrBase" value="${v}"> ${t}</label>`).join('')}</div>
     <div class="lh">Wygląd mapy</div><div class="fxrow chips">${[['','Normalna'],['dim','50%'],['bw','Cz-b'],['bwdim','Cz-b 50%']].map(([v,t])=>`<label><input type="radio" name="lyrFx" value="${v}"> ${t}</label>`).join('')}</div>
     <div class="lh">Nakładki</div>${LAYERS_OVR.map(([id,t,i])=>`<label class="lyO"><span class="lyI">${ICON[i]||''}</span>${t}<input type="checkbox" data-src="${id}"></label>`).join('')}
@@ -4277,7 +4285,7 @@ const TB = L.Control.extend({options:{position:'topleft'},onAdd(){
 const TR = L.Control.extend({options:{position:'topright'},onAdd(){
   const d=L.DomUtil.create('div','tr');
   d.innerHTML=`<div class="trh"><div class="seg" id="tbSport"><button data-sp="bike" title="Rower – lato albo zima">${ICON.bike}<span>Rower</span></button><button data-sp="ski" title="Skitour – zimowa mapa, trasy skiturowe, heatmapa Stravy skitury, czas metodą Munter">⛷<span>Skitour</span></button></div></div><div class="trh trh2"><div class="seg" id="tbType">
-      <button data-v="bike_road" title="Gravel – drogi i szlaki rowerowe">${ICON.road}<span>Gravel</span></button><button data-v="bike_mountain" title="MTB – leśne drogi i ścieżki">${ICON.bike}<span>MTB</span></button><button data-v="foot_hiking" title="Hard – jak trasy piesze">${ICON.peak}<span>Hard</span></button></div><button class="tbWin" data-winter title="Rower zimą: mapa zimowa, wolniejsze tempo na śniegu, bateria na mrozie">❄<span>Zima</span></button></div><div class="trh trh2 skiInfo"><span>⛷ Skitour · czas: Munter</span><a href="https://lawiny.topr.pl/" target="_blank" rel="noopener" class="skA warn">⚠ Lawiny TOPR</a><button class="skA" id="skiLib">Tury w Tatrach</button><a href="https://skitourowezakopane.pl/mapa/" target="_blank" rel="noopener" class="skA">Skiturowe Zakopane ↗</a></div>
+      <button data-v="bike_road" title="Gravel – drogi i szlaki rowerowe">${ICON.road}<span>Gravel</span></button><button data-v="bike_mountain" title="MTB – leśne drogi i ścieżki">${ICON.bike}<span>MTB</span></button><button data-v="foot_hiking" title="Hard – jak trasy piesze">${ICON.peak}<span>Hard</span></button></div><button class="tbWin" data-winter title="Rower zimą: mapa zimowa, wolniejsze tempo na śniegu, bateria na mrozie">❄<span>Zima</span></button></div><div class="trh trh2 skiInfo"><span>⛷ Skitour · czas: Munter</span><button class="skA" data-skl="lines" title="Trasy skiturowe z zimowej mapy – na każdym podkładzie">〰 Trasy skiturowe</button><button class="skA warn" data-skl="slope" title="Nachylenie stoków: teren lawinowy od 30°">⚠ Stoki 30°+</button><button class="skA" id="skiLib">Tury w Tatrach</button></div>
     <div class="sum" id="tbSum" hidden></div><div class="miniW"><svg class="miniEl" id="tbElev" viewBox="0 0 300 46" preserveAspectRatio="none" hidden></svg><div id="miniTip" hidden></div></div>
     <div class="exwrap"><div class="exrow exImp"><button class="gpxb" id="tbImp" title="Importuj plik GPX">${ICON.upload}<span>GPX</span></button><button class="gpxb" id="tbImpL" title="Wczytaj trasę z linku Mapy.com lub Stravy">${ICON.link}<span>Link</span></button><button class="gpxb" id="tbSave" title="Zapisz trasę / biblioteka tras">${ICON.save}<span>Trasy</span></button></div>
     <div class="exrow exExp" id="exExp"><a class="gpxb mapyb" id="tbMapy" target="_blank" rel="noopener" title="Otwórz trasę w planerze Mapy.com">${ICON.compass}<span>Mapy</span></a><button class="gpxb" id="tbGpx" title="Eksport GPX">${ICON.download}<span>GPX</span></button><button class="gpxb garb" id="tbGar" title="Wyślij do Garmin Connect">${ICON.watch}<span>Garmin</span></button><button class="gpxb" id="tbPng" title="Eksport obrazka PNG">${ICON.image}<span>PNG</span></button><a class="gpxb mapyb" id="tbGmap" target="_blank" rel="noopener" title="Start jako pinezka w Google Maps">${ICON.pin}<span>Start</span></a><button class="gpxb" id="tbShare" title="Udostępnij trasę linkiem">${ICON.link}<span>Link</span></button></div></div>`;
@@ -4533,6 +4541,48 @@ function setSport(sp,quiet){
 document.addEventListener('click',e=>{ const b=e.target.closest('#tbSport [data-sp]'); if(b) setSport(b.dataset.sp);
   if(e.target.closest('#skiLib')){ libF=['Skitour']; LS.set('libF',libF); openLib(false); } });
 setTimeout(()=>document.querySelectorAll('#tbSport [data-sp]').forEach(b=>b.classList.toggle('on',b.dataset.sp===(window.__ski?'ski':'bike'))),0);
+// ---------- ⛷ map layers for ski touring: ski-touring lines on any base, slope steepness (avalanche terrain) ----------
+const SkiLinesL=L.GridLayer.extend({ createTile(c,done){ const t=document.createElement('canvas'); t.width=t.height=256;
+  const z=Math.min(c.z,17), k=2**(c.z-z), X=Math.floor(c.x/k), Y=Math.floor(c.y/k);
+  skiMask(z,X,Y).then(m=>{ if(m&&m.any){ const S=m.S, g=t.getContext('2d'), id=g.createImageData(S,S), d=id.data;
+      for(let j=0;j<m.m.length;j++) if(m.m[j]){ d[j*4]=255; d[j*4+1]=196; d[j*4+2]=0; d[j*4+3]=255; }
+      // dark halo so the line reads on summer, aerial and winter maps alike
+      const o=document.createElement('canvas'); o.width=o.height=S; o.getContext('2d').putImageData(id,0,0);
+      const sx=(c.x%k)*S/k, sy=(c.y%k)*S/k, sw=S/k; g.imageSmoothingEnabled=k===1;
+      g.filter='drop-shadow(0 0 1.2px rgba(40,20,0,.95))'; g.drawImage(o,sx,sy,sw,sw,0,0,256,256); g.filter='none'; }
+    done(null,t); }); return t; } });
+const SLOPE_C=[[30,[255,224,0]],[35,[255,140,0]],[40,[230,30,30]],[45,[150,40,190]]];
+const slopeCache=new Map();
+function slopeTile(z,x,y){ const k=z+'/'+x+'/'+y; if(slopeCache.has(k)) return slopeCache.get(k);
+  const pr=new Promise(ok=>{ const im=new Image(); im.crossOrigin='anonymous';
+    im.onload=()=>{ try{ const c=document.createElement('canvas'); c.width=c.height=256; const g=c.getContext('2d',{willReadFrequently:true}); g.drawImage(im,0,0);
+      const d=g.getImageData(0,0,256,256).data, E=new Float32Array(256*256); for(let i=0;i<E.length;i++) E[i]=d[i*4]*256+d[i*4+1]+d[i*4+2]/256-32768;
+      const n=2**z, lat=Math.atan(Math.sinh(Math.PI*(1-2*(y+.5)/n)))*180/Math.PI, mpp=40075016.7*Math.cos(lat*Math.PI/180)/(256*n);
+      const out=g.createImageData(256,256), o=out.data, at=(xx,yy)=>E[Math.max(0,Math.min(255,yy))*256+Math.max(0,Math.min(255,xx))];
+      for(let yy=0;yy<256;yy++) for(let xx=0;xx<256;xx++){ const dx=(at(xx+1,yy)-at(xx-1,yy))/(2*mpp), dy=(at(xx,yy+1)-at(xx,yy-1))/(2*mpp), deg=Math.atan(Math.hypot(dx,dy))*180/Math.PI;
+        let col=null; for(const [lim,cc] of SLOPE_C) if(deg>=lim) col=cc; if(col){ const i=(yy*256+xx)*4; o[i]=col[0]; o[i+1]=col[1]; o[i+2]=col[2]; o[i+3]=150; } }
+      const oc=document.createElement('canvas'); oc.width=oc.height=256; oc.getContext('2d').putImageData(out,0,0); ok(oc); }catch(e){ ok(null); } };
+    im.onerror=()=>{ slopeCache.delete(k); ok(null); };
+    im.src=`https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${x}/${y}.png`; });
+  slopeCache.set(k,pr); if(slopeCache.size>300) slopeCache.delete(slopeCache.keys().next().value); return pr; }
+const SlopeL=L.GridLayer.extend({ createTile(c,done){ const t=document.createElement('canvas'); t.width=t.height=256;
+  const z=Math.min(c.z,15), k=2**(c.z-z), X=Math.floor(c.x/k), Y=Math.floor(c.y/k);
+  slopeTile(z,X,Y).then(oc=>{ if(oc){ const g=t.getContext('2d'); g.imageSmoothingEnabled=false; const sw=256/k; g.drawImage(oc,(c.x%k)*sw,(c.y%k)*sw,sw,sw,0,0,256,256); } done(null,t); }); return t; } });
+const skiLyr={lines:null,slope:null};
+function setSkiLayer(id,on,keep){
+  if(!keep) LS.set('skl_'+id,on);
+  if(on&&!skiLyr[id]){ skiLyr[id]=id==='lines' ? new SkiLinesL({zIndex:9,maxZoom:19,opacity:.95,attribution:'Trasy skiturowe © Mapy.com'})
+      : new SlopeL({zIndex:7,minZoom:11,maxZoom:19,opacity:.75,attribution:'Nachylenie: AWS Terrain Tiles'}); skiLyr[id].addTo(map); }
+  if(!on&&skiLyr[id]){ map.removeLayer(skiLyr[id]); skiLyr[id]=null; }
+  if(id==='slope'){ document.body.classList.toggle('slopeOn',on);
+    if(!$('slopeLeg')){ const l=document.createElement('div'); l.id='slopeLeg'; l.innerHTML='<span>Stoki</span>'+SLOPE_C.map(([a,c],i)=>`<span style="background:rgb(${c})${i===3?';color:#fff':''}">${a}°${i===3?'+':''}</span>`).join(''); document.body.appendChild(l); }
+    if(on&&!keep&&map.getZoom()<11) toast('⚠ Nachylenie stoków widać od zoomu 11 – przybliż mapę'); }
+  document.querySelectorAll(`[data-skl="${id}"]`).forEach(x=>{ x.classList.toggle('on',on); if(x.type==='checkbox') x.checked=on; });
+}
+function syncSkiLayers(){ ['lines','slope'].forEach(id=>setSkiLayer(id, !!window.__winter && LS.get('skl_'+id,false), true)); }
+setTimeout(syncSkiLayers,0);
+document.addEventListener('click',e=>{ const b=e.target.closest('button[data-skl]'); if(b) setSkiLayer(b.dataset.skl,!b.classList.contains('on')); });
+document.addEventListener('change',e=>{ const c=e.target.closest('input[data-skl]'); if(c) setSkiLayer(c.dataset.skl,c.checked); });
 // ---------- winter mode: Mapy.com winter map, ski runs and trails, snow pace, cold battery ----------
 let slopesL=null;
 function setWinter(on,quiet){
@@ -4544,7 +4594,7 @@ function setWinter(on,quiet){
   else { if(b.value==='winter'){ b.value=LS.get('baseSummer','outdoor'); b.dispatchEvent(new Event('change')); } if(slopesL){ map.removeLayer(slopesL); slopesL=null; } }
   document.querySelectorAll('[data-winter]').forEach(x=>{ x.classList.toggle('on',on); if(x.type==='checkbox') x.checked=on; });
   if(!on&&window.__ski){ LS.set('winterBySki',false); setSport('bike',true); } else if(on&&LS.get('sport','bike')==='ski'&&!window.__ski) setSport('ski',true);
-  document.querySelectorAll('[name=lyrBase]').forEach(r=>r.checked=r.value===b.value);
+  document.querySelectorAll('[name=lyrBase]').forEach(r=>r.checked=r.value===b.value); syncSkiLayers();
   if(pts.length>1) recompute();
   if(!quiet) toast(on?'❄ Tryb zimowy: mapa zimowa, trasy narciarskie, tempo na śniegu i bateria na mrozie':'☀ Tryb letni');
 }
