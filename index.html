@@ -2252,14 +2252,20 @@ async function skiRoute(A,B){
   const x0=Math.floor(Math.min(ax,bx)-mg), x1=Math.floor(Math.max(ax,bx)+mg), y0=Math.floor(Math.min(ay,by)-mg), y1=Math.floor(Math.max(ay,by)+mg);
   if((x1-x0+1)*(y1-y0+1)>36) throw new Error('za duży obszar');
   const jobs=[]; for(let ty=y0;ty<=y1;ty++) for(let tx=x0;tx<=x1;tx++) jobs.push(skiMask(Z,tx,ty).then(t=>t&&{tx,ty,...t}));
-  const tiles=(await Promise.all(jobs)).filter(t=>t&&t.any); if(!tiles.length) throw new Error('brak tras skiturowych w pobliżu');
+  // the ordinary trail route between the points too: ski lines are preferred, trails bridge the parts the map has no ski line for (approach roads, valley floors)
+  const trailP=routeChunk([{lat:A[0],lng:A[1]},{lat:B[0],lng:B[1]}],'foot_hiking').catch(()=>null);
+  const [all,trail]=await Promise.all([Promise.all(jobs),trailP]);
+  const tiles=all.filter(t=>t&&t.any); if(!tiles.length) throw new Error('brak tras skiturowych w pobliżu');
   const S=tiles[0].S, W0=(x1-x0+1)*S, H0=(y1-y0+1)*S; let f=1; while(W0/f*H0/f>800*800) f++;
   const W=Math.ceil(W0/f), H=Math.ceil(H0/f); let on=new Uint8Array(W*H);
   for(const t of tiles){ const ox=(t.tx-x0)*S, oy=(t.ty-y0)*S; for(let y=0;y<S;y++){ const row=(((oy+y)/f)|0)*W; for(let x=0;x<S;x++) if(t.m[y*S+x]) on[row+(((ox+x)/f)|0)]=1; } }
   // dilate: closes the gaps between the dashes (and the dash/label breaks) so the line is continuous
   const R=f>=2?1:2; for(let pass=0;pass<R;pass++){ const nx=on.slice(); for(let y=1;y<H-1;y++) for(let x=1;x<W-1;x++){ const k=y*W+x; if(!on[k]&&(on[k-1]||on[k+1]||on[k-W]||on[k+W]||on[k-W-1]||on[k-W+1]||on[k+W-1]||on[k+W+1])) nx[k]=1; } on=nx; }
-  const cost=new Float32Array(W*H); for(let i=0;i<cost.length;i++) cost[i]=on[i]?1:28;
   const cx=v=>Math.max(0,Math.min(W-1,Math.round((v-x0)*S/f-0.5))), cy=v=>Math.max(0,Math.min(H-1,Math.round((v-y0)*S/f-0.5)));
+  const tr=new Uint8Array(W*H);
+  if(trail&&trail.length>1){ for(let q=1;q<trail.length;q++){ const p0=trail[q-1], p1=trail[q], ux=v=>Math.round((v-x0)*S/f-0.5), uy=v=>Math.round((v-y0)*S/f-0.5), X0=ux(TX(p0[1])), Y0=uy(TY(p0[0])), X1=ux(TX(p1[1])), Y1=uy(TY(p1[0])), st=Math.max(Math.abs(X1-X0),Math.abs(Y1-Y0),1);
+      for(let t=0;t<=st;t++){ const X=Math.round(X0+(X1-X0)*t/st), Y=Math.round(Y0+(Y1-Y0)*t/st); for(let dy=-1;dy<=1;dy++) for(let dx=-1;dx<=1;dx++){ const xx=X+dx, yy=Y+dy; if(xx>=0&&yy>=0&&xx<W&&yy<H) tr[yy*W+xx]=1; } } } }
+  const cost=new Float32Array(W*H); for(let i=0;i<cost.length;i++) cost[i]=on[i]?1:tr[i]?1.8:28;
   const s0=cy(ay)*W+cx(ax), g0=cy(by)*W+cx(bx), gx=g0%W, gy=(g0/W)|0;
   const G=new Float32Array(W*H).fill(Infinity), P=new Int32Array(W*H).fill(-1), done=new Uint8Array(W*H);
   const hk=[], hv=[]; const push=(k,v)=>{ hk.push(k); hv.push(v); let i=hk.length-1; while(i){ const p=(i-1)>>1; if(hv[p]<=hv[i]) break; [hk[p],hk[i]]=[hk[i],hk[p]]; [hv[p],hv[i]]=[hv[i],hv[p]]; i=p; } };
@@ -2272,7 +2278,8 @@ async function skiRoute(A,B){
       const g=G[k]+l*(cost[k]+cost[q])/2; if(g<G[q]){ G[q]=g; P[q]=k; push(q,g+H_(q)); } } }
   if(P[g0]<0 && g0!==s0) throw new Error('brak połączenia');
   const cells=[]; for(let k=g0;k!==-1;k=P[k]) cells.push(k); cells.reverse();
-  const onSki=cells.filter(k=>on[k]).length/cells.length; if(onSki<0.5) throw new Error('za mało tras skiturowych między punktami');
+  const onSki=cells.filter(k=>on[k]).length/cells.length, onAny=cells.filter(k=>on[k]||tr[k]).length/cells.length;
+  if(onSki<0.12||onAny<0.7) throw new Error('za mało tras skiturowych między punktami');
   const lat0=(A[0]+B[0])/2, mpp=40075016.7*Math.cos(lat0*Math.PI/180)/(n*S);
   const toLL=k=>{ const px=x0+((k%W)+0.5)*f/S, py=y0+(((k/W)|0)+0.5)*f/S; return [Math.atan(Math.sinh(Math.PI*(1-2*py/n)))*180/Math.PI, px/n*360-180]; };
   let pl=cells.map(toLL); const tol=Math.max(2,f*mpp*1.2);
