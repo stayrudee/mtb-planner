@@ -2293,7 +2293,7 @@ async function autoSki(){
   if(!window.__ski) return; if(skiBusy){ skiAgain=true; return; }
   const ks=pts.map((p,i)=>i).filter(i=>i>0&&skiLeg(i)&&!(pts[i].skiT&&pts[i].skiK===skiKey(i)));
   if(!ks.length) return;
-  skiBusy=true; let ok=0, bad=0;
+  skiBusy=true; skiAgain=false; let ok=0, bad=0;
   try{ for(const k of ks){ const p=pts[k]; if(!p||!skiLeg(k)) continue; const kk=skiKey(k); msg(`⛷ Prowadzę po trasach skiturowych (${ok+bad+1}/${ks.length})…`);
       try{ const c=await skiRoute([pts[k-1].lat,pts[k-1].lng],[p.lat,p.lng]); if(pts[k]===p&&skiKey(k)===kk){ p.skiT=c; p.skiK=kk; delete p.skiF; delete p.skiE; ok++; } }
       catch(e){ if(pts[k]===p&&skiKey(k)===kk){ p.skiF=kk; p.skiE=e.message; delete p.skiT; bad++; } } } }
