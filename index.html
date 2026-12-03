@@ -934,7 +934,6 @@ button.pri:hover{background:var(--acc-hi)!important}
   <div class="seg2" id="legMode" style="margin:2px 0 8px 50px"><button data-v="start">Od startu</button><button data-v="leg">Między punktami</button></div>
   <label class="chk"><input type="checkbox" id="poiOn" checked> Nazwy schronisk i barów przy trasie</label>
   <label class="chk"><input type="checkbox" id="supOn" checked> Plakietki wspomagania przy podjazdach</label>
-  <label class="chk"><input type="checkbox" id="penAuto" checked> Apple Pencil zawsze rysuje trasę (palec przesuwa mapę)</label>
 
   <h2 data-i="bike">Ty i rower</h2>
   <div class="seg2 bikeSeg"><button data-v="ebike">eBike</button><button data-v="acoustic">Bez silnika</button></div>
@@ -2305,7 +2304,7 @@ function drawGradLabels(phase=0){   // one label per grade section (averaged at 
 $('gpOn').onchange=()=>{ LS.set('gpOn',$('gpOn').checked); drawGradLabels(); };
 { const sync=()=>$('legMode').querySelectorAll('[data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v===LS.get('legMode','start')));
   $('legMode').addEventListener('click',e=>{ const b=e.target.closest('[data-v]'); if(!b) return; LS.set('legMode',b.dataset.v); sync(); layoutRouteIcons(); }); sync(); }
-['poiOn','supOn','legOn','penAuto'].forEach(id=>{ const v=LS.get(id,null); if(v!==null) $(id).checked=v; $(id).onchange=()=>{ LS.set(id,$(id).checked); layoutRouteIcons(); }; });
+['poiOn','supOn','legOn'].forEach(id=>{ const v=LS.get(id,null); if(v!==null) $(id).checked=v; $(id).onchange=()=>{ LS.set(id,$(id).checked); layoutRouteIcons(); }; });
 
 // ---------- direction arrows ----------
 const arrowLayer = L.layerGroup().addTo(map);
@@ -4340,7 +4339,7 @@ $('tbAdd').onclick=()=>setAddMode(!addMode);
   window.__penSet=on=>setMode(on); window.__penOn=()=>penMode;
   // Apple Pencil draws whenever it touches the map (setting, on by default) – finger keeps panning; the button is for finger / mouse drawing.
   // Styluses with a barrel / eraser button (Surface, Wacom, S Pen) toggle drawing with it. (Safari does not pass Pencil double-tap / squeeze to web pages.)
-  const auto=()=>$('penAuto').checked;
+  const auto=()=>false;   // the Pencil draws only after 'Pencil' is chosen in the routing bar; otherwise it pans and taps like a finger
   const mine=e=> !e.target.closest('.leaflet-control,.leaflet-popup,#mapSearch,.leaflet-marker-icon') &&
     ((e.pointerType==='pen' && (penMode||auto())) || (penMode && (e.pointerType==='mouse' || (e.pointerType==='touch' && !penSeen))));
   const ink=()=>{ const r=mc.getBoundingClientRect(), d=devicePixelRatio||1; if(cv.width!==Math.round(r.width*d)){ cv.width=r.width*d; cv.height=r.height*d; }
