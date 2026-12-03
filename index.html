@@ -2247,8 +2247,8 @@ async function heatRoute(A,B){
     for(let y=0;y<S;y++){ const gy=((oy+y)/f)|0, row=gy*W; for(let x=0;x<S;x++){ const v=D[y*S+x]; if(v>0){ const c=row+(((ox+x)/f)|0); if(v>heat[c]) heat[c]=v; } } } }
   // normalise to the busy end of this area, so faint singletracks still count
   const nz=[]; for(let i=0;i<heat.length;i+=7) if(heat[i]>0) nz.push(heat[i]); nz.sort((a,b)=>a-b);
-  const top=nz.length?nz[Math.floor(nz.length*0.9)]:1, cost=new Float32Array(W*H);
-  for(let i=0;i<heat.length;i++){ const h=Math.min(1,heat[i]/(top||1)); cost[i]=1+45*Math.pow(1-h,2.2); }
+  const top=nz.length?nz[Math.floor(nz.length*0.75)]:1, cost=new Float32Array(W*H);
+  for(let i=0;i<heat.length;i++){ const h=Math.sqrt(Math.min(1,heat[i]/(top||1))); cost[i]=heat[i]>0?1+30*Math.pow(1-h,2):60; }   // faint singletracks still pull the route (√ scale); no heat at all is clearly worse
   const cx=v=>Math.max(0,Math.min(W-1,Math.round((v-x0)*S/f-0.5))), cy=v=>Math.max(0,Math.min(H-1,Math.round((v-y0)*S/f-0.5)));
   const s0=cy(ay)*W+cx(ax), g0=cy(by)*W+cx(bx), gx=g0%W, gy=(g0/W)|0;
   // A* (8 neighbours), binary heap
@@ -2265,7 +2265,7 @@ async function heatRoute(A,B){
   if(P[g0]<0 && g0!==s0) throw new Error('nie znalazłem drogi po heatmapie');
   const cells=[]; for(let k=g0;k!==-1;k=P[k]) cells.push(k); cells.reverse();
   // how much of the path really rides on heat
-  const onHeat=cells.filter(k=>cost[k]<20).length/cells.length; if(onHeat<0.45) throw new Error('za mało śladów heatmapy między punktami');
+  const onHeat=cells.filter(k=>cost[k]<25).length/cells.length; if(onHeat<0.45) throw new Error('za mało śladów heatmapy między punktami');
   const toLL=k=>{ const px=x0+((k%W)+0.5)*f/S, py=y0+(((k/W)|0)+0.5)*f/S; return [Math.atan(Math.sinh(Math.PI*(1-2*py/n)))*180/Math.PI, px/n*360-180]; };
   let pl=cells.map(toLL);
   // simplify (Douglas–Peucker, ~1 cell) and pin the ends to the real points
