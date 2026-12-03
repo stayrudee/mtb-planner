@@ -4528,7 +4528,7 @@ function setSport(sp,quiet){
   if(!ski&&was){ if(window.__setRM&&__rmMode&&__rmMode()==='strava'&&LS.get('rmBike','mapy')!=='strava') __setRM(LS.get('rmBike','mapy')); $('rtype').value=LS.get('rtBike','bike_mountain'); $('rtype').dispatchEvent(new Event('change')); const a=LS.get('actBike','sport_MountainBikeRide'); $('stAct').value=a==='sport_BackcountrySki'?'sport_MountainBikeRide':a; $('stAct').dispatchEvent(new Event('change')); }
   if(offWinter){ LS.set('winterBySki',false); setWinter(false,true); }   // winter was switched on only for ski touring
   try{ updBattery(); }catch(_){} if(pts.length>1) recompute();
-  if(!quiet&&ski!==was) toast(ski?(window.__rmMode&&__rmMode()==='strava'?'⛷ Skitour: punkty kleją się do śladów skiturowych ze Stravy, reszta po szlakach. Czas metodą Munter.':'⛷ Skitour: trasa po szlakach (zimą w TPN otwarte dla skiturowców). Włącz heatmapę Stravy, żeby kleić do śladów skiturowych.'):'🚲 Rower');
+  if(!quiet&&ski!==was) toast(ski?(window.__rmMode&&__rmMode()==='strava'?'⛷ Skitour: punkty kleją się do śladów skiturowych ze Stravy, reszta po szlakach. Czas metodą Munter.':'⛷ Skitour: trasa prowadzi po trasach skiturowych z zimowej mapy (żółte przerywane), a gdzie ich brak – po szlakach. Czas metodą Munter.'):'🚲 Rower');
 }
 document.addEventListener('click',e=>{ const b=e.target.closest('#tbSport [data-sp]'); if(b) setSport(b.dataset.sp);
   if(e.target.closest('#skiLib')){ libF=['Skitour']; LS.set('libF',libF); openLib(false); } });
