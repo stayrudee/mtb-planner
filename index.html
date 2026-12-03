@@ -4636,7 +4636,7 @@ function tatraLayer(){ const g=L.layerGroup();
       // a label per tour on its main ascent (number always, short name when zoomed in)
       const seen=new Set(); all.filter(f=>f.pod_zjaz==='podejście').forEach(f=>{ if(seen.has(f.numer_nazwa)) return; seen.add(f.numer_nazwa);
         const ln=f.parts.reduce((a,b)=>b.length>a.length?b:a,[]); if(ln.length<2) return; const m=ln[Math.floor(ln.length*0.55)], no=(f.numer_nazwa.match(/\d+/)||[''])[0];
-        const short=(f.nazwa||'').replace(/^(Z|Ze|Na)\s+/,'').replace(/^.*\s(na|do)\s+/,'$1 ').replace(/^na /,'↑ ').replace(/^do /,'→ ');
+        const short=(f.nazwa||'').replace(/^(Z|Ze|Na)\s+/,'').replace(/^.*\s(na|do)\s+/,'$1 ');
         L.marker(m,{icon:L.divIcon({className:'',html:`<span class="tatLab">${no}<i>${short.replace(/</g,'&lt;')}</i></span>`,iconSize:[0,0]}),zIndexOffset:300})
           .on('click',()=>L.popup().setLatLng(m).setContent(()=>{ const d=document.createElement('div'); d.className='tatPop'; d.innerHTML=`<b>${f.numer_nazwa.replace(/</g,'&lt;')}</b><div class="tatAct"><button>⛷ Zrób z niej ślad</button></div><small class="src">Dane: Mapy Małopolski</small>`; d.querySelector('button').onclick=()=>{ map.closePopup(); loadTatraTour(f.numer_nazwa); }; return d; }).openOn(map)).addTo(g); });
       const zl=()=>{ const z=map.getZoom(), el=map.getContainer(); el.classList.toggle('tatLabs-off',z<11); el.classList.toggle('tatLabs-lo',z<13); }; zl(); map.on('zoomend',zl); })
