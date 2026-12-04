@@ -76,7 +76,8 @@ body:not(.acoustic) #prof{height:196px}
 #profReset{position:absolute;right:4px;top:2px;min-height:26px;padding:2px 8px;font-size:12px}
 .hint{position:relative;background:var(--muted);border-radius:var(--r);padding:10px 34px 10px 12px;margin:0 0 8px;font-size:14px}
 .hint b{display:block;margin-bottom:4px}.hint button{position:absolute;right:4px;top:4px;border:0;background:none;min-height:30px;font-size:16px}
-.hoverdot{width:16px;height:16px;border-radius:50%;background:#1c3d8c;border:3px solid #fff;box-shadow:0 0 0 1px #0006}
+.hoverdot{width:16px;height:16px;border-radius:50%;background:#1c3d8c;border:3px solid #fff;box-shadow:0 0 0 1px #0006;pointer-events:none}
+.pthot{width:30px;height:30px;border-radius:50%;box-sizing:border-box;border:3px solid #fff;background:rgba(112,72,232,.22);box-shadow:0 0 0 2px #7048e8,0 0 12px #7048e8aa;animation:fadeIn .15s both;pointer-events:none}
 .note{font-size:12px;color:var(--mut);margin:4px 0}
 #msg{font-size:13px;margin-top:8px;min-height:18px}
 #msg.err{color:var(--danger)}
@@ -4850,15 +4851,22 @@ if(window.__winter) setTimeout(()=>setWinter(true,true),0);
 }
 // ---------- route hover: mouse over (or tap on) the route → stats at that spot + cursor on both charts ----------
 { const mc=map.getContainer(), tip=document.createElement('div'); tip.id='routeTip'; tip.hidden=true; mc.appendChild(tip);
-  let dot=null, raf=0, pinT=0;
-  function hideRH(){ tip.hidden=true; if(dot){ map.removeLayer(dot); dot=null; } window.__profHide&&__profHide(); window.__miniHide&&__miniHide(); }
+  let dot=null, ring=null, raf=0, pinT=0;
+  function hideRH(){ tip.hidden=true; if(dot){ map.removeLayer(dot); dot=null; } if(ring){ map.removeLayer(ring); ring=null; } window.__profHide&&__profHide(); window.__miniHide&&__miniHide(); }
+  // a route point within ~16 px of the cursor pulls the hover onto it and gets a highlight ring (no blue dot)
+  const ptNearCp=cp=>{ let best=-1, bd=16; pts.forEach((p,i)=>{ const d=map.latLngToContainerPoint([p.lat,p.lng]).distanceTo(cp); if(d<bd){ bd=d; best=i; } }); return best; };
   window.__routeHoverAt=(ll,cp,tol,pin)=>{
-    if(!elev||!elev.d||!disp.km.length||pts.length<2) return false; const k=dispKmNear(ll); if(k==null){ hideRH(); return false; }
-    const at=dispAtKm(k), q=map.latLngToContainerPoint(at); if(q.distanceTo(cp)>tol){ if(!pin) hideRH(); return false; }
+    if(!elev||!elev.d||!disp.km.length||pts.length<2) return false;
+    const pi=ptNearCp(cp), snapK=pi>=0&&ptKm[pi]!=null?ptKm[pi]:null;
+    let k=snapK!=null?snapK:dispKmNear(ll); if(k==null){ hideRH(); return false; }
+    const at=dispAtKm(k), q=map.latLngToContainerPoint(at); if(snapK==null&&q.distanceTo(cp)>tol){ if(!pin) hideRH(); return false; }
     let i=elev.d.findIndex(x=>x>=k); if(i<0) i=elev.d.length-1;
     tip.innerHTML=routeStatsHTML(i); tip.hidden=false; const W=mc.clientWidth, tw=tip.offsetWidth, th=tip.offsetHeight;
     tip.style.left=Math.max(6,Math.min(W-tw-6,q.x-tw/2))+'px'; tip.style.top=(q.y-th-18<60?q.y+20:q.y-th-18)+'px';
-    if(!dot) dot=L.marker(at,{interactive:false,zIndexOffset:1900,icon:L.divIcon({className:'',html:'<div class="hoverdot"></div>',iconSize:[16,16],iconAnchor:[8,8]})}).addTo(map); else dot.setLatLng(at);
+    if(snapK!=null){ if(dot){ map.removeLayer(dot); dot=null; }
+      if(!ring) ring=L.marker(at,{interactive:false,zIndexOffset:1900,icon:L.divIcon({className:'',html:'<div class="pthot"></div>',iconSize:[30,30],iconAnchor:[15,15]})}).addTo(map); else ring.setLatLng(at); }
+    else { if(ring){ map.removeLayer(ring); ring=null; }
+      if(!dot) dot=L.marker(at,{interactive:false,zIndexOffset:1900,icon:L.divIcon({className:'',html:'<div class="hoverdot"></div>',iconSize:[16,16],iconAnchor:[8,8]})}).addTo(map); else dot.setLatLng(at); }
     window.__profAt&&__profAt(k,true); window.__miniAt&&__miniAt(k);
     clearTimeout(pinT); if(pin) pinT=setTimeout(hideRH,4500); return true; };
   if(DESK){ map.on('mousemove',e=>{ if(e.originalEvent.buttons||moveIdx!==null) return; const ll=e.latlng, cp=e.containerPoint; if(raf) return; raf=requestAnimationFrame(()=>{ raf=0; __routeHoverAt(ll,cp,12,false); }); });
