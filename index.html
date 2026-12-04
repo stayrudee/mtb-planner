@@ -2630,7 +2630,7 @@ function drawMagnets(){
     if(map.distance(a,b)<40) continue;
     const mid=c[Math.floor(c.length/2)], q=map.latLngToLayerPoint(mid); occ.push(BOX(q.x,q.y,34,34));
     const m=L.marker(mid,{zIndexOffset:1650,icon:L.divIcon({className:'',iconSize:[34,34],iconAnchor:[17,17],
-      html:`<button class="magBtn${heatLeg?' on':p.offTrail?' off':''}" title="${heatLeg?'Poprowadzone po heatmapie – kliknij, żeby wrócić do prostej linii':'Poprowadź ten odcinek po heatmapie Stravy'}">${heatLeg||manual?'🔥':MAG_SVG}</button>`})});
+      html:`<button class="magBtn${heatLeg?' on':p.offTrail?' off':''}" title="${heatLeg?'Poprowadzone po heatmapie – kliknij, żeby wrócić do prostej linii':'Poprowadź ten odcinek po heatmapie Stravy'}">${heatLeg||manual||p.heat?'🔥':MAG_SVG}</button>`})});
     m.on('click',async()=>{ commit();
       if(heatLeg){ delete p.track; delete p.heatTrack; p.heat=false; recompute(); return; }
       delete p.heatFail; msg('🔥 Prowadzę po heatmapie…');
