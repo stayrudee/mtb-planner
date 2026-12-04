@@ -1076,10 +1076,10 @@ body.ski .tr.fold .trh2.skiInfo,body .tr.fold .trh2{display:none!important}
   <h2 data-i="road">Prowadzenie trasy</h2>
   <label>Poziom planowania</label>
   <select id="rtype">
-    <option value="bike_road">Gravel – drogi i szlaki rowerowe, spokojne drogi</option>
-    <option value="bike_mountain" selected>MTB – leśne drogi i ścieżki</option>
-    <option value="foot_hiking">Hard – jak trasy piesze, po szlakach turystycznych</option>
-    <option value="heat">Heat – tryb ręczny: każdy odcinek po heatmapie Stravy</option>
+    <option value="bike_road">🚴 Gravel – drogi i szlaki rowerowe, spokojne drogi</option>
+    <option value="bike_mountain" selected>🚵 MTB – leśne drogi i ścieżki</option>
+    <option value="foot_hiking">🤘🚵 Hard – jak trasy piesze, po szlakach turystycznych</option>
+    <option value="heat">🔥 Heat – tryb ręczny: każdy odcinek po heatmapie Stravy</option>
   </select>
   <p class="note">Mapy.com nie ma profilu gravel, więc <b>Gravel</b> = routing szosowy Mapy (woli ścieżki rowerowe i spokojne drogi). <b>Hard</b> = profil pieszy: może poprowadzić szlakiem zamkniętym dla rowerów – sprawdzaj znaki na miejscu. Przełącznik działa od miejsca przełączenia; z zaznaczonym punktem zmienia tylko jego odcinek.</p>
   <label class="chk"><input type="checkbox" id="snap" checked> Prowadź po szlakach (wyłączone = prosta linia do kolejnych punktów)</label>
@@ -1913,7 +1913,7 @@ const LEVEL = { // v = typical moving speed on an eBike (km/h), crr = rolling re
   bike_road:    {n:'Gravel',   i:'🚴', v:18, va:20, crr:'0.015'},
   bike_mountain:{n:'MTB',      i:'🚵', v:14, va:13, crr:'0.025'},
   foot_hiking:  {n:'Hard', i:'🤘🚵', v:9,  va:8,  crr:'0.035'},
-  heat:         {n:'Heat (manual)', i:'🧲', v:12, va:11, crr:'0.03'}};   // manual mode: every leg follows the Strava heatmap
+  heat:         {n:'Heat (manual)', i:'🔥', v:12, va:11, crr:'0.03'}};   // manual mode: every leg follows the Strava heatmap
 
 // ---------- bike type: eBike or acoustic ----------
 const isAc = () => document.body.classList.contains('acoustic') || !!window.__ski;   // ski touring: no motor, no battery
@@ -2625,12 +2625,12 @@ const MAG_SVG='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" strok
 function drawMagnets(){
   magLayer.clearLayers();
   if(legs.length!==pts.length-1) return;
-  for(let k=1;k<pts.length;k++){ const p=pts[k]; const heatLeg=p.track&&p.heatTrack; if((p.snap&&!heatLeg&&!p.heat) || (p.track&&!heatLeg)) continue;
-    const c=legs[k-1]; if(!c||c.length<2) continue; const a=c[0], b=c[c.length-1];
+  const manual=$('rtype').value==='heat';   // manual (heatmap) mode: the leg symbol is 🔥 instead of the magnet
+  for(let k=1;k<pts.length;k++){ const p=pts[k]; const heatLeg=p.track&&p.heatTrack; if((p.snap&&!heatLeg&&!p.heat) || (p.track&&!heatLeg)) continue;    const c=legs[k-1]; if(!c||c.length<2) continue; const a=c[0], b=c[c.length-1];
     if(map.distance(a,b)<40) continue;
     const mid=c[Math.floor(c.length/2)], q=map.latLngToLayerPoint(mid); occ.push(BOX(q.x,q.y,34,34));
     const m=L.marker(mid,{zIndexOffset:1650,icon:L.divIcon({className:'',iconSize:[34,34],iconAnchor:[17,17],
-      html:`<button class="magBtn${heatLeg?' on':p.offTrail?' off':''}" title="${heatLeg?'Poprowadzone po heatmapie – kliknij, żeby wrócić do prostej linii':'Poprowadź ten odcinek po heatmapie Stravy'}">${MAG_SVG}</button>`})});
+      html:`<button class="magBtn${heatLeg?' on':p.offTrail?' off':''}" title="${heatLeg?'Poprowadzone po heatmapie – kliknij, żeby wrócić do prostej linii':'Poprowadź ten odcinek po heatmapie Stravy'}">${heatLeg||manual?'🔥':MAG_SVG}</button>`})});
     m.on('click',async()=>{ commit();
       if(heatLeg){ delete p.track; delete p.heatTrack; p.heat=false; recompute(); return; }
       delete p.heatFail; msg('🔥 Prowadzę po heatmapie…');
