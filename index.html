@@ -1799,7 +1799,7 @@ function repeatWeights(lls){
   for(let i=0;i<n;i++){
     const la=lls[i][0]??lls[i].lat, ln=lls[i][1]??lls[i].lng, cx=Math.floor(la/cell), cy=Math.floor(ln/cell);
     outer: for(let dx=-1;dx<=1;dx++) for(let dy=-1;dy<=1;dy++){ const arr=g.get(key(cx+dx,cy+dy)); if(!arr) continue;
-      for(const j of arr) if(cum[i]-cum[j]>250 && map.distance(lls[i],lls[j])<26){ flag[i]=1; early[j]=1; break outer; } }
+      for(const j of arr) if(cum[i]-cum[j]>250 && map.distance(lls[i],lls[j])<36){ flag[i]=1; early[j]=1; break outer; } }
     const k=key(cx,cy); (g.get(k)||g.set(k,[]).get(k)).push(i);
   }
   // soft start/end of the shift so the line bends instead of jumping
@@ -1809,7 +1809,7 @@ function repeatWeights(lls){
 }
 // display geometry, built in screen pixels: drop sub-pixel jitter → miter-limited side shift for repeated stretches → Chaikin rounding of corners.
 // Every display vertex keeps its km along the route, so colours / labels are cut from the same smooth line.
-function buildDisplay(raw, w, px=7){
+function buildDisplay(raw, w, px=10){
   const n=raw.length; if(n<2) return {ll:raw.slice(), km:[0]};
   const K=new Float64Array(n); for(let i=1;i<n;i++) K[i]=K[i-1]+map.distance(raw[i-1],raw[i])/1000;
   let P=[], Kk=[], W=[];
