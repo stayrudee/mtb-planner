@@ -2628,8 +2628,10 @@ function drawMagnets(){
   const manual=$('rtype').value==='heat';   // manual (heatmap) mode: the leg symbol is 🔥 instead of the magnet
   for(let k=1;k<pts.length;k++){ const p=pts[k]; const heatLeg=p.track&&p.heatTrack; if((p.snap&&!heatLeg&&!p.heat) || (p.track&&!heatLeg)) continue;    const c=legs[k-1]; if(!c||c.length<2) continue; const a=c[0], b=c[c.length-1];
     if(map.distance(a,b)<40) continue;
+    // a short leg on screen: the 34-px button would sit on both of its points and block dragging them – skip it
+    const sa=map.latLngToContainerPoint(a), sb=map.latLngToContainerPoint(b); if(Math.hypot(sb.x-sa.x,sb.y-sa.y)<90) continue;
     const mid=c[Math.floor(c.length/2)], q=map.latLngToLayerPoint(mid); occ.push(BOX(q.x,q.y,34,34));
-    const m=L.marker(mid,{zIndexOffset:1650,icon:L.divIcon({className:'',iconSize:[34,34],iconAnchor:[17,17],
+    const m=L.marker(mid,{zIndexOffset:1550,icon:L.divIcon({className:'',iconSize:[34,34],iconAnchor:[17,17],
       html:`<button class="magBtn${heatLeg?' on':p.offTrail?' off':''}" title="${heatLeg?'Poprowadzone po heatmapie – kliknij, żeby wrócić do prostej linii':'Poprowadź ten odcinek po heatmapie Stravy'}">${heatLeg||manual||p.heat?'🔥':MAG_SVG}</button>`})});
     m.on('click',async()=>{ commit();
       if(heatLeg){ delete p.track; delete p.heatTrack; p.heat=false; recompute(); return; }
